@@ -2308,8 +2308,12 @@
     let pendingPhotoBase64 = null;
     let toastTimer = null;
 
-    const GEMINI_PRIMARY_KEY = "AQ.Ab8RN6IpqNvcwwTNsncR8yts30sltfJFp7g1DajnjDmLPcIxvA";
-    const GEMINI_BACKUP_KEY = "AQ.Ab8RN6JoPSAQwzpL5UV57veErPe5FlMlnt4xIsJ-o3KNRoL2DA";
+    function escapeHtml(str) {
+      return String(str || "").replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[m]);
+    }
+
     let activeScanController = null;
     let scanIntervalId = null;
 
@@ -2736,7 +2740,7 @@
           card.onclick = () => openEditModal(item._idx);
 
           const isMasuk = item.type === "MASUK";
-          const weightBadge = item.weight ? `<span class="badge-weight">${item.weight}</span>` : "";
+          const weightBadge = item.weight ? `<span class="badge-weight">${escapeHtml(item.weight)}</span>` : "";
 
           card.innerHTML = `
             <div class="tx-left">
@@ -2745,7 +2749,7 @@
               </div>
               <div class="tx-info">
                 <div class="tx-title-row">
-                  <span class="tx-name">${item.desc}${item.nota ? " [Nota]" : ""}</span>
+                  <span class="tx-name">${escapeHtml(item.desc)}${item.nota ? " [Nota]" : ""}</span>
                   ${weightBadge}
                 </div>
                 <div class="tx-meta">
@@ -2900,14 +2904,22 @@
                 };
               });
 
-            // Spreadsheet adalah sumber data riil utama. Jika baris dihapus di sheet, maka langsung terhapus di aplikasi
-            ordersHistory = remoteOrders;
+            // Spreadsheet adalah sumber data riil utama.
+            // Pertahankan pesanan lokal yang BELUM tersinkron (anti data-loss saat offline/sinyal lemah)
+            const unsyncedLocal = ordersHistory.filter(o => !o.synced);
+            const remainingUnsynced = unsyncedLocal.filter(u => {
+              return !remoteOrders.some(ro => ro.id && ro.id === u.id);
+            });
+            ordersHistory = [...remoteOrders, ...remainingUnsynced];
           }
 
           saveLocal();
           renderUI();
           updateCustomerCounterUI();
           updateSyncStatusUI();
+          if (ordersHistory.some(o => !o.synced)) {
+            flushPendingOrders();
+          }
           if (!silent) showToast("Data terbaru dari Spreadsheet telah dimuat!");
         } else {
           throw new Error(data && data.message ? data.message : "Format data tidak valid");
@@ -3041,10 +3053,10 @@
           <span>Item #${num}</span>
           ${removable ? `<button type="button" class="btn-del-row">Hapus Baris</button>` : ""}
         </div>
-        <input type="text" class="input-field f-desc" placeholder="Nama barang (contoh: Ayam Potong)" value="${data.desc}" />
+        <input type="text" class="input-field f-desc" placeholder="Nama barang (contoh: Ayam Potong)" value="${escapeHtml(data.desc)}" />
         <div class="grid-2">
-          <input type="text" class="input-field f-price" placeholder="Harga (240000 / 240rb)" value="${data.amount}" />
-          <input type="text" class="input-field f-weight" placeholder="Berat (opsional)" value="${data.weight || ""}" />
+          <input type="text" class="input-field f-price" placeholder="Harga (240000 / 240rb)" value="${escapeHtml(data.amount)}" />
+          <input type="text" class="input-field f-weight" placeholder="Berat (opsional)" value="${escapeHtml(data.weight || "")}" />
         </div>
       `;
 
@@ -3125,31 +3137,50 @@
 
       let items = null;
       try {
+        // 1. Coba panggil Vercel Serverless Function (/api/scan-nota) yang aman dengan GEMINI_API_KEY di .env
         try {
-          const gasPromise = fetch(GAS_URL, {
+          const apiRes = await fetch("/api/scan-nota", {
             method: "POST",
-            redirect: "follow",
-            headers: { "Content-Type": "text/plain;charset=utf-8" },
-            body: JSON.stringify({
-              action: "scan_nota",
-              photoBase64: b64
-            }),
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ photoBase64: b64 }),
             signal: activeScanController.signal
           });
-
-          const timeoutPromise = new Promise((_, reject) =>
-            setTimeout(() => reject(new Error("GAS_TIMEOUT")), 12000)
-          );
-
-          const res = await Promise.race([gasPromise, timeoutPromise]);
-          const data = await res.json();
-          if (data && data.status === "OK" && Array.isArray(data.items) && data.items.length > 0) {
-            items = data.items;
+          if (apiRes.ok) {
+            const data = await apiRes.json();
+            if (data && data.status === "OK" && Array.isArray(data.items) && data.items.length > 0) {
+              items = data.items;
+            }
           }
-        } catch (gasErr) { }
+        } catch (apiErr) {
+          if (apiErr && apiErr.name === "AbortError") throw apiErr;
+        }
 
+        // 2. Fallback ke Google Apps Script jika endpoint Vercel tidak tersedia
         if (!items) {
-          items = await analyzeReceiptDirectGemini(b64, activeScanController.signal);
+          try {
+            const gasPromise = fetch(GAS_URL, {
+              method: "POST",
+              redirect: "follow",
+              headers: { "Content-Type": "text/plain;charset=utf-8" },
+              body: JSON.stringify({
+                action: "scan_nota",
+                photoBase64: b64
+              }),
+              signal: activeScanController.signal
+            });
+
+            const timeoutPromise = new Promise((_, reject) =>
+              setTimeout(() => reject(new Error("GAS_TIMEOUT")), 12000)
+            );
+
+            const res = await Promise.race([gasPromise, timeoutPromise]);
+            const data = await res.json();
+            if (data && data.status === "OK" && Array.isArray(data.items) && data.items.length > 0) {
+              items = data.items;
+            }
+          } catch (gasErr) {
+            if (gasErr && gasErr.name === "AbortError") throw gasErr;
+          }
         }
 
         if (scanIntervalId) clearInterval(scanIntervalId);
@@ -3172,88 +3203,6 @@
       } finally {
         activeScanController = null;
       }
-    }
-
-    async function analyzeReceiptDirectGemini(b64, signal) {
-      let cleanBase64 = String(b64 || "");
-      let mimeType = "image/jpeg";
-      if (cleanBase64.includes(",")) {
-        const parts = cleanBase64.split(",");
-        const match = parts[0].match(/:(.*?);/);
-        if (match) mimeType = match[1];
-        cleanBase64 = parts[1];
-      }
-
-      const promptText =
-        "Kamu adalah asisten kasir ahli pembaca nota/struk belanja untuk warung makan ayam geprek di Indonesia. " +
-        "Analisis foto nota belanja ini (struk cetak / bon tulisan tangan pasar) dan ekstrak daftar barang belanjaan, berat/kuantitas, dan harga masing-masing.\n\n" +
-        "Aturan:\n" +
-        "1. Format output WAJIB HANYA berupa JSON Array murni: [{\"desc\": string, \"weight\": string, \"amount\": number}].\n" +
-        "2. 'desc': Nama barang (contoh: 'Ayam Potong', 'Cabai Rawit Merah', 'Minyak Goreng 2L', 'Bawang Putih').\n" +
-        "3. 'weight': Berat atau satuan (contoh: '10 kg', '2 kg', '1 ikat', '2 bungkus'). Jika tidak ada, isi string kosong (\"\").\n" +
-        "4. 'amount': Harga total item tersebut dalam angka bulat murni (contoh: 240000, 35000).\n" +
-        "5. Abaikan baris tanggal, jam, nomor nota, dan baris 'TOTAL' / 'GRAND TOTAL'.\n" +
-        "6. Jika foto buram atau tidak ada barang yang terbaca, kembalikan [].";
-
-      const payloadObj = {
-        contents: [{
-          parts: [
-            { text: promptText },
-            {
-              inlineData: {
-                mimeType: mimeType,
-                data: cleanBase64
-              }
-            }
-          ]
-        }],
-        generationConfig: {
-          responseMimeType: "application/json",
-          temperature: 0.1
-        }
-      };
-
-      const keys = [GEMINI_PRIMARY_KEY, GEMINI_BACKUP_KEY].filter(Boolean);
-      const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
-
-      for (const k of keys) {
-        for (const m of models) {
-          try {
-            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${k}`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(payloadObj),
-              signal
-            });
-
-            if (res.ok) {
-              const data = await res.json();
-              const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-              if (rawText) {
-                let clean = rawText.trim();
-                if (clean.startsWith("```json")) {
-                  clean = clean.replace(/^```json\s*/i, "").replace(/\s*```$/, "");
-                } else if (clean.startsWith("```")) {
-                  clean = clean.replace(/^```\s*/, "").replace(/\s*```$/, "");
-                }
-                const parsed = JSON.parse(clean);
-                if (Array.isArray(parsed)) {
-                  return parsed
-                    .filter(it => it && (it.desc || it.amount))
-                    .map(it => ({
-                      desc: String(it.desc || "").trim(),
-                      weight: String(it.weight || "").trim(),
-                      amount: Number(it.amount) || 0
-                    }));
-                }
-              }
-            }
-          } catch (err) {
-            if (err && err.name === "AbortError") throw err;
-          }
-        }
-      }
-      return [];
     }
 
     function openCameraScanModal(aiItems = []) {
@@ -3766,13 +3715,32 @@
     }
 
     async function flushPendingOrders() {
-      // Tidak ada pengiriman antrean berulang otomatis
+      if (!navigator.onLine || isSyncingOrders) return;
+      const unsynced = ordersHistory.filter(o => !o.synced);
+      if (!unsynced.length) return;
+
+      isSyncingOrders = true;
+      updateSyncStatusUI();
+
+      for (const ord of unsynced) {
+        try {
+          await sendOrderToSpreadsheet(ord);
+          ord.synced = true;
+          saveLocal();
+          notifyRemoteChange();
+        } catch (err) {
+          console.warn("Gagal kirim ulang pesanan offline:", err);
+          break; // Jika jaringan masih bermasalah, jeda dulu
+        }
+      }
+      isSyncingOrders = false;
+      updateSyncStatusUI();
     }
 
     window.addEventListener("online", () => {
       updateSyncStatusUI();
-      showToast("Sinyal terhubung kembali!");
-      syncFromSheets(true);
+      showToast("Sinyal terhubung kembali! Menyinkronkan...");
+      flushPendingOrders().then(() => syncFromSheets(true));
     });
 
     window.addEventListener("offline", () => {

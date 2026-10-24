@@ -1,4 +1,4 @@
-const CACHE_NAME = "kasir-obe-v26";
+const CACHE_NAME = "kasir-obe-v27";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -28,6 +28,8 @@ self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   // Jangan intersep request ke luar domain (Google Apps Script, ntfy.sh, dll)
   if (!event.request.url.startsWith(self.location.origin)) return;
+  // Jangan cache file sw.js atau endpoint serverless /api/ agar selalu fresh
+  if (event.request.url.includes("sw.js") || event.request.url.includes("/api/")) return;
 
   event.respondWith(
     fetch(event.request)

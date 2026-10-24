@@ -161,6 +161,15 @@ function normalizeDateStr(val) {
     return s;
 }
 
+function sanitizeSpreadsheetText(val) {
+    if (val === null || val === undefined) return "";
+    const str = String(val).trim();
+    if (/^[=+\-@]/.test(str)) {
+        return "'" + str;
+    }
+    return str;
+}
+
 function isLogSummaryRow(rawRow, dispRow) {
     const dateStr = String((dispRow && dispRow[0]) || (rawRow && rawRow[0]) || "").trim();
     const typeStr = String((dispRow && dispRow[2]) || (rawRow && rawRow[2]) || "").trim().toUpperCase();
@@ -668,9 +677,11 @@ function simpanKeSheetPesanan(ord) {
     const wibNowTime = Utilities.formatDate(new Date(), TIMEZONE_WIB, "HH:mm:ss");
     const oDate = normalizeDateStr(ord.date) || wibNowDate;
     const oTime = String(ord.time || wibNowTime).replace(/^'+/, "").trim();
-    let oSummary = String(ord.summary || "").trim()
-        .replace(/Nasi (Ayam )?Krispy \((Geprek|Utuh)\)/gi, "Nasi Ayam Krispy")
-        .replace(/Nasi (Ayam )?Bawang \((Geprek|Utuh)\)/gi, "Nasi Ayam Bawang");
+    let oSummary = sanitizeSpreadsheetText(
+        String(ord.summary || "").trim()
+            .replace(/Nasi (Ayam )?Krispy \((Geprek|Utuh)\)/gi, "Nasi Ayam Krispy")
+            .replace(/Nasi (Ayam )?Bawang \((Geprek|Utuh)\)/gi, "Nasi Ayam Bawang")
+    );
 
     const nasiKrispy = Number(ord.nasi_krispy || 0);
     const nasiBawang = Number(ord.nasi_bawang || 0);
@@ -837,10 +848,16 @@ function doGet(e) {
 
         // Jika pengiriman pesanan dilakukan via parameter GET (cadangan anti-blokir CORS)
         if (e && e.parameter && e.parameter.action === "save_order" && e.parameter.data) {
-            const ord = JSON.parse(e.parameter.data);
-            const res = simpanKeSheetPesanan(ord);
-            notifyAppOnSheetChange();
-            return jsonResponse(res || { status: "ORDER_SAVED" });
+            const lock = LockService.getScriptLock();
+            const hasLock = lock.tryLock(15000);
+            try {
+                const ord = JSON.parse(e.parameter.data);
+                const res = simpanKeSheetPesanan(ord);
+                notifyAppOnSheetChange();
+                return jsonResponse(res || { status: "ORDER_SAVED" });
+            } finally {
+                if (hasLock) lock.releaseLock();
+            }
         }
 
         const lastRow = sheet.getLastRow();
@@ -996,8 +1013,8 @@ function simpanKeLogTransaksi(payload) {
         const itemDate = normalizeDateStr(item.date) || wibNowDate;
         const itemTime = String(item.time || wibNowTime).replace(/^'+/, "").trim();
         const itemType = String(item.type || "KELUAR").toUpperCase();
-        const itemDesc = String(item.desc || "").trim();
-        const itemWeight = String(item.weight || "").trim();
+        const itemDesc = sanitizeSpreadsheetText(item.desc);
+        const itemWeight = sanitizeSpreadsheetText(item.weight);
         const itemAmt = Number(item.amount) || 0;
         const itemNota = item.nota ? driveUrl : "-";
 
@@ -1078,6 +1095,11 @@ function simpanKeLogTransaksi(payload) {
 }
 
 function doPost(e) {
+    const lock = LockService.getScriptLock();
+    const hasLock = lock.tryLock(15000);
+    if (!hasLock) {
+        return jsonResponse({ status: "BUSY", message: "Server sedang sibuk memproses transaksi lain, silakan coba sesaat lagi" });
+    }
     try {
         const sheet = getOrInitSheet();
         const payload = JSON.parse(e.postData.contents);
@@ -1103,6 +1125,7 @@ function doPost(e) {
         if (action === "delete" && payload.item) {
             const target = payload.item;
             const targetDate = normalizeDateStr(target.date);
+            const targetTime = String(target.time || "").replace(/^'+/, "").trim();
             const targetDesc = String(target.desc || "").trim().toLowerCase();
             const targetAmt = Number(String(target.amount).replace(/\D/g, ""));
 
@@ -1113,9 +1136,12 @@ function doPost(e) {
                 for (let i = rawVals.length - 1; i >= 0; i--) {
                     if (isLogSummaryRow(rawVals[i], dispVals[i])) continue;
                     const rDate = normalizeDateStr(rawVals[i][0] || dispVals[i][0]);
+                    const rTime = String(dispVals[i][1] || "").replace(/^'+/, "").trim();
                     const rDesc = String(dispVals[i][3] || "").trim().toLowerCase();
                     const rAmt = Number(String(dispVals[i][5]).replace(/\D/g, ""));
-                    if (rDesc === targetDesc && rAmt === targetAmt && (!targetDate || rDate === targetDate)) {
+                    const dateMatch = (!targetDate || rDate === targetDate);
+                    const timeMatch = (!targetTime || !rTime || rTime === targetTime);
+                    if (rDesc === targetDesc && rAmt === targetAmt && dateMatch && timeMatch) {
                         sheet.deleteRow(i + 2);
                         rapikanJedaHarianLog(sheet);
                         notifyAppOnSheetChange();
@@ -1130,6 +1156,7 @@ function doPost(e) {
             const oldIt = payload.oldItem;
             const newIt = payload.newItem;
             const oldDate = normalizeDateStr(oldIt.date);
+            const oldTime = String(oldIt.time || "").replace(/^'+/, "").trim();
             const oldDesc = String(oldIt.desc || "").trim().toLowerCase();
             const oldAmt = Number(String(oldIt.amount).replace(/\D/g, ""));
 
@@ -1140,11 +1167,14 @@ function doPost(e) {
                 for (let i = rawVals.length - 1; i >= 0; i--) {
                     if (isLogSummaryRow(rawVals[i], dispVals[i])) continue;
                     const rDate = normalizeDateStr(rawVals[i][0] || dispVals[i][0]);
+                    const rTime = String(dispVals[i][1] || "").replace(/^'+/, "").trim();
                     const rDesc = String(dispVals[i][3] || "").trim().toLowerCase();
                     const rAmt = Number(String(dispVals[i][5]).replace(/\D/g, ""));
-                    if (rDesc === oldDesc && rAmt === oldAmt && (!oldDate || rDate === oldDate)) {
-                        sheet.getRange(i + 2, 4).setValue(newIt.desc);
-                        sheet.getRange(i + 2, 5).setValue(newIt.weight || "");
+                    const dateMatch = (!oldDate || rDate === oldDate);
+                    const timeMatch = (!oldTime || !rTime || rTime === oldTime);
+                    if (rDesc === oldDesc && rAmt === oldAmt && dateMatch && timeMatch) {
+                        sheet.getRange(i + 2, 4).setValue(sanitizeSpreadsheetText(newIt.desc));
+                        sheet.getRange(i + 2, 5).setValue(sanitizeSpreadsheetText(newIt.weight || ""));
                         sheet.getRange(i + 2, 6).setValue(Number(newIt.amount));
                         rapikanJedaHarianLog(sheet);
                         notifyAppOnSheetChange();
@@ -1158,6 +1188,8 @@ function doPost(e) {
         return jsonResponse({ status: "UNKNOWN_ACTION" });
     } catch (err) {
         return jsonResponse({ status: "ERROR", message: err.toString() });
+    } finally {
+        lock.releaseLock();
     }
 }
 
@@ -1181,6 +1213,9 @@ function savePhotoToDrive(base64Data) {
     const bytes = Utilities.base64Decode(parts[1]);
     const name = "Nota_OBE_" + Utilities.formatDate(new Date(), TIMEZONE_WIB, "yyyyMMdd_HHmmss") + ".jpg";
     const file = folder.createFile(Utilities.newBlob(bytes, mime, name));
+    try {
+        file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    } catch (shareErr) { }
     return file.getUrl();
 }
 
