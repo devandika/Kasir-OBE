@@ -1,0 +1,17 @@
+# Dependency & tool outputs
+node_modules/
+graphify-out/
+
+# OS metadata
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Environment / local configs
+.env
+.env.local
+*.log
+
+# Editor / IDE
+.vscode/
+.idea/
