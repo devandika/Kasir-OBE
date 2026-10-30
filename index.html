@@ -495,6 +495,20 @@
       border: 1px solid var(--border);
     }
 
+    .badge-time {
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--bg-canvas);
+      color: var(--text-muted);
+      padding: 1px 5px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      font-variant-numeric: tabular-nums;
+      display: inline-flex;
+      align-items: center;
+      line-height: 1.2;
+    }
+
     .tx-meta {
       font-size: 11px;
       font-weight: 600;
@@ -3364,6 +3378,17 @@
 
           const isMasuk = item.type === "MASUK";
           const weightBadge = item.weight ? `<span class="badge-weight">${escapeHtml(item.weight)}</span>` : "";
+          const rawTime = String(item.time || "").replace(/^'+/, "").trim();
+          let shortTime = "";
+          if (rawTime) {
+            const timeMatch = rawTime.match(/^(\d{1,2}):(\d{2})/);
+            if (timeMatch) {
+              shortTime = `${timeMatch[1].padStart(2, "0")}:${timeMatch[2]}`;
+            } else {
+              shortTime = rawTime.slice(0, 5);
+            }
+          }
+          const timeBadge = shortTime ? `<span class="badge-time" title="Waktu: ${escapeHtml(rawTime)}">${escapeHtml(shortTime)}</span>` : "";
 
           card.innerHTML = `
             <div class="tx-left">
@@ -3373,6 +3398,7 @@
               <div class="tx-info">
                 <div class="tx-title-row">
                   <span class="tx-name">${escapeHtml(item.desc)}${item.nota ? " [Nota]" : ""}</span>
+                  ${timeBadge}
                   ${weightBadge}
                 </div>
                 <div class="tx-meta">
