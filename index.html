@@ -2072,7 +2072,7 @@
         </div>
       </div>
 
-      <!-- Kotak Angka Total Pelanggan (Khusus Tab Pesanan) -->
+      <!-- Kotak Angka Total Pelanggan (Khusus Tab Ayam) -->
       <div id="headerCustomerCounter" class="header-cust-box hidden" aria-label="Total Pelanggan">
         <span id="custCountValue" class="cust-count-num">0</span>
       </div>
@@ -2108,7 +2108,7 @@
           <button type="button" class="sample-chip" data-sample="cabai rawit 2kg 65 ribu">cabai rawit 2kg 65
             ribu</button>
           <button type="button" class="sample-chip" data-sample="omzet pagi 850rb">omzet pagi 850rb</button>
-          <button type="button" class="sample-chip" data-sample="rekap pesanan">rekap pesanan</button>
+          <button type="button" class="sample-chip" data-sample="rekap ayam">rekap ayam</button>
           <button type="button" class="sample-chip" data-sample="rekap sempol">rekap sempol</button>
         </div>
       </div>
@@ -2347,8 +2347,8 @@
               <span class="sempol-last-title">Terakhir</span>
               <span id="sempolLastOrderTxt" class="sempol-last-val">Belum ada</span>
             </div>
-            <button type="button" id="btnUndoSempol" class="btn-undo-sempol hidden" onclick="undoLastSempolOrder()"
-              title="Batalkan / hapus transaksi sempol terakhir">Batal</button>
+            <button type="button" id="btnUndoSempol" class="btn-undo-sempol hidden" onclick="openConfirmDeleteSempol()"
+              title="Hapus transaksi sempol terakhir">Hapus</button>
           </div>
         </div>
       </section>
@@ -2414,7 +2414,7 @@
     <!-- Footer Navigasi Bawah -->
     <nav class="footer-nav" aria-label="Menu Utama">
       <button type="button" id="tabKeuangan" class="nav-item active">Keuangan</button>
-      <button type="button" id="tabPesanan" class="nav-item">Pesanan</button>
+      <button type="button" id="tabPesanan" class="nav-item">Ayam</button>
       <button type="button" id="tabSempol" class="nav-item">Sempol</button>
     </nav>
 
@@ -2481,6 +2481,24 @@
     </div>
 
 
+
+    <!-- MODAL 3: Konfirmasi Hapus Transaksi Sempol Terakhir -->
+    <div id="confirmDeleteSempolModal" class="backdrop hidden" role="alertdialog" aria-modal="true"
+      aria-labelledby="confirmDeleteSempolTitle">
+      <div class="sheet-box">
+        <div class="sheet-head">
+          <h2 id="confirmDeleteSempolTitle" class="sheet-title" style="color: var(--exp-text);">Hapus Transaksi Sempol?</h2>
+          <button type="button" id="btnCloseConfirmSempol" class="btn-Cancel" onclick="closeConfirmDeleteSempol()">Batal</button>
+        </div>
+        <p style="font-size: 13px; line-height: 1.5;">
+          Yakin ingin menghapus transaksi sempol terakhir: <strong id="confirmSempolDetailTxt">-</strong>? Data ini akan dihapus dari aplikasi dan Google Sheets.
+        </p>
+        <div class="sheet-footer">
+          <button type="button" class="btn-Cancel" onclick="closeConfirmDeleteSempol()">Tidak</button>
+          <button type="button" id="btnConfirmDeleteSempolYes" class="btn-danger" onclick="executeConfirmedDeleteSempol()">Hapus</button>
+        </div>
+      </div>
+    </div>
 
     <!-- MODAL KHUSUS: Scan Nota AI Vision -->
     <div id="scanLoadingModal" class="scan-modal-backdrop hidden" role="dialog" aria-modal="true"
@@ -2746,7 +2764,7 @@
           if (box) box.setAttribute("title", "Total Pelanggan Sempol Hari Ini");
         } else {
           el.textContent = getDailyCustomerCount(activeDate);
-          if (box) box.setAttribute("title", "Total Pelanggan Pesanan Hari Ini");
+          if (box) box.setAttribute("title", "Total Pelanggan Ayam Hari Ini");
         }
       }
       if (typeof updateSempolStatsUI === "function") {
@@ -3036,38 +3054,100 @@
       return { desc, weight, amount };
     }
 
+    function extractOrderMenuCounts(o) {
+      const counts = {
+        nasi_krispy: Number(o.nasi_krispy) || 0,
+        nasi_bawang: Number(o.nasi_bawang) || 0,
+        ayam_krispy_aja_geprek: Number(o.ayam_krispy_aja_geprek) || 0,
+        ayam_bawang_aja_geprek: Number(o.ayam_bawang_aja_geprek) || 0,
+        ayam_krispy_aja_utuh: Number(o.ayam_krispy_aja_utuh) || 0,
+        ayam_bawang_aja_utuh: Number(o.ayam_bawang_aja_utuh) || 0,
+        extra_sambel: Number(o.extra_sambel) || 0,
+        nasi_putih: Number(o.nasi_putih) || 0
+      };
+      const hasNumeric = Object.values(counts).some(v => v > 0);
+      if (!hasNumeric && o.summary) {
+        const parts = String(o.summary).split(",");
+        parts.forEach(p => {
+          const m = p.trim().match(/^(\d+)\s*x\s*(.+)$/i);
+          if (!m) return;
+          const q = parseInt(m[1], 10) || 0;
+          const name = m[2].toLowerCase();
+          if (name.includes("nasi") && name.includes("krispy")) counts.nasi_krispy += q;
+          else if (name.includes("nasi") && name.includes("bawang")) counts.nasi_bawang += q;
+          else if (name.includes("krispy") && name.includes("utuh")) counts.ayam_krispy_aja_utuh += q;
+          else if (name.includes("bawang") && name.includes("utuh")) counts.ayam_bawang_aja_utuh += q;
+          else if (name.includes("krispy")) counts.ayam_krispy_aja_geprek += q;
+          else if (name.includes("bawang")) counts.ayam_bawang_aja_geprek += q;
+          else if (name.includes("sambel") || name.includes("sambal")) counts.extra_sambel += q;
+          else if (name.includes("nasi putih") || name.includes("+nasi")) counts.nasi_putih += q;
+        });
+      }
+      return counts;
+    }
+
     function handleChatInput(raw) {
       checkAutoDateWIB(false);
       const clean = raw.trim();
       const lower = clean.toLowerCase();
 
       if (lower.startsWith("rekap")) {
-        let days = 1;
-        let label = "1 Hari";
+        let minDiff = 0;
+        let maxDiff = 0;
+        let label = "Hari Ini";
+        let specificTargetDate = null;
 
-        // Deteksi rentang hari fleksibel: "rekap 3 hari", "rekap 5 hari", "rekap 14 hari", dll.
-        const numMatch = lower.match(/rekap.*?(\d+)\s*hari/i);
-        if (numMatch) {
-          days = parseInt(numMatch[1], 10) || 1;
-          label = days + " Hari";
-        } else if (lower.includes("minggu") || lower.includes("7")) {
-          days = 7;
+        // Deteksi tanggal spesifik (YYYY-MM-DD atau DD/MM/YYYY atau DD-MM-YYYY) atau rentang hari fleksibel
+        const ymdMatch = lower.match(/\b(\d{4}-\d{2}-\d{2})\b/);
+        const dmyMatch = lower.match(/\b(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})\b/);
+        const numMatch = lower.match(/(\d+)\s*hari/i);
+
+        if (ymdMatch) {
+          specificTargetDate = ymdMatch[1];
+          label = specificTargetDate;
+        } else if (dmyMatch) {
+          specificTargetDate = `${dmyMatch[3]}-${dmyMatch[2].padStart(2, "0")}-${dmyMatch[1].padStart(2, "0")}`;
+          label = specificTargetDate;
+        } else if (lower.includes("kemarin")) {
+          minDiff = 1;
+          maxDiff = 1;
+          label = "Kemarin";
+        } else if (numMatch) {
+          const days = Math.max(1, parseInt(numMatch[1], 10) || 1);
+          minDiff = 0;
+          maxDiff = days - 1;
+          label = days === 1 ? "Hari Ini" : (days + " Hari");
+        } else if (lower.includes("minggu") || /\b7\b/.test(lower)) {
+          minDiff = 0;
+          maxDiff = 6;
           label = "7 Hari";
-        } else if (lower.includes("bulan") || lower.includes("30")) {
-          days = 30;
+        } else if (lower.includes("bulan") || /\b30\b/.test(lower)) {
+          minDiff = 0;
+          maxDiff = 29;
           label = "30 Hari";
-        } else if (lower.includes("2")) {
-          days = 2;
+        } else if (/\b2\b/.test(lower)) {
+          minDiff = 0;
+          maxDiff = 1;
           label = "2 Hari";
+        } else if (lower.includes("hari ini")) {
+          minDiff = 0;
+          maxDiff = 0;
+          label = "Hari Ini";
         }
 
         const anchorDate = datePicker.value;
+        const isDateInRange = (itemDate) => {
+          if (specificTargetDate) {
+            return isSameDate(itemDate, specificTargetDate);
+          }
+          const diff = getCalendarDaysDiff(anchorDate, itemDate);
+          return !isNaN(diff) && diff >= minDiff && diff <= maxDiff;
+        };
 
-        // 1. Ambil pesanan Ayam yang valid pada rentang waktu ini (Sheet Pesanan)
+        // 1. Ambil pesanan Ayam yang valid pada rentang waktu ini (Sheet Ayam)
         const validOrders = ordersHistory.filter(o => {
           if (isOrderSummary(o)) return false;
-          const diff = getCalendarDaysDiff(anchorDate, o.date);
-          return !isNaN(diff) && diff >= 0 && diff < days;
+          return isDateInRange(o.date);
         });
 
         const totalOmzetPesanan = validOrders.reduce((sum, o) => {
@@ -3080,11 +3160,28 @@
         const totalPorsiPesanan = validOrders.reduce((a, b) => a + (Number(b.totalPorsi) || 0), 0);
         const totalTransaksiPesanan = validOrders.length;
 
+        // Agregasi jumlah terjual per masing-masing menu Ayam
+        const menuBreakdown = {
+          nasi_krispy: 0,
+          nasi_bawang: 0,
+          ayam_krispy_aja_geprek: 0,
+          ayam_bawang_aja_geprek: 0,
+          ayam_krispy_aja_utuh: 0,
+          ayam_bawang_aja_utuh: 0,
+          extra_sambel: 0,
+          nasi_putih: 0
+        };
+        validOrders.forEach(o => {
+          const c = extractOrderMenuCounts(o);
+          for (const k in menuBreakdown) {
+            menuBreakdown[k] += c[k] || 0;
+          }
+        });
+
         // 2. Ambil penjualan Sempol yang valid pada rentang waktu ini (Sheet Sempol)
         const validSempol = sempolHistory.filter(s => {
           if (isSempolSummary(s)) return false;
-          const diff = getCalendarDaysDiff(anchorDate, s.date);
-          return !isNaN(diff) && diff >= 0 && diff < days;
+          return isDateInRange(s.date);
         });
 
         const totalOmzetSempol = validSempol.reduce((sum, s) => sum + getSempolItemPrice(s), 0);
@@ -3092,11 +3189,11 @@
         const totalTransaksiSempol = validSempol.length;
 
         // Jika user spesifik meminta rekap sempol (misal: "rekap sempol", "rekap sempol 7 hari")
-        if (lower.includes("sempol")) {
+        if (lower.includes("sempol") && !lower.includes("ayam") && !lower.includes("pesanan")) {
           rekapBubbles.push({
             date: datePicker.value,
             isSempolRekap: true,
-            label: "Sempol " + label,
+            label: "Sempol (" + label + ")",
             totalTransaksiSempol,
             totalTusukSempol,
             totalOmzetSempol
@@ -3105,31 +3202,28 @@
           return null;
         }
 
-        // Jika user spesifik meminta rekap pesanan (misal: "rekap pesanan 7 hari")
-        if (lower.includes("pesanan")) {
+        // Jika user spesifik meminta rekap ayam / pesanan (misal: "rekap ayam", "rekap ayam 7 hari")
+        if (lower.includes("ayam") || lower.includes("pesanan")) {
           rekapBubbles.push({
             date: datePicker.value,
             isOrderRekap: true,
-            label: "Pesanan " + label,
+            label: "Ayam (" + label + ")",
             totalTransaksi: totalTransaksiPesanan,
             totalPorsi: totalPorsiPesanan,
             totalOmzetPesanan,
-            totalTransaksiSempol,
-            totalTusukSempol,
-            totalOmzetSempol
+            menuBreakdown
           });
           renderUI();
           return null;
         }
 
-        // 3. Ambil transaksi keuangan (Log_Transaksi) pada rentang waktu ini
+        // 3. Ambil transaksi keuangan (Log_Transaksi) pada rentang waktu ini (Menampilkan Ayam + Sempol + Kas)
         const validTx = transactions.filter(t => {
-          const diff = getCalendarDaysDiff(anchorDate, t.date);
-          return !isNaN(diff) && diff >= 0 && diff < days;
+          return isDateInRange(t.date);
         });
 
         const manualMasuk = validTx.filter(t => t.type === "MASUK").reduce((a, b) => a + (Number(b.amount) || 0), 0);
-        const totalMasuk = totalOmzetPesanan + totalOmzetSempol + manualMasuk; // Pemasukan Riil = Omzet Pesanan + Omzet Sempol + Input Masuk Manual
+        const totalMasuk = totalOmzetPesanan + totalOmzetSempol + manualMasuk; // Pemasukan Riil = Omzet Ayam + Omzet Sempol + Input Masuk Manual
         const keluar = validTx.filter(t => t.type === "KELUAR").reduce((a, b) => a + (Number(b.amount) || 0), 0);
 
         rekapBubbles.push({
@@ -3277,20 +3371,36 @@
               <div class="rekap-net"><span>Total Penjualan Sempol</span><span style="color:var(--inc-text)">${formatRp(rk.totalOmzetSempol || 0)}</span></div>
             `;
           } else if (rk.isOrderRekap) {
-            const sempolLine = (rk.totalTusukSempol > 0 || rk.totalOmzetSempol > 0)
-              ? `<div class="rekap-line"><span>Sempol Terjual (${rk.totalTransaksiSempol || 0} Plg)</span><span>${rk.totalTusukSempol || 0} Sempol (${formatRp(rk.totalOmzetSempol || 0)})</span></div>`
-              : "";
-            const grandTotalOrder = (Number(rk.totalOmzetPesanan) || 0) + (Number(rk.totalOmzetSempol) || 0);
+            const mb = rk.menuBreakdown || {};
+            const menuCatalog = [
+              { key: "nasi_krispy", name: "Nasi Ayam Krispy", unit: "porsi" },
+              { key: "nasi_bawang", name: "Nasi Ayam Bawang", unit: "porsi" },
+              { key: "ayam_krispy_aja_geprek", name: "Ayam Krispy Geprek", unit: "porsi" },
+              { key: "ayam_bawang_aja_geprek", name: "Ayam Bawang Geprek", unit: "porsi" },
+              { key: "ayam_krispy_aja_utuh", name: "Ayam Krispy Utuh", unit: "porsi" },
+              { key: "ayam_bawang_aja_utuh", name: "Ayam Bawang Utuh", unit: "porsi" },
+              { key: "extra_sambel", name: "+ Sambel", unit: "porsi" },
+              { key: "nasi_putih", name: "+ Nasi Putih", unit: "porsi" }
+            ];
+            const soldMenuLines = menuCatalog
+              .filter(m => (Number(mb[m.key]) || 0) > 0)
+              .map(m => `<div class="rekap-line" style="font-size:11.5px; color:var(--text-muted); padding-left:6px;"><span>• ${m.name}</span><span>${mb[m.key]} ${m.unit}</span></div>`)
+              .join("");
+            const menuSection = soldMenuLines
+              ? `<div style="border-top:1px dashed var(--border); padding-top:4px; margin-top:2px; display:flex; flex-direction:column; gap:3px;">
+                   <div style="font-size:10.5px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Rincian Menu Terjual:</div>
+                   ${soldMenuLines}
+                 </div>`
+              : `<div style="font-size:11px; color:var(--text-muted); font-style:italic;">Belum ada menu ayam terjual</div>`;
             div.innerHTML = `
               <div class="rekap-header">Rekap ${rk.label}</div>
               <div class="rekap-line"><span>Pelanggan Ayam</span><span>${rk.totalTransaksi} Transaksi (${rk.totalPorsi} Porsi)</span></div>
-              <div class="rekap-line"><span>Penjualan Ayam</span><span>${formatRp(rk.totalOmzetPesanan)}</span></div>
-              ${sempolLine}
-              <div class="rekap-net"><span>Total Penjualan</span><span style="color:var(--inc-text)">${formatRp(grandTotalOrder)}</span></div>
+              ${menuSection}
+              <div class="rekap-net"><span>Total Penjualan Ayam</span><span style="color:var(--inc-text)">${formatRp(rk.totalOmzetPesanan || 0)}</span></div>
             `;
           } else {
             const parts = [];
-            if (rk.omzetPesanan > 0) parts.push(`Pesanan: ${formatRp(rk.omzetPesanan)}`);
+            if (rk.omzetPesanan > 0) parts.push(`Ayam: ${formatRp(rk.omzetPesanan)}`);
             if (rk.omzetSempol > 0) parts.push(`Sempol (${rk.totalTusukSempol || 0}): ${formatRp(rk.omzetSempol)}`);
             if (rk.manualMasuk > 0) parts.push(`Manual: ${formatRp(rk.manualMasuk)}`);
             const detailMasuk = parts.length > 0
@@ -4141,7 +4251,7 @@
       return `ORD-${dStr}-${tStr}-${rnd}`;
     }
 
-    // Kirim Pesanan HANYA ke Sheet "Pesanan" (Dengan timeout & proteksi anti-dobel)
+    // Kirim Pesanan Ayam HANYA ke Sheet "Ayam" (Dengan timeout & proteksi anti-dobel)
     async function sendOrderToSpreadsheet(ord) {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 12000);
@@ -4153,6 +4263,7 @@
           signal: controller.signal,
           body: JSON.stringify({
             action: "save_order",
+            sheetName: "Ayam",
             order: ord,
             orderData: ord
           })
@@ -4160,9 +4271,9 @@
         clearTimeout(timeoutId);
         const text = await res.text();
         if (text && (text.includes("ORDER_SAVED") || text.includes("ALREADY_SAVED") || text.includes("OK"))) {
-          return "PESANAN_SHEET";
+          return "AYAM_SHEET";
         }
-        return "PESANAN_SHEET";
+        return "AYAM_SHEET";
       } catch (postErr) {
         clearTimeout(timeoutId);
         throw postErr;
@@ -4592,6 +4703,42 @@
       }
     }
 
+    function openConfirmDeleteSempol() {
+      const activeDate = datePicker ? datePicker.value : getTodayWIB();
+      let lastItem = null;
+      for (let i = sempolHistory.length - 1; i >= 0; i--) {
+        if (isSameDate(sempolHistory[i].date, activeDate) && !isSempolSummary(sempolHistory[i])) {
+          lastItem = sempolHistory[i];
+          break;
+        }
+      }
+      if (!lastItem) return;
+
+      const qty = getSempolItemQty(lastItem);
+      const price = getSempolItemPrice(lastItem);
+      const shortTime = String(lastItem.time || "").slice(0, 5);
+      const detailEl = document.getElementById("confirmSempolDetailTxt");
+      if (detailEl) {
+        detailEl.textContent = `${qty} Sempol — ${formatRp(price)}${shortTime ? " (" + shortTime + ")" : ""}`;
+      }
+      const modal = document.getElementById("confirmDeleteSempolModal");
+      if (modal) {
+        modal.classList.remove("hidden");
+      }
+    }
+
+    function closeConfirmDeleteSempol() {
+      const modal = document.getElementById("confirmDeleteSempolModal");
+      if (modal) {
+        modal.classList.add("hidden");
+      }
+    }
+
+    function executeConfirmedDeleteSempol() {
+      closeConfirmDeleteSempol();
+      undoLastSempolOrder();
+    }
+
     async function undoLastSempolOrder() {
       const activeDate = datePicker ? datePicker.value : getTodayWIB();
       let targetIdx = -1;
@@ -4839,6 +4986,7 @@
         if (itemModal) itemModal.classList.add("hidden");
         const exitWarnModal = document.getElementById("exitWarnModal");
         if (exitWarnModal) exitWarnModal.classList.add("hidden");
+        closeConfirmDeleteSempol();
         closeBigOrderView();
       }
     });
