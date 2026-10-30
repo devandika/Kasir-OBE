@@ -1142,12 +1142,279 @@
       font-weight: 700;
     }
 
+    /* =======================================================
+       STYLE TAB SEMPOL (HARGA RP 1.000 / SEMPOL)
+       ======================================================= */
+    .sempol-area {
+      flex: 1 1 0%;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      padding: 8px 12px;
+      gap: 7px;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .sempol-area.hidden {
+      display: none !important;
+    }
+
+    .sempol-summary-banner {
+      flex-shrink: 0;
+      background: #18181B;
+      color: #FFFFFF;
+      border-radius: 16px;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sempol-summary-left {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .sempol-summary-label {
+      font-size: 10px;
+      font-weight: 700;
+      color: #A1A1AA;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .sempol-summary-val-row {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .sempol-sold-num {
+      font-size: 20px;
+      font-weight: 800;
+      color: #86EFAC;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+    }
+
+    .sempol-sold-unit {
+      font-size: 12px;
+      font-weight: 700;
+      color: #D4D4D8;
+    }
+
+    .sempol-sold-rp {
+      font-size: 12px;
+      font-weight: 800;
+      color: #86EFAC;
+    }
+
+    .sempol-summary-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .sempol-last-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #A1A1AA;
+    }
+
+    .btn-undo-sempol {
+      background: #27272A;
+      color: #FCA5A5;
+      border: 1px solid rgba(252, 165, 165, 0.35);
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-undo-sempol.hidden {
+      display: none;
+    }
+
+    .sempol-active-card {
+      flex-shrink: 0;
+      background: #FFEDD5;
+      border: 2px solid #EA580C;
+      border-radius: 16px;
+      padding: 9px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: transform 0.18s var(--spring), background-color 0.18s ease, border-color 0.18s ease;
+    }
+
+    .sempol-active-card.is-selected {
+      background: #FED7AA;
+      border-color: #C2410C;
+    }
+
+    .sempol-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sempol-next-badge {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--accent);
+      background: rgba(255, 255, 255, 0.92);
+      padding: 2px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(194, 65, 12, 0.2);
+    }
+
+    .sempol-counter-main {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 2px 0;
+    }
+
+    .sempol-step-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(0, 0, 0, 0.12);
+      background: #FFFFFF;
+      color: var(--text-main);
+      font-size: 24px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .sempol-step-btn.plus {
+      background: var(--accent);
+      color: #FFFFFF;
+      border-color: var(--accent);
+    }
+
+    .sempol-step-btn:disabled {
+      opacity: 0.3;
+      pointer-events: none;
+    }
+
+    .sempol-giant-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      min-width: 0;
+    }
+
+    .sempol-giant-num {
+      font-size: 36px;
+      font-weight: 800;
+      color: var(--text-main);
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sempol-giant-unit {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .sempol-quick-grid {
+      flex-shrink: 0;
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 5px;
+    }
+
+    .sempol-quick-btn {
+      min-height: 38px;
+      border-radius: 10px;
+      border: 1.5px solid #FDBA74;
+      background: #FFF7ED;
+      color: #9A3412;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .sempol-quick-btn:active {
+      background: #FED7AA;
+      transform: scale(0.95);
+    }
+
+    .sempol-keypad-grid {
+      flex: 1 1 0%;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .sempol-key-btn {
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-main);
+      font-size: 18px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 0;
+    }
+
+    .sempol-key-btn:active {
+      background: var(--bg-subtle);
+      transform: scale(0.95);
+    }
+
+    .sempol-key-btn.key-fn {
+      background: #FEF2F2;
+      border-color: #FECACA;
+      color: #991B1B;
+      font-size: 14px;
+    }
+
+    .sempol-key-btn.key-back {
+      background: #F4F4F5;
+      color: var(--text-main);
+      font-size: 16px;
+    }
+
     .footer-nav {
       flex-shrink: 0;
       background: var(--footer-bg);
       padding: 6px 12px calc(6px + env(safe-area-inset-bottom, 0px));
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: 1fr 1fr 1fr;
       gap: 8px;
     }
 
@@ -1812,6 +2079,7 @@
             ribu</button>
           <button type="button" class="sample-chip" data-sample="omzet pagi 850rb">omzet pagi 850rb</button>
           <button type="button" class="sample-chip" data-sample="rekap pesanan">rekap pesanan</button>
+          <button type="button" class="sample-chip" data-sample="rekap sempol">rekap sempol</button>
         </div>
       </div>
       <div id="txList" style="display: flex; flex-direction: column; gap: 8px;"></div>
@@ -2028,10 +2296,93 @@
 
     </main>
 
+    <!-- =======================================================
+         BAGIAN C: TAB SEMPOL (HARGA RP 1.000 / SEMPOL)
+         ======================================================= -->
+    <main id="viewSempol" class="sempol-area hidden">
+
+      <!-- Ringkasan Sempol Terjual Hari Ini -->
+      <section class="sempol-summary-banner" aria-label="Ringkasan Penjualan Sempol Hari Ini">
+        <div class="sempol-summary-left">
+          <span class="sempol-summary-label" id="sempolDateLabel">Sempol Terjual Hari Ini</span>
+          <div class="sempol-summary-val-row">
+            <span class="sempol-sold-num" id="sempolSoldTodayVal">0</span>
+            <span class="sempol-sold-unit">Sempol</span>
+            <span class="sempol-sold-rp" id="sempolOmzetTodayVal">(Rp 0)</span>
+          </div>
+        </div>
+        <div class="sempol-summary-right">
+          <div class="sempol-last-row">
+            <span id="sempolLastOrderTxt">Belum ada pembeli</span>
+            <button type="button" id="btnUndoSempol" class="btn-undo-sempol hidden" onclick="undoLastSempolOrder()"
+              title="Batalkan input sempol terakhir">Batal</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Kotak Angka Sempol Pembeli Aktif -->
+      <div class="sempol-active-card" id="sempolActiveCard">
+        <div class="sempol-card-top">
+          <span class="card-cat-tag">Harga Rp 1.000 / Sempol</span>
+          <span class="sempol-next-badge" id="sempolSeqBadge">Pembeli #1</span>
+        </div>
+        <div class="sempol-counter-main">
+          <button type="button" class="sempol-step-btn" id="btnSempolMinus" onclick="stepSempolQty(-1)" disabled
+            aria-label="Kurangi 1 Sempol">-</button>
+          <div class="sempol-giant-wrap">
+            <div class="sempol-giant-num" id="sempolCurrentVal">0</div>
+            <div class="sempol-giant-unit" id="sempolActivePriceSub">Sempol Dipilih • Rp 0</div>
+          </div>
+          <button type="button" class="sempol-step-btn plus" id="btnSempolPlus" onclick="stepSempolQty(1, this)"
+            aria-label="Tambah 1 Sempol">+</button>
+        </div>
+      </div>
+
+      <!-- Tombol Tambah Cepat -->
+      <div class="sempol-quick-grid" aria-label="Tambah Cepat Jumlah Sempol">
+        <button type="button" class="sempol-quick-btn" onclick="addSempolQuick(1, this)">+1</button>
+        <button type="button" class="sempol-quick-btn" onclick="addSempolQuick(2, this)">+2</button>
+        <button type="button" class="sempol-quick-btn" onclick="addSempolQuick(5, this)">+5</button>
+        <button type="button" class="sempol-quick-btn" onclick="addSempolQuick(10, this)">+10</button>
+        <button type="button" class="sempol-quick-btn" onclick="addSempolQuick(15, this)">+15</button>
+        <button type="button" class="sempol-quick-btn" onclick="addSempolQuick(20, this)">+20</button>
+      </div>
+
+      <!-- Keypad Angka Kasir Sempol -->
+      <div class="sempol-keypad-grid" aria-label="Keypad Angka Sempol">
+        <button type="button" class="sempol-key-btn" onclick="typeSempolDigit(1)">1</button>
+        <button type="button" class="sempol-key-btn" onclick="typeSempolDigit(2)">2</button>
+        <button type="button" class="sempol-key-btn" onclick="typeSempolDigit(3)">3</button>
+        <button type="button" class="sempol-key-btn key-back" onclick="backspaceSempolQty()"
+          aria-label="Hapus Digit Terakhir">⌫</button>
+        <button type="button" class="sempol-key-btn" onclick="typeSempolDigit(4)">4</button>
+        <button type="button" class="sempol-key-btn" onclick="typeSempolDigit(5)">5</button>
+        <button type="button" class="sempol-key-btn" onclick="typeSempolDigit(6)">6</button>
+        <button type="button" class="sempol-key-btn key-fn" onclick="resetSempolDraft()">C</button>
+        <button type="button" class="sempol-key-btn" onclick="typeSempolDigit(7)">7</button>
+        <button type="button" class="sempol-key-btn" onclick="typeSempolDigit(8)">8</button>
+        <button type="button" class="sempol-key-btn" onclick="typeSempolDigit(9)">9</button>
+        <button type="button" class="sempol-key-btn" onclick="typeSempolDigit(0)">0</button>
+      </div>
+
+      <!-- Bar Bawah & Tombol Simpan Pesanan Sempol -->
+      <div class="bottom-action-bar">
+        <div class="summary-text-col">
+          <div class="summary-porsi-line" id="sempolBottomSub">0 Sempol Terpilih</div>
+          <div class="summary-rupiah-line" id="sempolBottomMain">Rp 0</div>
+        </div>
+        <button type="button" class="btn-single-enter disabled" id="btnSubmitSempol" onclick="finishSempolOrder()">
+          <span>Masukkan Jumlah</span>
+        </button>
+      </div>
+
+    </main>
+
     <!-- Footer Navigasi Bawah -->
     <nav class="footer-nav" aria-label="Menu Utama">
       <button type="button" id="tabKeuangan" class="nav-item active">Keuangan</button>
       <button type="button" id="tabPesanan" class="nav-item">Pesanan</button>
+      <button type="button" id="tabSempol" class="nav-item">Sempol</button>
     </nav>
 
     <!-- =======================================================
@@ -2269,8 +2620,39 @@
       return false;
     }
 
-    // Total Pelanggan Harian di Tab Pesanan: dihitung dari total baris pesanan pada tanggal tersebut di Google Sheet
+    // Harga Resmi 1 Sempol = Rp 1.000
+    const SEMPOL_PRICE = 1000;
+
+    // Total Pelanggan Harian di Tab Pesanan & Tab Sempol (Tetap Dipisah)
     let serverCustomerCounts = safeGetStorage("geprek_server_cust_counts", "{}");
+    let serverSempolCustomerCounts = safeGetStorage("geprek_server_sempol_cust_counts", "{}");
+    let serverSempolSoldCounts = safeGetStorage("geprek_server_sempol_sold_counts", "{}");
+
+    function isSempolSummary(s) {
+      if (!s) return true;
+      const summary = String(s.summary || s.desc || "").toUpperCase();
+      const date = String(s.date || "").trim();
+      if (!date) return true;
+      if (summary.startsWith("TOTAL")) return true;
+      return false;
+    }
+
+    function getSempolItemQty(s) {
+      if (!s) return 0;
+      let qty = Number(s.qty || s.totalSempol || s.jumlah || s.totalPorsi || 0);
+      let price = Number(s.totalPrice || s.total || s.amount || 0);
+      if (qty === 0 && price >= SEMPOL_PRICE) {
+        qty = Math.round(price / SEMPOL_PRICE);
+      }
+      return qty;
+    }
+
+    function getSempolItemPrice(s) {
+      if (!s) return 0;
+      let price = Number(s.totalPrice || s.total || s.amount || 0);
+      if (price > 0) return price;
+      return getSempolItemQty(s) * SEMPOL_PRICE;
+    }
 
     function getDailyCustomerCount(targetDate) {
       const activeDate = normalizeDateYMD(targetDate || (datePicker ? datePicker.value : "") || getTodayWIB());
@@ -2283,10 +2665,59 @@
       return 0;
     }
 
+    function getDailySempolCustomerCount(targetDate) {
+      const activeDate = normalizeDateYMD(targetDate || (datePicker ? datePicker.value : "") || getTodayWIB());
+      if (serverSempolCustomerCounts && typeof serverSempolCustomerCounts[activeDate] === "number") {
+        return serverSempolCustomerCounts[activeDate];
+      }
+      if (Array.isArray(sempolHistory)) {
+        return sempolHistory.filter(s => isSameDate(s.date, activeDate) && !isSempolSummary(s)).length;
+      }
+      return 0;
+    }
+
+    function getDailySempolSoldCount(targetDate) {
+      const activeDate = normalizeDateYMD(targetDate || (datePicker ? datePicker.value : "") || getTodayWIB());
+      if (serverSempolSoldCounts && typeof serverSempolSoldCounts[activeDate] === "number") {
+        return serverSempolSoldCounts[activeDate];
+      }
+      if (Array.isArray(sempolHistory)) {
+        return sempolHistory
+          .filter(s => isSameDate(s.date, activeDate) && !isSempolSummary(s))
+          .reduce((sum, s) => sum + getSempolItemQty(s), 0);
+      }
+      return 0;
+    }
+
+    function getDailySempolIncome(targetDate) {
+      const activeDate = normalizeDateYMD(targetDate || (datePicker ? datePicker.value : "") || getTodayWIB());
+      if (Array.isArray(sempolHistory)) {
+        const dayRows = sempolHistory.filter(s => isSameDate(s.date, activeDate) && !isSempolSummary(s));
+        if (dayRows.length > 0) {
+          return dayRows.reduce((sum, s) => sum + getSempolItemPrice(s), 0);
+        }
+      }
+      if (serverSempolSoldCounts && typeof serverSempolSoldCounts[activeDate] === "number") {
+        return serverSempolSoldCounts[activeDate] * SEMPOL_PRICE;
+      }
+      return 0;
+    }
+
     function updateCustomerCounterUI() {
       const el = document.getElementById("custCountValue");
+      const box = document.getElementById("headerCustomerCounter");
+      const activeDate = datePicker ? datePicker.value : "";
       if (el) {
-        el.textContent = getDailyCustomerCount(datePicker ? datePicker.value : "");
+        if (activeTab === "sempol") {
+          el.textContent = getDailySempolCustomerCount(activeDate);
+          if (box) box.setAttribute("title", "Total Pelanggan Sempol Hari Ini");
+        } else {
+          el.textContent = getDailyCustomerCount(activeDate);
+          if (box) box.setAttribute("title", "Total Pelanggan Pesanan Hari Ini");
+        }
+      }
+      if (typeof updateSempolStatsUI === "function") {
+        updateSempolStatsUI();
       }
     }
 
@@ -2329,6 +2760,7 @@
     const wordFreq = safeGetStorage("geprek_word_freq", "{}");
     let transactions = safeGetStorage("geprek_tx_v3", "[]");
     let ordersHistory = safeGetStorage("geprek_orders_v1", "[]");
+    let sempolHistory = safeGetStorage("geprek_sempol_v1", "[]");
 
     // Normalisasi riwayat pesanan lokal: gabungkan varian nasi geprek/utuh menjadi satu
     if (Array.isArray(ordersHistory)) {
@@ -2355,6 +2787,7 @@
       try {
         localStorage.setItem("geprek_tx_v3", JSON.stringify(transactions));
         localStorage.setItem("geprek_orders_v1", JSON.stringify(ordersHistory));
+        localStorage.setItem("geprek_sempol_v1", JSON.stringify(sempolHistory));
         localStorage.setItem("geprek_ocr_dict", JSON.stringify(ocrDict));
         localStorage.setItem("geprek_word_freq", JSON.stringify(wordFreq));
       } catch (e) { }
@@ -2379,6 +2812,8 @@
     document.getElementById("btnTopLeftAction").onclick = () => {
       if (activeTab === "pesanan") {
         resetCurrentDraft();
+      } else if (activeTab === "sempol") {
+        resetSempolDraft(true);
       } else {
         syncFromSheets(false);
       }
@@ -2395,7 +2830,7 @@
           sharedAudioCtx = new AudioCtx();
         }
         if (sharedAudioCtx.state === "suspended") {
-          sharedAudioCtx.resume().catch(() => {});
+          sharedAudioCtx.resume().catch(() => { });
         }
         return sharedAudioCtx;
       } catch (e) {
@@ -2595,7 +3030,7 @@
 
         const anchorDate = datePicker.value;
 
-        // 1. Ambil pesanan kasir yang valid pada rentang waktu ini
+        // 1. Ambil pesanan Ayam yang valid pada rentang waktu ini (Sheet Pesanan)
         const validOrders = ordersHistory.filter(o => {
           if (isOrderSummary(o)) return false;
           const diff = getCalendarDaysDiff(anchorDate, o.date);
@@ -2612,6 +3047,31 @@
         const totalPorsiPesanan = validOrders.reduce((a, b) => a + (Number(b.totalPorsi) || 0), 0);
         const totalTransaksiPesanan = validOrders.length;
 
+        // 2. Ambil penjualan Sempol yang valid pada rentang waktu ini (Sheet Sempol)
+        const validSempol = sempolHistory.filter(s => {
+          if (isSempolSummary(s)) return false;
+          const diff = getCalendarDaysDiff(anchorDate, s.date);
+          return !isNaN(diff) && diff >= 0 && diff < days;
+        });
+
+        const totalOmzetSempol = validSempol.reduce((sum, s) => sum + getSempolItemPrice(s), 0);
+        const totalTusukSempol = validSempol.reduce((sum, s) => sum + getSempolItemQty(s), 0);
+        const totalTransaksiSempol = validSempol.length;
+
+        // Jika user spesifik meminta rekap sempol (misal: "rekap sempol", "rekap sempol 7 hari")
+        if (lower.includes("sempol")) {
+          rekapBubbles.push({
+            date: datePicker.value,
+            isSempolRekap: true,
+            label: "Sempol " + label,
+            totalTransaksiSempol,
+            totalTusukSempol,
+            totalOmzetSempol
+          });
+          renderUI();
+          return null;
+        }
+
         // Jika user spesifik meminta rekap pesanan (misal: "rekap pesanan 7 hari")
         if (lower.includes("pesanan")) {
           rekapBubbles.push({
@@ -2620,32 +3080,39 @@
             label: "Pesanan " + label,
             totalTransaksi: totalTransaksiPesanan,
             totalPorsi: totalPorsiPesanan,
-            totalOmzetPesanan
+            totalOmzetPesanan,
+            totalTransaksiSempol,
+            totalTusukSempol,
+            totalOmzetSempol
           });
           renderUI();
           return null;
         }
 
-        // 2. Ambil transaksi keuangan (Log_Transaksi) pada rentang waktu ini
+        // 3. Ambil transaksi keuangan (Log_Transaksi) pada rentang waktu ini
         const validTx = transactions.filter(t => {
           const diff = getCalendarDaysDiff(anchorDate, t.date);
           return !isNaN(diff) && diff >= 0 && diff < days;
         });
 
         const manualMasuk = validTx.filter(t => t.type === "MASUK").reduce((a, b) => a + (Number(b.amount) || 0), 0);
-        const totalMasuk = totalOmzetPesanan + manualMasuk; // Pemasukan Riil = Omzet Pesanan + Input Masuk Manual
+        const totalMasuk = totalOmzetPesanan + totalOmzetSempol + manualMasuk; // Pemasukan Riil = Omzet Pesanan + Omzet Sempol + Input Masuk Manual
         const keluar = validTx.filter(t => t.type === "KELUAR").reduce((a, b) => a + (Number(b.amount) || 0), 0);
 
         rekapBubbles.push({
           date: datePicker.value,
           isOrderRekap: false,
+          isSempolRekap: false,
           label,
           masuk: totalMasuk,
           omzetPesanan: totalOmzetPesanan,
+          omzetSempol: totalOmzetSempol,
+          totalTusukSempol,
           manualMasuk,
           keluar,
           bersih: totalMasuk - keluar,
-          totalTransaksi: totalTransaksiPesanan
+          totalTransaksi: totalTransaksiPesanan,
+          totalTransaksiSempol
         });
         renderUI();
         return null;
@@ -2719,8 +3186,9 @@
         }
         return sum + val;
       }, 0);
+      const daySempolIncome = getDailySempolIncome(activeDate);
       const manualDayIn = dayItems.filter(t => t.type === "MASUK").reduce((a, b) => a + b.amount, 0);
-      const dayIn = manualDayIn + dayOrderIncome;
+      const dayIn = manualDayIn + dayOrderIncome + daySempolIncome;
       const dayOut = dayItems.filter(t => t.type === "KELUAR").reduce((a, b) => a + b.amount, 0);
       document.getElementById("pulseNetValue").textContent = formatRp(dayIn - dayOut);
       document.getElementById("pulseInValue").textContent = "+" + formatRp(dayIn);
@@ -2768,16 +3236,32 @@
         dayRekaps.forEach(rk => {
           const div = document.createElement("div");
           div.className = "rekap-card";
-          if (rk.isOrderRekap) {
+          if (rk.isSempolRekap) {
             div.innerHTML = `
               <div class="rekap-header">Rekap ${rk.label}</div>
-              <div class="rekap-line"><span>Jumlah Pembeli</span><span>${rk.totalTransaksi} Transaksi</span></div>
-              <div class="rekap-line"><span>Total Ayam/Nasi Terjual</span><span>${rk.totalPorsi} Porsi/Potong</span></div>
-              <div class="rekap-net"><span>Total Penjualan Pesanan</span><span style="color:var(--inc-text)">${formatRp(rk.totalOmzetPesanan)}</span></div>
+              <div class="rekap-line"><span>Pelanggan Sempol</span><span>${rk.totalTransaksiSempol || 0} Pelanggan</span></div>
+              <div class="rekap-line"><span>Total Sempol Terjual</span><span>${rk.totalTusukSempol || 0} Sempol</span></div>
+              <div class="rekap-net"><span>Total Penjualan Sempol</span><span style="color:var(--inc-text)">${formatRp(rk.totalOmzetSempol || 0)}</span></div>
+            `;
+          } else if (rk.isOrderRekap) {
+            const sempolLine = (rk.totalTusukSempol > 0 || rk.totalOmzetSempol > 0)
+              ? `<div class="rekap-line"><span>Sempol Terjual (${rk.totalTransaksiSempol || 0} Plg)</span><span>${rk.totalTusukSempol || 0} Sempol (${formatRp(rk.totalOmzetSempol || 0)})</span></div>`
+              : "";
+            const grandTotalOrder = (Number(rk.totalOmzetPesanan) || 0) + (Number(rk.totalOmzetSempol) || 0);
+            div.innerHTML = `
+              <div class="rekap-header">Rekap ${rk.label}</div>
+              <div class="rekap-line"><span>Pelanggan Ayam</span><span>${rk.totalTransaksi} Transaksi (${rk.totalPorsi} Porsi)</span></div>
+              <div class="rekap-line"><span>Penjualan Ayam</span><span>${formatRp(rk.totalOmzetPesanan)}</span></div>
+              ${sempolLine}
+              <div class="rekap-net"><span>Total Penjualan</span><span style="color:var(--inc-text)">${formatRp(grandTotalOrder)}</span></div>
             `;
           } else {
-            const detailMasuk = (rk.omzetPesanan > 0 && rk.manualMasuk > 0)
-              ? `<div style="font-size:10px; color:var(--text-muted); text-align:right; margin-top:-4px;">(Pesanan: ${formatRp(rk.omzetPesanan)} + Manual: ${formatRp(rk.manualMasuk)})</div>`
+            const parts = [];
+            if (rk.omzetPesanan > 0) parts.push(`Pesanan: ${formatRp(rk.omzetPesanan)}`);
+            if (rk.omzetSempol > 0) parts.push(`Sempol (${rk.totalTusukSempol || 0}): ${formatRp(rk.omzetSempol)}`);
+            if (rk.manualMasuk > 0) parts.push(`Manual: ${formatRp(rk.manualMasuk)}`);
+            const detailMasuk = parts.length > 0
+              ? `<div style="font-size:10px; color:var(--text-muted); text-align:right; margin-top:-4px;">(${parts.join(" + ")})</div>`
               : "";
             div.innerHTML = `
               <div class="rekap-header">Rekap Keuangan (${rk.label})</div>
@@ -2913,11 +3397,55 @@
             ordersHistory = [...remoteOrders, ...remainingUnsynced];
           }
 
+          if (data.sempolCustomerCounts && typeof data.sempolCustomerCounts === "object") {
+            serverSempolCustomerCounts = data.sempolCustomerCounts;
+            try {
+              localStorage.setItem("geprek_server_sempol_cust_counts", JSON.stringify(serverSempolCustomerCounts));
+            } catch (e) { }
+          }
+
+          if (data.sempolSoldCounts && typeof data.sempolSoldCounts === "object") {
+            serverSempolSoldCounts = data.sempolSoldCounts;
+            try {
+              localStorage.setItem("geprek_server_sempol_sold_counts", JSON.stringify(serverSempolSoldCounts));
+            } catch (e) { }
+          }
+
+          const rawSempolList = Array.isArray(data.sempol)
+            ? data.sempol
+            : (Array.isArray(data.sempolOrders) ? data.sempolOrders : (Array.isArray(data.sempolItems) ? data.sempolItems : null));
+
+          if (Array.isArray(rawSempolList)) {
+            const remoteSempol = rawSempolList
+              .filter(s => s && !isSempolSummary(s))
+              .map(s => {
+                const qty = getSempolItemQty(s);
+                const totalPrice = getSempolItemPrice(s);
+                return {
+                  ...s,
+                  id: s.id || "",
+                  date: normalizeDateYMD(s.date),
+                  time: s.time || "",
+                  qty,
+                  totalSempol: qty,
+                  pricePerItem: SEMPOL_PRICE,
+                  totalPrice,
+                  summary: s.summary || `${qty}x Sempol`,
+                  synced: true
+                };
+              });
+            const unsyncedSempol = sempolHistory.filter(s => !s.synced);
+            const remainingUnsyncedSempol = unsyncedSempol.filter(u => {
+              return !remoteSempol.some(rs => rs.id && rs.id === u.id);
+            });
+            sempolHistory = [...remoteSempol, ...remainingUnsyncedSempol];
+          }
+
           saveLocal();
           renderUI();
           updateCustomerCounterUI();
           updateSyncStatusUI();
-          if (ordersHistory.some(o => !o.synced)) {
+          if (ordersHistory.some(o => !o.synced) || sempolHistory.some(s => !s.synced)) {
             flushPendingOrders();
           }
           if (!silent) showToast("Data terbaru dari Spreadsheet telah dimuat!");
@@ -3139,7 +3667,10 @@
       try {
         // 1. Coba panggil Vercel Serverless Function (/api/scan-nota) yang aman dengan GEMINI_API_KEY di .env
         try {
-          const apiRes = await fetch("/api/scan-nota", {
+          const scanNotaUrl = (window.location && window.location.origin && window.location.origin.startsWith("http"))
+            ? window.location.origin + "/api/scan-nota"
+            : "https://kasir-obe.vercel.app/api/scan-nota";
+          const apiRes = await fetch(scanNotaUrl, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ photoBase64: b64 }),
@@ -3714,10 +4245,271 @@
       }
     }
 
+    // =======================================================
+    // LOGIKA TAB SEMPOL (HARGA RP 1.000 / SEMPOL, TOTAL PELANGGAN & PENJUALAN HARI INI)
+    // =======================================================
+    let currentSempolQty = 0;
+
+    function generateSempolId() {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      const dStr = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
+      const tStr = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+      const rnd = Math.random().toString(36).substring(2, 6).toUpperCase();
+      return `SMP-${dStr}-${tStr}-${rnd}`;
+    }
+
+    function updateSempolStatsUI() {
+      const activeDate = datePicker ? datePicker.value : getTodayWIB();
+      const totalCust = getDailySempolCustomerCount(activeDate);
+      const totalSold = getDailySempolSoldCount(activeDate);
+      const totalOmzet = getDailySempolIncome(activeDate);
+
+      const soldEl = document.getElementById("sempolSoldTodayVal");
+      if (soldEl) soldEl.textContent = totalSold.toLocaleString("id-ID");
+
+      const omzetEl = document.getElementById("sempolOmzetTodayVal");
+      if (omzetEl) omzetEl.textContent = `(${formatRp(totalOmzet)})`;
+
+      const seqBadge = document.getElementById("sempolSeqBadge");
+      if (seqBadge) seqBadge.textContent = `Pembeli #${totalCust + 1}`;
+
+      const daySempolList = Array.isArray(sempolHistory)
+        ? sempolHistory.filter(s => isSameDate(s.date, activeDate) && !isSempolSummary(s))
+        : [];
+      const lastTxt = document.getElementById("sempolLastOrderTxt");
+      const undoBtn = document.getElementById("btnUndoSempol");
+
+      if (daySempolList.length > 0) {
+        const lastItem = daySempolList[daySempolList.length - 1];
+        const lastQty = getSempolItemQty(lastItem);
+        const shortTime = String(lastItem.time || "").slice(0, 5);
+        if (lastTxt) {
+          lastTxt.textContent = `Terakhir: ${lastQty} Sempol${shortTime ? " (" + shortTime + ")" : ""}`;
+        }
+        if (undoBtn) undoBtn.classList.remove("hidden");
+      } else {
+        if (lastTxt) lastTxt.textContent = "Belum ada pembeli";
+        if (undoBtn) undoBtn.classList.add("hidden");
+      }
+    }
+
+    function updateSempolDraftUI() {
+      const valEl = document.getElementById("sempolCurrentVal");
+      const activePriceSub = document.getElementById("sempolActivePriceSub");
+      const minusBtn = document.getElementById("btnSempolMinus");
+      const cardEl = document.getElementById("sempolActiveCard");
+      const subEl = document.getElementById("sempolBottomSub");
+      const mainEl = document.getElementById("sempolBottomMain");
+      const submitBtn = document.getElementById("btnSubmitSempol");
+
+      const draftRp = (currentSempolQty || 0) * SEMPOL_PRICE;
+
+      if (valEl) valEl.textContent = currentSempolQty.toLocaleString("id-ID");
+      if (activePriceSub) activePriceSub.textContent = `Sempol Dipilih • ${formatRp(draftRp)}`;
+      if (minusBtn) minusBtn.disabled = currentSempolQty <= 0;
+      if (cardEl) cardEl.classList.toggle("is-selected", currentSempolQty > 0);
+
+      const activeDate = datePicker ? datePicker.value : getTodayWIB();
+      const nextCustNum = getDailySempolCustomerCount(activeDate) + 1;
+
+      if (currentSempolQty > 0) {
+        if (subEl) subEl.textContent = `${currentSempolQty.toLocaleString("id-ID")} Sempol Terpilih (Pembeli #${nextCustNum})`;
+        if (mainEl) mainEl.textContent = formatRp(draftRp);
+        if (submitBtn) {
+          submitBtn.classList.remove("disabled");
+          submitBtn.innerHTML = `
+            <span>Simpan</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+          `;
+        }
+      } else {
+        if (subEl) subEl.textContent = `0 Sempol Terpilih (Pembeli #${nextCustNum})`;
+        if (mainEl) mainEl.textContent = "Rp 0";
+        if (submitBtn) {
+          submitBtn.classList.add("disabled");
+          submitBtn.innerHTML = `<span>Masukkan Jumlah</span>`;
+        }
+      }
+    }
+
+    function stepSempolQty(delta, btnEl) {
+      const nextVal = Math.max(0, (currentSempolQty || 0) + delta);
+      if (nextVal === currentSempolQty && delta < 0) return;
+      currentSempolQty = Math.min(9999, nextVal);
+      if (btnEl && delta > 0) {
+        triggerZoomMotion(document.getElementById("sempolActiveCard"));
+      }
+      playTing();
+      updateSempolDraftUI();
+    }
+
+    function addSempolQuick(addVal, btnEl) {
+      currentSempolQty = Math.min(9999, (currentSempolQty || 0) + addVal);
+      if (btnEl) triggerZoomMotion(btnEl);
+      triggerZoomMotion(document.getElementById("sempolActiveCard"));
+      playTing();
+      updateSempolDraftUI();
+    }
+
+    function typeSempolDigit(digit) {
+      const nextStr = String(currentSempolQty || 0) === "0"
+        ? String(digit)
+        : String(currentSempolQty) + String(digit);
+      const parsed = parseInt(nextStr, 10) || 0;
+      currentSempolQty = Math.min(9999, parsed);
+      triggerZoomMotion(document.getElementById("sempolActiveCard"));
+      playTing();
+      updateSempolDraftUI();
+    }
+
+    function backspaceSempolQty() {
+      const s = String(currentSempolQty || 0);
+      currentSempolQty = s.length <= 1 ? 0 : parseInt(s.slice(0, -1), 10) || 0;
+      playTing();
+      updateSempolDraftUI();
+    }
+
+    function resetSempolDraft(showMsg = false) {
+      currentSempolQty = 0;
+      playTing();
+      updateSempolDraftUI();
+      if (showMsg) showToast("Input jumlah sempol direset ke 0");
+    }
+
+    // Kirim transaksi Sempol ke Sheet "Sempol" di Google Spreadsheet
+    async function sendSempolToSpreadsheet(rec) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 12000);
+      try {
+        const res = await fetch(GAS_URL, {
+          method: "POST",
+          redirect: "follow",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            action: "save_sempol",
+            sheetName: "Sempol",
+            sempol: rec,
+            sempolData: rec
+          })
+        });
+        clearTimeout(timeoutId);
+        await res.text();
+        return "SEMPOL_SHEET";
+      } catch (err) {
+        clearTimeout(timeoutId);
+        throw err;
+      }
+    }
+
+    async function finishSempolOrder() {
+      checkAutoDateWIB(false);
+      const qty = Number(currentSempolQty) || 0;
+      if (qty <= 0) {
+        showToast("Masukkan jumlah sempol yang dibeli terlebih dahulu");
+        return;
+      }
+
+      const totalPrice = qty * SEMPOL_PRICE;
+      const sempolRecord = {
+        id: generateSempolId(),
+        date: datePicker.value,
+        time: getNowTimeStr(),
+        qty,
+        totalSempol: qty,
+        pricePerItem: SEMPOL_PRICE,
+        totalPrice,
+        summary: `${qty}x Sempol`,
+        synced: false
+      };
+
+      sempolHistory.push(sempolRecord);
+      const actDate = normalizeDateYMD(sempolRecord.date);
+      if (serverSempolCustomerCounts && typeof serverSempolCustomerCounts[actDate] === "number") {
+        serverSempolCustomerCounts[actDate] += 1;
+      }
+      if (serverSempolSoldCounts && typeof serverSempolSoldCounts[actDate] === "number") {
+        serverSempolSoldCounts[actDate] += qty;
+      }
+
+      saveLocal();
+      playCekring();
+
+      currentSempolQty = 0;
+      updateSempolDraftUI();
+      updateCustomerCounterUI();
+      renderUI();
+      showToast(`Cekring! ${qty} Sempol (${formatRp(totalPrice)}) tersimpan!`);
+
+      if (navigator.onLine) {
+        isSyncingOrders = true;
+        updateSyncStatusUI();
+        sendSempolToSpreadsheet(sempolRecord)
+          .then(() => {
+            sempolRecord.synced = true;
+            saveLocal();
+            notifyRemoteChange();
+          })
+          .catch(err => {
+            console.warn("Pengiriman sempol (1 kali):", err);
+          })
+          .finally(() => {
+            isSyncingOrders = false;
+            updateSyncStatusUI();
+          });
+      }
+    }
+
+    async function undoLastSempolOrder() {
+      const activeDate = datePicker ? datePicker.value : getTodayWIB();
+      let targetIdx = -1;
+      for (let i = sempolHistory.length - 1; i >= 0; i--) {
+        if (isSameDate(sempolHistory[i].date, activeDate) && !isSempolSummary(sempolHistory[i])) {
+          targetIdx = i;
+          break;
+        }
+      }
+      if (targetIdx === -1) return;
+
+      const removed = sempolHistory.splice(targetIdx, 1)[0];
+      const removedQty = getSempolItemQty(removed);
+      const actDate = normalizeDateYMD(removed.date);
+      if (serverSempolCustomerCounts && typeof serverSempolCustomerCounts[actDate] === "number") {
+        serverSempolCustomerCounts[actDate] = Math.max(0, serverSempolCustomerCounts[actDate] - 1);
+      }
+      if (serverSempolSoldCounts && typeof serverSempolSoldCounts[actDate] === "number") {
+        serverSempolSoldCounts[actDate] = Math.max(0, serverSempolSoldCounts[actDate] - removedQty);
+      }
+
+      saveLocal();
+      playTing();
+      updateCustomerCounterUI();
+      updateSempolDraftUI();
+      renderUI();
+      showToast(`Transaksi ${removedQty} Sempol dibatalkan`);
+
+      if (removed.synced && navigator.onLine) {
+        fetch(GAS_URL, {
+          method: "POST",
+          redirect: "follow",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: "delete_sempol",
+            sheetName: "Sempol",
+            sempol: removed
+          })
+        }).then(() => notifyRemoteChange()).catch(() => { });
+      }
+    }
+
     async function flushPendingOrders() {
       if (!navigator.onLine || isSyncingOrders) return;
       const unsynced = ordersHistory.filter(o => !o.synced);
-      if (!unsynced.length) return;
+      const unsyncedSempol = sempolHistory.filter(s => !s.synced);
+      if (!unsynced.length && !unsyncedSempol.length) return;
 
       isSyncingOrders = true;
       updateSyncStatusUI();
@@ -3733,6 +4525,19 @@
           break; // Jika jaringan masih bermasalah, jeda dulu
         }
       }
+
+      for (const smp of unsyncedSempol) {
+        try {
+          await sendSempolToSpreadsheet(smp);
+          smp.synced = true;
+          saveLocal();
+          notifyRemoteChange();
+        } catch (err) {
+          console.warn("Gagal kirim ulang sempol offline:", err);
+          break;
+        }
+      }
+
       isSyncingOrders = false;
       updateSyncStatusUI();
     }
@@ -3822,14 +4627,18 @@
       checkAutoDateWIB(false);
       activeTab = tab;
       const isKeuangan = tab === "keuangan";
+      const isPesanan = tab === "pesanan";
+      const isSempol = tab === "sempol";
 
       document.getElementById("tabKeuangan").classList.toggle("active", isKeuangan);
-      document.getElementById("tabPesanan").classList.toggle("active", !isKeuangan);
+      document.getElementById("tabPesanan").classList.toggle("active", isPesanan);
+      document.getElementById("tabSempol").classList.toggle("active", isSempol);
 
       document.getElementById("pulseCard").classList.toggle("hidden", !isKeuangan);
       document.getElementById("viewKeuangan").classList.toggle("hidden", !isKeuangan);
       document.getElementById("chatForm").classList.toggle("hidden", !isKeuangan);
-      document.getElementById("viewPesanan").classList.toggle("hidden", isKeuangan);
+      document.getElementById("viewPesanan").classList.toggle("hidden", !isPesanan);
+      document.getElementById("viewSempol").classList.toggle("hidden", !isSempol);
 
       const custBox = document.getElementById("headerCustomerCounter");
       if (custBox) {
@@ -3837,6 +4646,11 @@
         if (!isKeuangan) {
           updateCustomerCounterUI();
         }
+      }
+
+      if (isSempol) {
+        updateSempolStatsUI();
+        updateSempolDraftUI();
       }
 
       renderQuickChips();
@@ -3858,6 +4672,18 @@
         return;
       }
       activateTab("pesanan");
+    };
+
+    document.getElementById("tabSempol").onclick = () => {
+      if (hasDrafts()) {
+        const b = document.getElementById("submitBanner");
+        b.classList.remove("shake");
+        void b.offsetWidth;
+        b.classList.add("shake");
+        document.getElementById("exitWarnModal").classList.remove("hidden");
+        return;
+      }
+      activateTab("sempol");
     };
 
     document.getElementById("btnStayDraft").onclick = () => {
@@ -3902,6 +4728,8 @@
     updateCustomerCounterUI();
     renderUI();
     updateDraftUI();
+    updateSempolStatsUI();
+    updateSempolDraftUI();
     syncFromSheets(true);
     setupRealtimeChangeListener();
   </script>
