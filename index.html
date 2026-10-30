@@ -1216,31 +1216,56 @@
 
     .sempol-summary-right {
       display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 4px;
-      text-align: right;
+      align-items: center;
+      justify-content: flex-end;
       flex-shrink: 0;
     }
 
     .sempol-last-row {
       display: flex;
       align-items: center;
-      gap: 6px;
-      font-size: 10.5px;
-      font-weight: 600;
+      gap: 8px;
+    }
+
+    .sempol-last-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+      text-align: right;
+    }
+
+    .sempol-last-title {
+      font-size: 10px;
+      font-weight: 700;
       color: #A1A1AA;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      line-height: 1.1;
+    }
+
+    .sempol-last-val {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #F4F4F5;
+      white-space: nowrap;
+      line-height: 1.2;
     }
 
     .btn-undo-sempol {
       background: #27272A;
       color: #FCA5A5;
-      border: 1px solid rgba(252, 165, 165, 0.35);
-      border-radius: 6px;
-      padding: 2px 7px;
-      font-size: 10px;
-      font-weight: 700;
+      border: 1.5px solid rgba(252, 165, 165, 0.45);
+      border-radius: 9px;
+      padding: 0 10px;
+      min-height: 34px;
+      font-size: 11px;
+      font-weight: 800;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
     }
 
     .btn-undo-sempol.hidden {
@@ -2318,9 +2343,12 @@
         </div>
         <div class="sempol-summary-right">
           <div class="sempol-last-row">
-            <span id="sempolLastOrderTxt">Belum ada pembeli</span>
+            <div class="sempol-last-stack">
+              <span class="sempol-last-title">Terakhir</span>
+              <span id="sempolLastOrderTxt" class="sempol-last-val">Belum ada</span>
+            </div>
             <button type="button" id="btnUndoSempol" class="btn-undo-sempol hidden" onclick="undoLastSempolOrder()"
-              title="Batalkan input sempol terakhir">Batal</button>
+              title="Batalkan / hapus transaksi sempol terakhir">Batal</button>
           </div>
         </div>
       </section>
@@ -3402,27 +3430,13 @@
             ordersHistory = [...remoteOrders, ...remainingUnsynced];
           }
 
-          if (data.sempolCustomerCounts && typeof data.sempolCustomerCounts === "object") {
-            serverSempolCustomerCounts = data.sempolCustomerCounts;
-            try {
-              localStorage.setItem("geprek_server_sempol_cust_counts", JSON.stringify(serverSempolCustomerCounts));
-            } catch (e) { }
-          }
-
-          if (data.sempolSoldCounts && typeof data.sempolSoldCounts === "object") {
-            serverSempolSoldCounts = data.sempolSoldCounts;
-            try {
-              localStorage.setItem("geprek_server_sempol_sold_counts", JSON.stringify(serverSempolSoldCounts));
-            } catch (e) { }
-          }
-
           const rawSempolList = Array.isArray(data.sempol)
             ? data.sempol
             : (Array.isArray(data.sempolOrders) ? data.sempolOrders : (Array.isArray(data.sempolItems) ? data.sempolItems : null));
 
           if (Array.isArray(rawSempolList)) {
             const remoteSempol = rawSempolList
-              .filter(s => s && !isSempolSummary(s))
+              .filter(s => s && !isSempolSummary(s) && !(s.id && pendingDeleteSempolIds.has(s.id)))
               .map(s => {
                 const qty = getSempolItemQty(s);
                 const totalPrice = getSempolItemPrice(s);
@@ -3439,11 +3453,40 @@
                   synced: true
                 };
               });
-            const unsyncedSempol = sempolHistory.filter(s => !s.synced);
+            const unsyncedSempol = sempolHistory.filter(s => !s.synced && !(s.id && pendingDeleteSempolIds.has(s.id)));
             const remainingUnsyncedSempol = unsyncedSempol.filter(u => {
               return !remoteSempol.some(rs => rs.id && rs.id === u.id);
             });
             sempolHistory = [...remoteSempol, ...remainingUnsyncedSempol];
+
+            const recomputedCust = {};
+            const recomputedSold = {};
+            sempolHistory.forEach(s => {
+              if (!s || isSempolSummary(s)) return;
+              const d = normalizeDateYMD(s.date);
+              if (!d) return;
+              recomputedCust[d] = (recomputedCust[d] || 0) + 1;
+              recomputedSold[d] = (recomputedSold[d] || 0) + getSempolItemQty(s);
+            });
+            serverSempolCustomerCounts = recomputedCust;
+            serverSempolSoldCounts = recomputedSold;
+            try {
+              localStorage.setItem("geprek_server_sempol_cust_counts", JSON.stringify(serverSempolCustomerCounts));
+              localStorage.setItem("geprek_server_sempol_sold_counts", JSON.stringify(serverSempolSoldCounts));
+            } catch (e) { }
+          } else {
+            if (data.sempolCustomerCounts && typeof data.sempolCustomerCounts === "object") {
+              serverSempolCustomerCounts = data.sempolCustomerCounts;
+              try {
+                localStorage.setItem("geprek_server_sempol_cust_counts", JSON.stringify(serverSempolCustomerCounts));
+              } catch (e) { }
+            }
+            if (data.sempolSoldCounts && typeof data.sempolSoldCounts === "object") {
+              serverSempolSoldCounts = data.sempolSoldCounts;
+              try {
+                localStorage.setItem("geprek_server_sempol_sold_counts", JSON.stringify(serverSempolSoldCounts));
+              } catch (e) { }
+            }
           }
 
           saveLocal();
@@ -4254,6 +4297,7 @@
     // LOGIKA TAB SEMPOL (HARGA RP 1.000 / SEMPOL, TOTAL PELANGGAN & PENJUALAN HARI INI)
     // =======================================================
     let currentSempolQty = 0;
+    const pendingDeleteSempolIds = new Set();
 
     function generateSempolId() {
       const now = new Date();
@@ -4290,11 +4334,11 @@
         const lastQty = getSempolItemQty(lastItem);
         const shortTime = String(lastItem.time || "").slice(0, 5);
         if (lastTxt) {
-          lastTxt.textContent = `Terakhir: ${lastQty} Sempol${shortTime ? " (" + shortTime + ")" : ""}`;
+          lastTxt.textContent = `${lastQty} Sempol${shortTime ? " (" + shortTime + ")" : ""}`;
         }
         if (undoBtn) undoBtn.classList.remove("hidden");
       } else {
-        if (lastTxt) lastTxt.textContent = "Belum ada pembeli";
+        if (lastTxt) lastTxt.textContent = "Belum ada";
         if (undoBtn) undoBtn.classList.add("hidden");
       }
     }
@@ -4384,10 +4428,21 @@
       if (showMsg) showToast("Input jumlah sempol direset ke 0");
     }
 
-    // Kirim transaksi Sempol ke Sheet "Sempol" di Google Spreadsheet
-    async function sendSempolToSpreadsheet(rec) {
+    // Kirim transaksi Sempol ke Sheet "Sempol" di Google Spreadsheet (POST + fallback GET + validasi status)
+    async function sendSempolToSpreadsheet(rec, attempt = 1) {
+      const cleanPayload = {
+        id: rec.id,
+        date: rec.date,
+        time: rec.time,
+        qty: rec.qty,
+        totalSempol: rec.totalSempol,
+        pricePerItem: rec.pricePerItem,
+        totalPrice: rec.totalPrice,
+        summary: rec.summary
+      };
+
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 12000);
+      const timeoutId = setTimeout(() => controller.abort(), 14000);
       try {
         const res = await fetch(GAS_URL, {
           method: "POST",
@@ -4397,17 +4452,84 @@
           body: JSON.stringify({
             action: "save_sempol",
             sheetName: "Sempol",
-            sempol: rec,
-            sempolData: rec
+            sempol: cleanPayload,
+            sempolData: cleanPayload
           })
         });
         clearTimeout(timeoutId);
-        await res.text();
-        return "SEMPOL_SHEET";
-      } catch (err) {
+        const text = await res.text();
+        if (text && (text.includes("SEMPOL_SAVED") || text.includes("ALREADY_SAVED"))) {
+          return "SEMPOL_SHEET";
+        }
+        if (text && text.includes("BUSY") && attempt < 3) {
+          await new Promise(r => setTimeout(r, 1200));
+          return sendSempolToSpreadsheet(rec, attempt + 1);
+        }
+        if (text && text.includes("UNKNOWN_ACTION")) {
+          throw new Error("UNKNOWN_ACTION_NEED_DEPLOY");
+        }
+        throw new Error("Unexpected response: " + text);
+      } catch (postErr) {
         clearTimeout(timeoutId);
-        throw err;
+        if (postErr && postErr.message === "UNKNOWN_ACTION_NEED_DEPLOY") {
+          throw postErr;
+        }
+        // Fallback via GET parameter jika POST terhambat redirect browser
+        const getUrl = GAS_URL + "?action=save_sempol&data=" + encodeURIComponent(JSON.stringify(cleanPayload)) + "&t=" + Date.now();
+        const getRes = await fetch(getUrl, { method: "GET", redirect: "follow" });
+        const getText = await getRes.text();
+        if (getText && (getText.includes("SEMPOL_SAVED") || getText.includes("ALREADY_SAVED"))) {
+          return "SEMPOL_SHEET";
+        }
+        if (getText && getText.includes("UNKNOWN_ACTION")) {
+          throw new Error("UNKNOWN_ACTION_NEED_DEPLOY");
+        }
+        throw postErr;
       }
+    }
+
+    async function deleteSempolFromSpreadsheet(rec, attempt = 1) {
+      const cleanPayload = {
+        id: rec.id || "",
+        date: rec.date || "",
+        time: rec.time || "",
+        qty: getSempolItemQty(rec),
+        totalSempol: getSempolItemQty(rec),
+        totalPrice: getSempolItemPrice(rec),
+        summary: rec.summary || ""
+      };
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 14000);
+      try {
+        const res = await fetch(GAS_URL, {
+          method: "POST",
+          redirect: "follow",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            action: "delete_sempol",
+            sheetName: "Sempol",
+            sempol: cleanPayload
+          })
+        });
+        clearTimeout(timeoutId);
+        const text = await res.text();
+        if (text && text.includes("BUSY") && attempt < 3) {
+          await new Promise(r => setTimeout(r, 1200));
+          return deleteSempolFromSpreadsheet(rec, attempt + 1);
+        }
+        if (text && (text.includes("DELETED") || text.includes("NOT_FOUND"))) {
+          return "DELETED";
+        }
+      } catch (e) {
+        clearTimeout(timeoutId);
+      }
+
+      const getUrl = GAS_URL + "?action=delete_sempol&data=" + encodeURIComponent(JSON.stringify(cleanPayload)) + "&t=" + Date.now();
+      const getRes = await fetch(getUrl, { method: "GET", redirect: "follow" });
+      await getRes.text();
+      return "DELETED";
     }
 
     async function finishSempolOrder() {
@@ -4433,12 +4555,8 @@
 
       sempolHistory.push(sempolRecord);
       const actDate = normalizeDateYMD(sempolRecord.date);
-      if (serverSempolCustomerCounts && typeof serverSempolCustomerCounts[actDate] === "number") {
-        serverSempolCustomerCounts[actDate] += 1;
-      }
-      if (serverSempolSoldCounts && typeof serverSempolSoldCounts[actDate] === "number") {
-        serverSempolSoldCounts[actDate] += qty;
-      }
+      serverSempolCustomerCounts[actDate] = (Number(serverSempolCustomerCounts[actDate]) || 0) + 1;
+      serverSempolSoldCounts[actDate] = (Number(serverSempolSoldCounts[actDate]) || 0) + qty;
 
       saveLocal();
       playCekring();
@@ -4452,19 +4570,25 @@
       if (navigator.onLine) {
         isSyncingOrders = true;
         updateSyncStatusUI();
-        sendSempolToSpreadsheet(sempolRecord)
+        const saveTask = sendSempolToSpreadsheet(sempolRecord)
           .then(() => {
-            sempolRecord.synced = true;
-            saveLocal();
-            notifyRemoteChange();
+            if (!pendingDeleteSempolIds.has(sempolRecord.id)) {
+              sempolRecord.synced = true;
+              saveLocal();
+              notifyRemoteChange();
+            }
           })
           .catch(err => {
-            console.warn("Pengiriman sempol (1 kali):", err);
+            console.warn("Pengiriman sempol:", err);
+            if (err && err.message === "UNKNOWN_ACTION_NEED_DEPLOY") {
+              showToast("Code.gs di Apps Script belum di-Deploy (Versi Baru)!");
+            }
           })
           .finally(() => {
             isSyncingOrders = false;
             updateSyncStatusUI();
           });
+        sempolRecord._savePromise = saveTask;
       }
     }
 
@@ -4482,31 +4606,40 @@
       const removed = sempolHistory.splice(targetIdx, 1)[0];
       const removedQty = getSempolItemQty(removed);
       const actDate = normalizeDateYMD(removed.date);
-      if (serverSempolCustomerCounts && typeof serverSempolCustomerCounts[actDate] === "number") {
-        serverSempolCustomerCounts[actDate] = Math.max(0, serverSempolCustomerCounts[actDate] - 1);
+      if (removed.id) {
+        pendingDeleteSempolIds.add(removed.id);
       }
-      if (serverSempolSoldCounts && typeof serverSempolSoldCounts[actDate] === "number") {
-        serverSempolSoldCounts[actDate] = Math.max(0, serverSempolSoldCounts[actDate] - removedQty);
-      }
+
+      const remainingDayRows = sempolHistory.filter(s => isSameDate(s.date, actDate) && !isSempolSummary(s));
+      serverSempolCustomerCounts[actDate] = remainingDayRows.length;
+      serverSempolSoldCounts[actDate] = remainingDayRows.reduce((sum, s) => sum + getSempolItemQty(s), 0);
+      try {
+        localStorage.setItem("geprek_server_sempol_cust_counts", JSON.stringify(serverSempolCustomerCounts));
+        localStorage.setItem("geprek_server_sempol_sold_counts", JSON.stringify(serverSempolSoldCounts));
+      } catch (e) { }
 
       saveLocal();
       playTing();
       updateCustomerCounterUI();
       updateSempolDraftUI();
       renderUI();
-      showToast(`Transaksi ${removedQty} Sempol dibatalkan`);
+      showToast(`Menghapus ${removedQty} Sempol dari Aplikasi & Sheets...`);
 
-      if (removed.synced && navigator.onLine) {
-        fetch(GAS_URL, {
-          method: "POST",
-          redirect: "follow",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({
-            action: "delete_sempol",
-            sheetName: "Sempol",
-            sempol: removed
-          })
-        }).then(() => notifyRemoteChange()).catch(() => { });
+      if (navigator.onLine) {
+        try {
+          if (removed._savePromise) {
+            await removed._savePromise.catch(() => { });
+          }
+          await deleteSempolFromSpreadsheet(removed);
+          notifyRemoteChange();
+          showToast(`Transaksi ${removedQty} Sempol dihapus di Aplikasi & Sheets!`);
+        } catch (err) {
+          console.warn("Gagal hapus sempol di Sheets:", err);
+        } finally {
+          if (removed.id) {
+            setTimeout(() => pendingDeleteSempolIds.delete(removed.id), 5000);
+          }
+        }
       }
     }
 
