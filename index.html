@@ -2603,6 +2603,7 @@
 
     const GAS_URL = "https://script.google.com/macros/s/AKfycbz1AGbrU3uZ95xPDVbaWW2PV_OwkEk_1n2lLOerPcVITSNAuMwdlmE2MHiW-eqoxZkZ/exec";
     const PUSH_TOPIC = "geprek_sync_AKfycbxcujp0SqlErsNDAs9V";
+    const APP_TOKEN = "obe_sec_8f92a1c4e7b3d605";
 
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("sw.js").catch(() => { });
@@ -3533,7 +3534,7 @@
       if (btnSync) btnSync.classList.add("spinning");
 
       try {
-        const res = await fetch(GAS_URL + "?action=list&t=" + Date.now(), {
+        const res = await fetch(GAS_URL + "?action=list&token=" + APP_TOKEN + "&t=" + Date.now(), {
           method: "GET",
           redirect: "follow"
         });
@@ -3673,6 +3674,7 @@
       }
     }
 
+    let lastPushSyncTime = 0;
     function setupRealtimeChangeListener() {
       if (!window.EventSource) return;
       const es = new EventSource(`https://ntfy.sh/${PUSH_TOPIC}/sse`);
@@ -3680,7 +3682,11 @@
         try {
           const payload = JSON.parse(event.data);
           if (payload && payload.message && payload.message.includes("SHEET_CHANGED")) {
-            syncFromSheets(true);
+            const now = Date.now();
+            if (now - lastPushSyncTime > 4000) {
+              lastPushSyncTime = now;
+              syncFromSheets(true);
+            }
           }
         } catch (e) { }
       };
@@ -3712,6 +3718,7 @@
           signal: controller.signal,
           body: JSON.stringify({
             action: "save",
+            appToken: APP_TOKEN,
             items: drafts,
             photoBase64: pendingPhotoBase64
           })
@@ -3756,6 +3763,7 @@
             headers: { "Content-Type": "text/plain;charset=utf-8" },
             body: JSON.stringify({
               action: "delete",
+              appToken: APP_TOKEN,
               item: {
                 date: target.date,
                 time: target.time || "",
@@ -3881,11 +3889,11 @@
         try {
           const scanNotaUrl = (window.location && window.location.origin && window.location.origin.startsWith("http"))
             ? window.location.origin + "/api/scan-nota"
-            : "https://kasir-obe.vercel.app/api/scan-nota";
+            : "https://aplikasi-kasir-geprek.vercel.app/api/scan-nota";
           const apiRes = await fetch(scanNotaUrl, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ photoBase64: b64 }),
+            body: JSON.stringify({ photoBase64: b64, appToken: APP_TOKEN }),
             signal: activeScanController.signal
           });
           if (apiRes.ok) {
@@ -3907,6 +3915,7 @@
               headers: { "Content-Type": "text/plain;charset=utf-8" },
               body: JSON.stringify({
                 action: "scan_nota",
+                appToken: APP_TOKEN,
                 photoBase64: b64
               }),
               signal: activeScanController.signal
@@ -4031,6 +4040,7 @@
               headers: { "Content-Type": "text/plain;charset=utf-8" },
               body: JSON.stringify({
                 action: "update",
+                appToken: APP_TOKEN,
                 oldItem,
                 newItem: transactions[editingIndex]
               })
@@ -4317,6 +4327,7 @@
           signal: controller.signal,
           body: JSON.stringify({
             action: "save_order",
+            appToken: APP_TOKEN,
             sheetName: "Ayam",
             order: ord,
             orderData: ord
@@ -4616,6 +4627,7 @@
           signal: controller.signal,
           body: JSON.stringify({
             action: "save_sempol",
+            appToken: APP_TOKEN,
             sheetName: "Sempol",
             sempol: cleanPayload,
             sempolData: cleanPayload
@@ -4640,7 +4652,7 @@
           throw postErr;
         }
         // Fallback via GET parameter jika POST terhambat redirect browser
-        const getUrl = GAS_URL + "?action=save_sempol&data=" + encodeURIComponent(JSON.stringify(cleanPayload)) + "&t=" + Date.now();
+        const getUrl = GAS_URL + "?action=save_sempol&token=" + APP_TOKEN + "&data=" + encodeURIComponent(JSON.stringify(cleanPayload)) + "&t=" + Date.now();
         const getRes = await fetch(getUrl, { method: "GET", redirect: "follow" });
         const getText = await getRes.text();
         if (getText && (getText.includes("SEMPOL_SAVED") || getText.includes("ALREADY_SAVED"))) {
@@ -4674,6 +4686,7 @@
           signal: controller.signal,
           body: JSON.stringify({
             action: "delete_sempol",
+            appToken: APP_TOKEN,
             sheetName: "Sempol",
             sempol: cleanPayload
           })
@@ -4691,7 +4704,7 @@
         clearTimeout(timeoutId);
       }
 
-      const getUrl = GAS_URL + "?action=delete_sempol&data=" + encodeURIComponent(JSON.stringify(cleanPayload)) + "&t=" + Date.now();
+      const getUrl = GAS_URL + "?action=delete_sempol&token=" + APP_TOKEN + "&data=" + encodeURIComponent(JSON.stringify(cleanPayload)) + "&t=" + Date.now();
       const getRes = await fetch(getUrl, { method: "GET", redirect: "follow" });
       await getRes.text();
       return "DELETED";
