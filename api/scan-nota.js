@@ -1,7 +1,34 @@
+const rateLimitMap = new Map();
+const EXPECTED_APP_TOKEN = "obe_sec_8f92a1c4e7b3d605";
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ status: "ERROR", message: "Method Not Allowed" });
   }
+
+  // 1. Origin & Token Guard
+  const origin = String(req.headers.origin || req.headers.referer || "").toLowerCase();
+  const bodyToken = req.body && req.body.appToken;
+  const isAllowedOrigin =
+    origin.includes("aplikasi-kasir-geprek.vercel.app") ||
+    origin.includes("kasir-obe.vercel.app") ||
+    origin.includes("localhost") ||
+    origin.includes("127.0.0.1");
+
+  if (!isAllowedOrigin && bodyToken !== EXPECTED_APP_TOKEN) {
+    return res.status(403).json({ status: "ERROR", message: "Forbidden: Unauthorized origin" });
+  }
+
+  // 2. Simple IP Rate Limiter (Max 12 requests / minute per IP)
+  const clientIp = String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "unknown").split(",")[0].trim();
+  const now = Date.now();
+  const windowMs = 60 * 1000;
+  const recentHits = (rateLimitMap.get(clientIp) || []).filter(ts => now - ts < windowMs);
+  if (recentHits.length >= 12) {
+    return res.status(429).json({ status: "ERROR", message: "Terlalu banyak permintaan scan. Tunggu 1 menit." });
+  }
+  recentHits.push(now);
+  rateLimitMap.set(clientIp, recentHits);
 
   const apiKey = process.env.GEMINI_API_KEY || process.env.GEMINI_BACKUP_KEY;
   if (!apiKey) {
@@ -15,6 +42,11 @@ export default async function handler(req, res) {
     const { photoBase64 } = req.body || {};
     if (!photoBase64) {
       return res.status(400).json({ status: "ERROR", message: "Foto nota tidak ditemukan" });
+    }
+
+    // 3. Payload Size Guard (Maks ~4.5MB Base64)
+    if (String(photoBase64).length > 6000000) {
+      return res.status(413).json({ status: "ERROR", message: "Ukuran foto terlalu besar (Maks 4.5MB)" });
     }
 
     let cleanBase64 = String(photoBase64);
