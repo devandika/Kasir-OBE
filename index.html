@@ -2856,6 +2856,21 @@
     let ordersHistory = safeGetStorage("geprek_orders_v1", "[]");
     let sempolHistory = safeGetStorage("geprek_sempol_v1", "[]");
 
+    function generateTransactionId() {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      const dStr = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
+      const tStr = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+      const rnd = Math.random().toString(36).substring(2, 6).toUpperCase();
+      return `TRX-${dStr}-${tStr}-${rnd}`;
+    }
+
+    if (Array.isArray(transactions)) {
+      transactions.forEach(t => {
+        if (!t.id) t.id = generateTransactionId();
+      });
+    }
+
     // Normalisasi riwayat pesanan lokal: gabungkan varian nasi geprek/utuh menjadi satu
     if (Array.isArray(ordersHistory)) {
       ordersHistory.forEach(o => {
@@ -3513,6 +3528,7 @@
       }
 
       transactions.push({
+        id: generateTransactionId(),
         date: datePicker.value,
         time: getNowTimeStr(),
         type: parsed.type,
@@ -3555,6 +3571,7 @@
           const remoteItems = itemsList
             .filter(r => r && String(r.type || "").toUpperCase() !== "REKAP" && !String(r.desc || "").toUpperCase().startsWith("TOTAL PENGELUARAN"))
             .map(r => ({
+              id: r.id || "",
               date: normalizeDateYMD(r.date),
               time: r.time || "",
               type: r.type,
@@ -3564,7 +3581,11 @@
               synced: true,
               nota: Boolean(r.nota && r.nota !== "-")
             }));
-          transactions = [...remoteItems, ...localDrafts];
+          const remainingLocalDrafts = localDrafts.filter(ld => {
+            if (!ld.id) return true;
+            return !remoteItems.some(ri => ri.id && ri.id === ld.id);
+          });
+          transactions = [...remoteItems, ...remainingLocalDrafts];
 
           if (Array.isArray(data.orders)) {
             const remoteOrders = data.orders
@@ -3699,13 +3720,22 @@
       }).catch(() => { });
     }
 
+    let isSubmittingKeuangan = false;
     async function submitAllDrafts() {
+      if (isSubmittingKeuangan) return;
       const drafts = transactions.filter(t => !t.synced);
       if (!drafts.length) return;
 
+      isSubmittingKeuangan = true;
       const btn = document.getElementById("btnSubmitAll");
       btn.textContent = "Mengirim...";
       btn.disabled = true;
+
+      // Pastikan semua draft memiliki ID transaksi unik sebelum dikirim
+      drafts.forEach(d => {
+        if (!d.id) d.id = generateTransactionId();
+      });
+      saveLocal();
 
       try {
         const controller = new AbortController();
@@ -3741,6 +3771,7 @@
       } finally {
         btn.textContent = "Submit ke Sheets";
         btn.disabled = false;
+        isSubmittingKeuangan = false;
       }
     }
 
@@ -4048,6 +4079,7 @@
           }
         } else {
           transactions.push({
+            id: generateTransactionId(),
             date: datePicker.value,
             time: getNowTimeStr(),
             type: "KELUAR",
@@ -4473,7 +4505,37 @@
     // LOGIKA TAB SEMPOL (HARGA RP 1.000 / SEMPOL, TOTAL PELANGGAN & PENJUALAN HARI INI)
     // =======================================================
     let currentSempolQty = 0;
-    const pendingDeleteSempolIds = new Set();
+
+    function getPersistentPendingSempolDeletes() {
+      try {
+        const stored = JSON.parse(localStorage.getItem("geprek_pending_delete_sempol_ids") || "{}");
+        const now = Date.now();
+        const validIds = new Set();
+        const cleaned = {};
+        for (const [id, exp] of Object.entries(stored)) {
+          if (exp > now) {
+            validIds.add(id);
+            cleaned[id] = exp;
+          }
+        }
+        localStorage.setItem("geprek_pending_delete_sempol_ids", JSON.stringify(cleaned));
+        return validIds;
+      } catch (e) {
+        return new Set();
+      }
+    }
+
+    const pendingDeleteSempolIds = getPersistentPendingSempolDeletes();
+
+    function addPersistentPendingSempolDelete(id) {
+      if (!id) return;
+      pendingDeleteSempolIds.add(id);
+      try {
+        const stored = JSON.parse(localStorage.getItem("geprek_pending_delete_sempol_ids") || "{}");
+        stored[id] = Date.now() + (3 * 60 * 1000); // Tahan blacklist selama 3 menit
+        localStorage.setItem("geprek_pending_delete_sempol_ids", JSON.stringify(stored));
+      } catch (e) { }
+    }
 
     function generateSempolId() {
       const now = new Date();
@@ -4617,7 +4679,8 @@
         summary: rec.summary
       };
 
-      const controller = new AbortController();
+      const controller = rec._abortController || new AbortController();
+      rec._abortController = controller;
       const timeoutId = setTimeout(() => controller.abort(), 14000);
       try {
         const res = await fetch(GAS_URL, {
@@ -4648,12 +4711,19 @@
         throw new Error("Unexpected response: " + text);
       } catch (postErr) {
         clearTimeout(timeoutId);
+        if (postErr && (postErr.name === "AbortError" || String(postErr).includes("AbortError"))) {
+          console.log("Pengiriman sempol dihentikan (aborted oleh kasir)");
+          return "ABORTED";
+        }
         if (postErr && postErr.message === "UNKNOWN_ACTION_NEED_DEPLOY") {
           throw postErr;
         }
+        if (pendingDeleteSempolIds.has(rec.id)) {
+          return "ABORTED";
+        }
         // Fallback via GET parameter jika POST terhambat redirect browser
         const getUrl = GAS_URL + "?action=save_sempol&token=" + APP_TOKEN + "&data=" + encodeURIComponent(JSON.stringify(cleanPayload)) + "&t=" + Date.now();
-        const getRes = await fetch(getUrl, { method: "GET", redirect: "follow" });
+        const getRes = await fetch(getUrl, { method: "GET", redirect: "follow", signal: controller.signal });
         const getText = await getRes.text();
         if (getText && (getText.includes("SEMPOL_SAVED") || getText.includes("ALREADY_SAVED"))) {
           return "SEMPOL_SHEET";
@@ -4718,6 +4788,7 @@
         return;
       }
 
+      const controller = new AbortController();
       const totalPrice = qty * SEMPOL_PRICE;
       const sempolRecord = {
         id: generateSempolId(),
@@ -4728,7 +4799,8 @@
         pricePerItem: SEMPOL_PRICE,
         totalPrice,
         summary: `${qty}x Sempol`,
-        synced: false
+        synced: false,
+        _abortController: controller
       };
 
       sempolHistory.push(sempolRecord);
@@ -4830,7 +4902,14 @@
       const removedQty = getSempolItemQty(removed);
       const actDate = normalizeDateYMD(removed.date);
       if (removed.id) {
-        pendingDeleteSempolIds.add(removed.id);
+        addPersistentPendingSempolDelete(removed.id);
+      }
+
+      // ABORT SEKETIKA: Putus request socket HTTP jika masih dalam proses kirim
+      if (removed._abortController) {
+        try {
+          removed._abortController.abort();
+        } catch (e) { }
       }
 
       const remainingDayRows = sempolHistory.filter(s => isSameDate(s.date, actDate) && !isSempolSummary(s));
@@ -4850,18 +4929,11 @@
 
       if (navigator.onLine) {
         try {
-          if (removed._savePromise) {
-            await removed._savePromise.catch(() => { });
-          }
           await deleteSempolFromSpreadsheet(removed);
           notifyRemoteChange();
           showToast(`Transaksi ${removedQty} Sempol dihapus di Aplikasi & Sheets!`);
         } catch (err) {
           console.warn("Gagal hapus sempol di Sheets:", err);
-        } finally {
-          if (removed.id) {
-            setTimeout(() => pendingDeleteSempolIds.delete(removed.id), 5000);
-          }
         }
       }
     }
@@ -4869,7 +4941,7 @@
     async function flushPendingOrders() {
       if (!navigator.onLine || isSyncingOrders) return;
       const unsynced = ordersHistory.filter(o => !o.synced);
-      const unsyncedSempol = sempolHistory.filter(s => !s.synced);
+      const unsyncedSempol = sempolHistory.filter(s => !s.synced && !(s.id && pendingDeleteSempolIds.has(s.id)));
       if (!unsynced.length && !unsyncedSempol.length) return;
 
       isSyncingOrders = true;
