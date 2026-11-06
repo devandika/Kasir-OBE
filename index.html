@@ -2830,7 +2830,7 @@
 
     let activeTab = "keuangan";
     let editingIndex = null;
-    let pendingPhotoBase64 = null;
+    let pendingPhotoBase64 = localStorage.getItem("geprek_pending_photo") || null;
     let toastTimer = null;
 
     function escapeHtml(str) {
@@ -2848,6 +2848,34 @@
       } catch (e) {
         return JSON.parse(fallback);
       }
+    }
+
+    function getOfflinePendingDeletes() {
+      try {
+        return JSON.parse(localStorage.getItem("geprek_offline_pending_deletes") || "[]");
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function addOfflinePendingDelete(type, item) {
+      if (!item) return;
+      try {
+        const list = getOfflinePendingDeletes();
+        const itemId = item.id || (item.date + "_" + (item.time || "") + "_" + (item.desc || item.summary || ""));
+        if (!list.some(d => (d.item && d.item.id && d.item.id === item.id) || d._key === itemId)) {
+          list.push({ type, item, _key: itemId, timestamp: Date.now() });
+          localStorage.setItem("geprek_offline_pending_deletes", JSON.stringify(list));
+        }
+      } catch (e) { }
+    }
+
+    function removeOfflinePendingDelete(key) {
+      if (!key) return;
+      try {
+        const list = getOfflinePendingDeletes().filter(d => d._key !== key && (!d.item || d.item.id !== key));
+        localStorage.setItem("geprek_offline_pending_deletes", JSON.stringify(list));
+      } catch (e) { }
     }
 
     const ocrDict = safeGetStorage("geprek_ocr_dict", "{}");
@@ -3567,9 +3595,13 @@
             } catch (e) { }
           }
 
+          const offlineDeletes = getOfflinePendingDeletes();
+          const offlineKeuanganIds = new Set(offlineDeletes.filter(d => d.type === "keuangan").map(d => d.item && d.item.id).filter(Boolean));
+          const offlineSempolIds = new Set(offlineDeletes.filter(d => d.type === "sempol").map(d => d.item && d.item.id).filter(Boolean));
+
           const localDrafts = transactions.filter(t => !t.synced);
           const remoteItems = itemsList
-            .filter(r => r && String(r.type || "").toUpperCase() !== "REKAP" && !String(r.desc || "").toUpperCase().startsWith("TOTAL PENGELUARAN"))
+            .filter(r => r && String(r.type || "").toUpperCase() !== "REKAP" && !String(r.desc || "").toUpperCase().startsWith("TOTAL PENGELUARAN") && !(r.id && offlineKeuanganIds.has(r.id)))
             .map(r => ({
               id: r.id || "",
               date: normalizeDateYMD(r.date),
@@ -3622,7 +3654,7 @@
 
           if (Array.isArray(rawSempolList)) {
             const remoteSempol = rawSempolList
-              .filter(s => s && !isSempolSummary(s) && !(s.id && pendingDeleteSempolIds.has(s.id)))
+              .filter(s => s && !isSempolSummary(s) && !(s.id && (pendingDeleteSempolIds.has(s.id) || offlineSempolIds.has(s.id))))
               .map(s => {
                 const qty = getSempolItemQty(s);
                 const totalPrice = getSempolItemPrice(s);
@@ -3639,7 +3671,7 @@
                   synced: true
                 };
               });
-            const unsyncedSempol = sempolHistory.filter(s => !s.synced && !(s.id && pendingDeleteSempolIds.has(s.id)));
+            const unsyncedSempol = sempolHistory.filter(s => !s.synced && !(s.id && (pendingDeleteSempolIds.has(s.id) || offlineSempolIds.has(s.id))));
             const remainingUnsyncedSempol = unsyncedSempol.filter(u => {
               return !remoteSempol.some(rs => rs.id && rs.id === u.id);
             });
@@ -3758,6 +3790,7 @@
         if (data && data.status === "OK") {
           drafts.forEach(d => d.synced = true);
           pendingPhotoBase64 = null;
+          try { localStorage.removeItem("geprek_pending_photo"); } catch (e) { }
           saveLocal();
           renderUI();
           notifyRemoteChange();
@@ -3786,6 +3819,7 @@
       renderUI();
 
       if (target.synced) {
+        addOfflinePendingDelete("keuangan", target);
         showToast("Menghapus data di Google Sheets...");
         try {
           const res = await fetch(GAS_URL, {
@@ -3796,6 +3830,7 @@
               action: "delete",
               appToken: APP_TOKEN,
               item: {
+                id: target.id || "",
                 date: target.date,
                 time: target.time || "",
                 type: target.type,
@@ -3805,7 +3840,8 @@
             })
           });
           const result = await res.json();
-          if (result.status === "DELETED") {
+          if (result && (result.status === "DELETED" || result.status === "NOT_FOUND")) {
+            removeOfflinePendingDelete(target.id);
             notifyRemoteChange();
             await syncFromSheets(true);
             showToast("Terhapus di Aplikasi & di Google Sheets!");
@@ -3814,7 +3850,7 @@
             showToast("Data sudah disinkronkan dengan Google Sheets");
           }
         } catch (e) {
-          showToast("Terhapus di aplikasi (Gagal kontak Sheets karena sinyal)");
+          showToast("Terhapus di HP (Akan disinkronkan ke Sheets saat online)");
         }
       } else {
         showToast("Catatan draft berhasil dihapus");
@@ -3872,6 +3908,10 @@
       if (!e.target.files || !e.target.files[0]) return;
       compressPhoto(e.target.files[0], (b64) => {
         pendingPhotoBase64 = b64;
+        try {
+          if (b64) localStorage.setItem("geprek_pending_photo", b64);
+          else localStorage.removeItem("geprek_pending_photo");
+        } catch (err) { }
         startReceiptAnalysis(b64);
       });
       e.target.value = "";
@@ -4347,10 +4387,10 @@
       return `ORD-${dStr}-${tStr}-${rnd}`;
     }
 
-    // Kirim Pesanan Ayam HANYA ke Sheet "Ayam" (Dengan timeout & proteksi anti-dobel)
-    async function sendOrderToSpreadsheet(ord) {
+    // Kirim Pesanan Ayam HANYA ke Sheet "Ayam" (Dengan timeout, retry saat BUSY, & fallback GET)
+    async function sendOrderToSpreadsheet(ord, attempt = 1) {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 12000);
+      const timeoutId = setTimeout(() => controller.abort(), 14000);
       try {
         const res = await fetch(GAS_URL, {
           method: "POST",
@@ -4367,12 +4407,32 @@
         });
         clearTimeout(timeoutId);
         const text = await res.text();
-        if (text && (text.includes("ORDER_SAVED") || text.includes("ALREADY_SAVED") || text.includes("OK"))) {
+        if (text && (text.includes("ORDER_SAVED") || text.includes("ALREADY_SAVED"))) {
           return "AYAM_SHEET";
         }
-        return "AYAM_SHEET";
+        if (text && text.includes("BUSY") && attempt < 3) {
+          await new Promise(r => setTimeout(r, 1200));
+          return sendOrderToSpreadsheet(ord, attempt + 1);
+        }
+        throw new Error("Respon server pesanan ayam tidak valid: " + text);
       } catch (postErr) {
         clearTimeout(timeoutId);
+        if (postErr && postErr.name === "AbortError") {
+          throw postErr;
+        }
+        // Fallback via GET parameter jika POST terhambat redirect/CORS di browser Android
+        try {
+          const getUrl = GAS_URL + "?action=save_order&token=" + APP_TOKEN + "&data=" + encodeURIComponent(JSON.stringify(ord)) + "&t=" + Date.now();
+          const getRes = await fetch(getUrl, { method: "GET", redirect: "follow" });
+          const getText = await getRes.text();
+          if (getText && (getText.includes("ORDER_SAVED") || getText.includes("ALREADY_SAVED"))) {
+            return "AYAM_SHEET";
+          }
+          if (getText && getText.includes("BUSY") && attempt < 3) {
+            await new Promise(r => setTimeout(r, 1200));
+            return sendOrderToSpreadsheet(ord, attempt + 1);
+          }
+        } catch (getErr) { }
         throw postErr;
       }
     }
@@ -4904,6 +4964,7 @@
       if (removed.id) {
         addPersistentPendingSempolDelete(removed.id);
       }
+      addOfflinePendingDelete("sempol", removed);
 
       // ABORT SEKETIKA: Putus request socket HTTP jika masih dalam proses kirim
       if (removed._abortController) {
@@ -4929,7 +4990,10 @@
 
       if (navigator.onLine) {
         try {
-          await deleteSempolFromSpreadsheet(removed);
+          const res = await deleteSempolFromSpreadsheet(removed);
+          if (res === "DELETED") {
+            removeOfflinePendingDelete(removed.id);
+          }
           notifyRemoteChange();
           showToast(`Transaksi ${removedQty} Sempol dihapus di Aplikasi & Sheets!`);
         } catch (err) {
@@ -4940,12 +5004,50 @@
 
     async function flushPendingOrders() {
       if (!navigator.onLine || isSyncingOrders) return;
-      const unsynced = ordersHistory.filter(o => !o.synced);
-      const unsyncedSempol = sempolHistory.filter(s => !s.synced && !(s.id && pendingDeleteSempolIds.has(s.id)));
-      if (!unsynced.length && !unsyncedSempol.length) return;
-
       isSyncingOrders = true;
       updateSyncStatusUI();
+
+      // 1. Eksekusi antrean penghapusan offline (anti-zombie)
+      const pendingDeletes = getOfflinePendingDeletes();
+      for (const del of pendingDeletes) {
+        try {
+          if (del.type === "sempol") {
+            const res = await deleteSempolFromSpreadsheet(del.item);
+            if (res === "DELETED") {
+              removeOfflinePendingDelete(del.item.id || del._key);
+            }
+          } else if (del.type === "keuangan") {
+            const res = await fetch(GAS_URL, {
+              method: "POST",
+              redirect: "follow",
+              headers: { "Content-Type": "text/plain;charset=utf-8" },
+              body: JSON.stringify({
+                action: "delete",
+                appToken: APP_TOKEN,
+                item: {
+                  id: del.item.id || "",
+                  date: del.item.date,
+                  time: del.item.time || "",
+                  type: del.item.type,
+                  desc: del.item.desc,
+                  amount: del.item.amount
+                }
+              })
+            });
+            const data = await res.json();
+            if (data && (data.status === "DELETED" || data.status === "NOT_FOUND")) {
+              removeOfflinePendingDelete(del.item.id || del._key);
+            }
+          }
+        } catch (delErr) {
+          console.warn("Gagal sinkron hapus offline:", delErr);
+          break; // Jika jaringan masih bermasalah, jeda dulu
+        }
+      }
+
+      // 2. Eksekusi pesanan ayam & sempol yang belum tersinkron
+      const unsynced = ordersHistory.filter(o => !o.synced);
+      const unsyncedSempol = sempolHistory.filter(s => !s.synced && !(s.id && pendingDeleteSempolIds.has(s.id)));
 
       for (const ord of unsynced) {
         try {
