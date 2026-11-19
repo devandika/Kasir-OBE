@@ -1,6 +1,7 @@
 const FOLDER_NOTA_NAME = "Nota_Belanja_Kasir_OBE";
 const PUSH_TOPIC = "geprek_sync_AKfycbxcujp0SqlErsNDAs9V";
 const TIMEZONE_WIB = "Asia/Jakarta";
+const SEMPOL_PRICE = 1000;
 
 const TABLE_HEADERS = [
     "Tanggal Transaksi",
@@ -30,11 +31,24 @@ const ORDER_HEADERS = [
     "Total Harian (Rp)"
 ];
 
+const SEMPOL_HEADERS = [
+    "Tanggal",
+    "Waktu",
+    "Rincian Sempol",
+    "Jumlah Sempol",
+    "Harga Satuan (Rp)",
+    "Total Bayar (Rp)",
+    "Total Sempol Harian",
+    "Total Harian (Rp)"
+];
+
 function buatHeaderTabel() {
     const sheet = getOrInitSheet();
     const orderSheet = getOrInitOrderSheet();
+    const sempolSheet = getOrInitSempolSheet();
     rapikanJedaHarianLog(sheet);
     rapikanJedaHarianPesanan(orderSheet);
+    rapikanJedaHarianSempol(sempolSheet);
 }
 
 function getOrInitSheet() {
@@ -59,8 +73,15 @@ function getOrInitSheet() {
 
 function getOrInitOrderSheet() {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
-    let sheet = ss.getSheetByName("Pesanan");
-    if (!sheet) sheet = ss.insertSheet("Pesanan");
+    let sheet = ss.getSheetByName("Ayam");
+    if (!sheet) {
+        sheet = ss.getSheetByName("Pesanan");
+        if (sheet) {
+            sheet.setName("Ayam");
+        } else {
+            sheet = ss.insertSheet("Ayam");
+        }
+    }
 
     if (sheet.getLastRow() === 0) {
         sheet.appendRow(ORDER_HEADERS);
@@ -75,6 +96,63 @@ function getOrInitOrderSheet() {
         }
     }
     return sheet;
+}
+
+function getOrInitSempolSheet() {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    let sheet = ss.getSheetByName("Sempol");
+    if (!sheet) sheet = ss.insertSheet("Sempol");
+
+    if (sheet.getLastRow() === 0) {
+        sheet.appendRow(SEMPOL_HEADERS);
+        formatSempolHeaderStyle(sheet);
+    } else {
+        const firstCell = String(sheet.getRange(1, 1).getDisplayValue()).trim();
+        const lastCol = sheet.getLastColumn();
+        if (firstCell !== SEMPOL_HEADERS[0] || lastCol < SEMPOL_HEADERS.length) {
+            if (firstCell !== SEMPOL_HEADERS[0]) sheet.insertRowBefore(1);
+            sheet.getRange(1, 1, 1, SEMPOL_HEADERS.length).setValues([SEMPOL_HEADERS]);
+            formatSempolHeaderStyle(sheet);
+        }
+    }
+    return sheet;
+}
+
+function safeClearDataRows(sheet, numCols) {
+    const lastRow = sheet.getLastRow();
+    if (lastRow <= 1) return;
+    if (sheet.getMaxRows() <= lastRow) {
+        try {
+            sheet.insertRowAfter(lastRow);
+        } catch (e) { }
+    }
+    if (lastRow > 2) {
+        try {
+            sheet.deleteRows(3, lastRow - 2);
+        } catch (e) { }
+    }
+    try {
+        const r2 = sheet.getRange(2, 1, 1, numCols);
+        r2.clearContent();
+        r2.clearFormat();
+        r2.clearNote();
+    } catch (e) { }
+}
+
+function safeDeleteSingleRow(sheet, rowIdx, numCols) {
+    if (sheet.getMaxRows() <= 2 && rowIdx === 2) {
+        try {
+            sheet.insertRowAfter(2);
+        } catch (e) { }
+    }
+    try {
+        sheet.deleteRow(rowIdx);
+    } catch (e) {
+        const r = sheet.getRange(rowIdx, 1, 1, numCols);
+        r.clearContent();
+        r.clearFormat();
+        r.clearNote();
+    }
 }
 
 function formatHeaderStyle(sheet, headers) {
@@ -120,6 +198,33 @@ function formatOrderHeaderStyle(sheet) {
     applyOrderYellowConditionalFormatting(sheet);
 }
 
+function formatSempolHeaderStyle(sheet) {
+    const maxCols = sheet.getLastColumn();
+    if (maxCols > SEMPOL_HEADERS.length) {
+        try {
+            sheet.deleteColumns(SEMPOL_HEADERS.length + 1, maxCols - SEMPOL_HEADERS.length);
+        } catch (delErr) {
+            sheet.getRange(1, SEMPOL_HEADERS.length + 1, sheet.getMaxRows(), maxCols - SEMPOL_HEADERS.length)
+                .clearContent()
+                .clearFormat();
+        }
+    }
+    const headerRange = sheet.getRange(1, 1, 1, SEMPOL_HEADERS.length);
+    headerRange
+        .setValues([SEMPOL_HEADERS])
+        .setFontWeight("bold")
+        .setFontSize(10)
+        .setBackground("#EA580C")
+        .setFontColor("#FFFFFF")
+        .setHorizontalAlignment("center")
+        .setVerticalAlignment("middle")
+        .setBorder(true, true, true, true, true, true, "#9A3412", SpreadsheetApp.BorderStyle.SOLID);
+
+    sheet.setRowHeight(1, 36);
+    sheet.setFrozenRows(1);
+    applySempolYellowConditionalFormatting(sheet);
+}
+
 function applyOrderYellowConditionalFormatting(sheet) {
     try {
         const rules = sheet.getConditionalFormatRules() || [];
@@ -129,6 +234,28 @@ function applyOrderYellowConditionalFormatting(sheet) {
         });
         if (!hasRule) {
             const range = sheet.getRange("D2:L");
+            const yellowRule = SpreadsheetApp.newConditionalFormatRule()
+                .whenNumberGreaterThanOrEqualTo(1)
+                .setBackground("#FEF08A")
+                .setFontColor("#713F12")
+                .setBold(true)
+                .setRanges([range])
+                .build();
+            rules.push(yellowRule);
+            sheet.setConditionalFormatRules(rules);
+        }
+    } catch (e) { }
+}
+
+function applySempolYellowConditionalFormatting(sheet) {
+    try {
+        const rules = sheet.getConditionalFormatRules() || [];
+        const hasRule = rules.some(r => {
+            const cond = r.getBooleanCondition();
+            return cond && cond.getCriteriaType() === SpreadsheetApp.BooleanCriteria.NUMBER_GREATER_THAN_OR_EQUAL_TO;
+        });
+        if (!hasRule) {
+            const range = sheet.getRange("D2:D");
             const yellowRule = SpreadsheetApp.newConditionalFormatRule()
                 .whenNumberGreaterThanOrEqualTo(1)
                 .setBackground("#FEF08A")
@@ -188,6 +315,17 @@ function isOrderSummaryRow(rawRow, dispRow) {
     return false;
 }
 
+function isSempolSummaryRow(rawRow, dispRow) {
+    const dateStr = String((dispRow && dispRow[0]) || (rawRow && rawRow[0]) || "").trim();
+    const summaryStr = String((dispRow && dispRow[2]) || (rawRow && rawRow[2]) || "").trim().toUpperCase();
+    if (!dateStr) return true;
+    if (summaryStr.indexOf("TOTAL") === 0) return true;
+    return false;
+}
+
+// =======================================================
+// 1. SHEET LOG_TRANSAKSI (KEUANGAN)
+// =======================================================
 function rapikanJedaHarianLog(sheet) {
     const lastRow = sheet.getLastRow();
     if (lastRow <= 1) {
@@ -220,7 +358,7 @@ function rapikanJedaHarianLog(sheet) {
     formatHeaderStyle(sheet, TABLE_HEADERS);
 
     if (cleanItems.length === 0) {
-        if (lastRow > 1) sheet.deleteRows(2, lastRow - 1);
+        safeClearDataRows(sheet, 8);
         return;
     }
 
@@ -279,7 +417,6 @@ function rapikanJedaHarianLog(sheet) {
             numFormats.push(rowFormat);
         }
 
-        // Jeda baris kosong berwarna setiap ganti hari / akhir tanggal (HANYA ANTAR TANGGAL)
         if (g < dateOrder.length - 1) {
             outRows.push(new Array(8).fill(""));
             bgRows.push(new Array(8).fill("#FEE2E2"));
@@ -292,7 +429,11 @@ function rapikanJedaHarianLog(sheet) {
 
     const targetLastRow = 1 + outRows.length;
     if (lastRow > targetLastRow) {
-        sheet.deleteRows(targetLastRow + 1, lastRow - targetLastRow);
+        try {
+            sheet.deleteRows(targetLastRow + 1, lastRow - targetLastRow);
+        } catch (e) {
+            sheet.getRange(targetLastRow + 1, 1, lastRow - targetLastRow, 8).clearContent().clearFormat();
+        }
     }
 
     const range = sheet.getRange(2, 1, outRows.length, 8);
@@ -310,6 +451,232 @@ function rapikanJedaHarianLog(sheet) {
     }
 }
 
+function simpanKeLogTransaksi(payload) {
+    const sheet = getOrInitSheet();
+    const items = payload.items || [];
+    if (!items.length) {
+        return { status: "OK", saved: 0 };
+    }
+
+    const lastRow = sheet.getLastRow();
+    const cache = CacheService.getScriptCache();
+    const existingTxIds = new Set();
+    if (lastRow > 1) {
+        const checkRows = Math.min(200, lastRow - 1);
+        const prevNotes = sheet.getRange(lastRow - checkRows + 1, 2, checkRows, 1).getNotes();
+        for (let r = 0; r < prevNotes.length; r++) {
+            const nid = (prevNotes[r] && prevNotes[r][0]) ? String(prevNotes[r][0]).trim() : "";
+            if (nid) existingTxIds.add(nid);
+        }
+    }
+
+    const filteredItems = [];
+    for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        const tid = String(it.id || "").trim();
+        if (tid) {
+            if (cache && cache.get("TRX_" + tid)) {
+                continue;
+            }
+            if (existingTxIds.has(tid)) {
+                if (cache) cache.put("TRX_" + tid, "1", 21600);
+                continue;
+            }
+        }
+        filteredItems.push(it);
+    }
+
+    if (!filteredItems.length) {
+        return { status: "OK", saved: 0, message: "ALREADY_SAVED" };
+    }
+
+    let driveUrl = "-";
+    if (payload.photoBase64 && payload.photoBase64.startsWith("data:image")) {
+        const primaryTxId = filteredItems[0].id ? String(filteredItems[0].id).trim() : "";
+        const photoCacheKey = primaryTxId ? ("DRIVE_PHOTO_" + primaryTxId) : null;
+        const cachedUrl = (photoCacheKey && cache) ? cache.get(photoCacheKey) : null;
+        if (cachedUrl) {
+            driveUrl = cachedUrl;
+        } else {
+            try {
+                driveUrl = savePhotoToDrive(payload.photoBase64);
+                if (photoCacheKey && cache && driveUrl && driveUrl !== "-") {
+                    cache.put(photoCacheKey, driveUrl, 21600);
+                }
+            } catch (e) {
+                driveUrl = "-";
+            }
+        }
+    }
+
+    const wibNowDate = Utilities.formatDate(new Date(), TIMEZONE_WIB, "yyyy-MM-dd");
+    const wibNowTime = Utilities.formatDate(new Date(), TIMEZONE_WIB, "HH:mm:ss");
+
+    let lastDate = "";
+    let lastRowIsDivider = false;
+    const firstRowByDate = {};
+    const currentTotalByDate = {};
+
+    if (lastRow > 1) {
+        const readRows = lastRow - 1;
+        const startR = 2;
+        const dispData = sheet.getRange(startR, 1, readRows, 8).getDisplayValues();
+
+        const bottomRow = dispData[dispData.length - 1];
+        if (!bottomRow[0] && !bottomRow[3]) {
+            lastRowIsDivider = true;
+        }
+
+        for (let k = dispData.length - 1; k >= 0; k--) {
+            const rDate = normalizeDateStr(dispData[k][0]);
+            if (rDate && !isLogSummaryRow([rDate], dispData[k])) {
+                if (!lastDate) {
+                    lastDate = rDate;
+                }
+                firstRowByDate[rDate] = startR + k;
+                const totVal = Number(String(dispData[k][7] || "").replace(/\D/g, "")) || 0;
+                if (totVal > 0 && !currentTotalByDate[rDate]) {
+                    currentTotalByDate[rDate] = totVal;
+                }
+            }
+        }
+    }
+
+    const addedKeluarByDate = {};
+    let needsReorganize = false;
+    for (let i = 0; i < filteredItems.length; i++) {
+        const item = filteredItems[i];
+        const itemDate = normalizeDateStr(item.date) || wibNowDate;
+        const itemType = String(item.type || "KELUAR").toUpperCase();
+        const itemAmt = Number(item.amount) || 0;
+        if (itemType === "KELUAR") {
+            addedKeluarByDate[itemDate] = (addedKeluarByDate[itemDate] || 0) + itemAmt;
+        }
+        if (lastDate && itemDate !== lastDate && (firstRowByDate[itemDate] || itemDate < lastDate)) {
+            needsReorganize = true;
+        }
+    }
+
+    const outRows = [];
+    const notesCol = [];
+    const bgRows = [];
+    const fwRows = [];
+    const fcRows = [];
+    const rowHeights = [];
+
+    const defaultAlign = ["center", "center", "center", "left", "center", "right", "center", "right"];
+    const defaultFormat = ["@", "@", "@", "@", "@", "#,##0", "@", "#,##0"];
+    const initializedNewDate = {};
+
+    for (let i = 0; i < filteredItems.length; i++) {
+        const item = filteredItems[i];
+        const itemDate = normalizeDateStr(item.date) || wibNowDate;
+        const itemTime = String(item.time || wibNowTime).replace(/^'+/, "").trim();
+        const itemType = String(item.type || "KELUAR").toUpperCase();
+        const itemDesc = sanitizeSpreadsheetText(item.desc);
+        const itemWeight = sanitizeSpreadsheetText(item.weight);
+        const itemAmt = Number(item.amount) || 0;
+        const itemNota = (item.nota && driveUrl !== "-")
+            ? driveUrl
+            : (typeof item.nota === "string" && item.nota.startsWith("http") ? item.nota : "-");
+
+        const isSameDay = (lastDate === itemDate);
+
+        if (!isSameDay && lastRow + outRows.length > 1 && !lastRowIsDivider) {
+            outRows.push(new Array(8).fill(""));
+            notesCol.push([""]);
+            bgRows.push(new Array(8).fill("#FEE2E2"));
+            fwRows.push(new Array(8).fill("normal"));
+            fcRows.push(new Array(8).fill("#18181B"));
+            rowHeights.push(24);
+            lastRowIsDivider = true;
+        }
+
+        const isFirstOfDate = (!firstRowByDate[itemDate] && !initializedNewDate[itemDate]);
+        let dailyTotalVal = "";
+        if (isFirstOfDate) {
+            dailyTotalVal = addedKeluarByDate[itemDate] || 0;
+            initializedNewDate[itemDate] = true;
+        }
+
+        outRows.push([
+            "'" + itemDate,
+            "'" + itemTime,
+            itemType,
+            itemDesc,
+            itemWeight,
+            itemAmt,
+            itemNota,
+            dailyTotalVal
+        ]);
+        notesCol.push([String(item.id || "").trim()]);
+        lastRowIsDivider = false;
+
+        const rBg = new Array(8).fill("#FFFFFF");
+        const rFw = new Array(8).fill("normal");
+        const rFc = new Array(8).fill("#18181B");
+
+        if (isFirstOfDate) {
+            rBg[7] = "#FEF3C7";
+            rFw[7] = "bold";
+            rFc[7] = "#78350F";
+        }
+
+        bgRows.push(rBg);
+        fwRows.push(rFw);
+        fcRows.push(rFc);
+        rowHeights.push(28);
+
+        lastDate = itemDate;
+    }
+
+    if (outRows.length === 0) {
+        return { status: "OK", saved: 0 };
+    }
+
+    const insertStartRow = lastRow + 1;
+    const insertRange = sheet.getRange(insertStartRow, 1, outRows.length, 8);
+
+    insertRange.setValues(outRows);
+    sheet.getRange(insertStartRow, 2, outRows.length, 1).setNotes(notesCol);
+    insertRange.setBackgrounds(bgRows);
+    insertRange.setFontWeights(fwRows);
+    insertRange.setFontColors(fcRows);
+    insertRange.setHorizontalAlignments(new Array(outRows.length).fill(defaultAlign));
+    insertRange.setNumberFormats(new Array(outRows.length).fill(defaultFormat));
+    insertRange.setBorder(true, true, true, true, true, true, "#E4E4E7", SpreadsheetApp.BorderStyle.SOLID);
+
+    for (let h = 0; h < rowHeights.length; h++) {
+        sheet.setRowHeight(insertStartRow + h, rowHeights[h]);
+    }
+
+    if (cache) {
+        for (let i = 0; i < filteredItems.length; i++) {
+            const tid = String(filteredItems[i].id || "").trim();
+            if (tid) {
+                cache.put("TRX_" + tid, "1", 21600);
+            }
+        }
+    }
+
+    if (needsReorganize) {
+        rapikanJedaHarianLog(sheet);
+    } else {
+        for (const dKey in addedKeluarByDate) {
+            if (firstRowByDate[dKey] && addedKeluarByDate[dKey] > 0) {
+                const prevTot = currentTotalByDate[dKey] || 0;
+                sheet.getRange(firstRowByDate[dKey], 8).setValue(prevTot + addedKeluarByDate[dKey]);
+            }
+        }
+    }
+
+    SpreadsheetApp.flush();
+    return { status: "OK", saved: filteredItems.length };
+}
+
+// =======================================================
+// 2. SHEET AYAM (MENU AYAM & EKSTRA)
+// =======================================================
 function formatSingleOrderRow(sheet, rowIdx, itemNums, isFirstRowOfDay) {
     const rowRange = sheet.getRange(rowIdx, 1, 1, 14);
     const rowAlign = ["center", "center", "left", "center", "center", "center", "center", "center", "center", "center", "center", "center", "right", "right"];
@@ -343,7 +710,7 @@ function formatSingleOrderRow(sheet, rowIdx, itemNums, isFirstRowOfDay) {
     sheet.setRowHeight(rowIdx, 28);
 }
 
-function rapikanJedaHarianPesanan(orderSheet) {
+function rapikanJedaHarianPesanan(orderSheet, skipNotify) {
     const lastRow = orderSheet.getLastRow();
     const lastCol = orderSheet.getLastColumn();
 
@@ -451,7 +818,6 @@ function rapikanJedaHarianPesanan(orderSheet) {
         let valSmb = idxSmb >= 0 ? (Number(String(dispOrders[i][idxSmb]).replace(/\D/g, "")) || 0) : (Number(String(dispOrders[i][9]).replace(/\D/g, "")) || 0);
         let valNsp = idxNsp >= 0 ? (Number(String(dispOrders[i][idxNsp]).replace(/\D/g, "")) || 0) : (Number(String(dispOrders[i][10]).replace(/\D/g, "")) || 0);
 
-        // Koreksi otomatis jika skrip lama salah menempatkan menu ayam ke kolom lain:
         const sumLow = oSummary.toLowerCase();
         if (valAbg === 0 && (sumLow.includes("ayam bawang (geprek)") || sumLow.includes("ayam bawang aja (geprek)"))) {
             if (valSmb > 0 && !sumLow.includes("+sambel") && !sumLow.includes("sambal")) {
@@ -502,7 +868,7 @@ function rapikanJedaHarianPesanan(orderSheet) {
     formatOrderHeaderStyle(orderSheet);
 
     if (cleanOrders.length === 0) {
-        if (lastRow > 1) orderSheet.deleteRows(2, lastRow - 1);
+        safeClearDataRows(orderSheet, 14);
         return;
     }
 
@@ -591,7 +957,6 @@ function rapikanJedaHarianPesanan(orderSheet) {
             numFormats.push(rowFormat);
         }
 
-        // Jeda baris kosong penanda ganti tanggal berwarna hijau muda (#DCFCE7) HANYA ANTAR TANGGAL
         if (g < dateOrder.length - 1) {
             outRows.push(new Array(14).fill(""));
             notesMatrix.push("");
@@ -605,7 +970,11 @@ function rapikanJedaHarianPesanan(orderSheet) {
 
     const targetLastRow = 1 + outRows.length;
     if (lastRow > targetLastRow) {
-        orderSheet.deleteRows(targetLastRow + 1, lastRow - targetLastRow);
+        try {
+            orderSheet.deleteRows(targetLastRow + 1, lastRow - targetLastRow);
+        } catch (e) {
+            orderSheet.getRange(targetLastRow + 1, 1, lastRow - targetLastRow, 14).clearContent().clearFormat().clearNote();
+        }
     }
 
     const range = orderSheet.getRange(2, 1, outRows.length, 14);
@@ -625,24 +994,15 @@ function rapikanJedaHarianPesanan(orderSheet) {
     const noteCol = notesMatrix.map(n => [n]);
     orderSheet.getRange(2, 2, outRows.length, 1).setNotes(noteCol);
 
-    notifyAppOnSheetChange();
-}
-
-function notifyAppOnSheetChange() {
-    try {
-        UrlFetchApp.fetch("https://ntfy.sh/" + PUSH_TOPIC, {
-            method: "post",
-            payload: "SHEET_CHANGED_" + new Date().getTime(),
-            muteHttpExceptions: true
-        });
-    } catch (err) { }
+    if (!skipNotify) {
+        notifyAppOnSheetChange();
+    }
 }
 
 function simpanKeSheetPesanan(ord) {
     const orderId = String(ord.id || ord.orderId || "").trim();
     const cache = CacheService.getScriptCache();
 
-    // 1. Cek duplikasi dengan ScriptCache (Sangat cepat ~2ms)
     if (orderId && cache) {
         if (cache.get("ORD_" + orderId)) {
             return { status: "ALREADY_SAVED", id: orderId };
@@ -657,15 +1017,14 @@ function simpanKeSheetPesanan(ord) {
         try {
             orderSheet.deleteColumns(ORDER_HEADERS.length + 1, lastCol - ORDER_HEADERS.length);
         } catch (delErr) {
-            rapikanJedaHarianPesanan(orderSheet);
+            rapikanJedaHarianPesanan(orderSheet, true);
         }
     }
 
-    // 2. Cek duplikasi dengan membaca 25 baris terakhir di sheet (Pengecekan fisik anti-double)
     if (orderId && lastRow > 1) {
-        const checkCount = Math.min(25, lastRow - 1);
+        const checkCount = Math.min(500, lastRow - 1);
         const notes = orderSheet.getRange(lastRow - checkCount + 1, 2, checkCount, 1).getNotes();
-        for (let r = 0; r < notes.length; r++) {
+        for (let r = notes.length - 1; r >= 0; r--) {
             if (notes[r][0] === orderId) {
                 if (cache) cache.put("ORD_" + orderId, "1", 21600);
                 return { status: "ALREADY_SAVED", id: orderId };
@@ -677,7 +1036,7 @@ function simpanKeSheetPesanan(ord) {
     const wibNowTime = Utilities.formatDate(new Date(), TIMEZONE_WIB, "HH:mm:ss");
     const oDate = normalizeDateStr(ord.date) || wibNowDate;
     const oTime = String(ord.time || wibNowTime).replace(/^'+/, "").trim();
-    let oSummary = sanitizeSpreadsheetText(
+    const oSummary = sanitizeSpreadsheetText(
         String(ord.summary || "").trim()
             .replace(/Nasi (Ayam )?Krispy \((Geprek|Utuh)\)/gi, "Nasi Ayam Krispy")
             .replace(/Nasi (Ayam )?Bawang \((Geprek|Utuh)\)/gi, "Nasi Ayam Bawang")
@@ -695,33 +1054,30 @@ function simpanKeSheetPesanan(ord) {
     const tby = Number(ord.totalPrice || 0);
     const itemNums = [nasiKrispy, nasiBawang, akg, abg, aku, abu, smb, nsp, tpr];
 
-    // Temukan baris pesanan terakhir yang valid (dalam 1 kali batch read)
     let lastOrderDate = "";
     let lastOrderRowIdx = -1;
-    let firstRowOfToday = -1;
+    let firstRowOfTargetDate = -1;
     let currentDailyTotal = 0;
 
     if (lastRow > 1) {
-        const readRows = Math.min(lastRow - 1, 50);
-        const startR = lastRow - readRows + 1;
+        const readRows = lastRow - 1;
+        const startR = 2;
         const dispData = orderSheet.getRange(startR, 1, readRows, 14).getDisplayValues();
 
         for (let k = dispData.length - 1; k >= 0; k--) {
             const cellDate = normalizeDateStr(dispData[k][0]);
             const cellSummary = String(dispData[k][2] || "").trim();
-            if (cellDate && cellSummary && !isOrderSummaryRow([cellDate], [cellDate, "", cellSummary])) {
+            if (cellDate && !isOrderSummaryRow([cellDate], [cellDate, "", cellSummary])) {
                 if (!lastOrderDate) {
                     lastOrderDate = cellDate;
                     lastOrderRowIdx = startR + k;
                 }
                 if (cellDate === oDate) {
-                    firstRowOfToday = startR + k;
+                    firstRowOfTargetDate = startR + k;
                     const totVal = Number(String(dispData[k][13] || "").replace(/\D/g, "")) || 0;
                     if (totVal > 0 && currentDailyTotal === 0) {
                         currentDailyTotal = totVal;
                     }
-                } else if (cellDate !== oDate && firstRowOfToday > 0) {
-                    break;
                 }
             }
         }
@@ -730,8 +1086,6 @@ function simpanKeSheetPesanan(ord) {
     const isSameDay = (lastOrderDate === oDate && lastOrderRowIdx > 0);
 
     if (isSameDay) {
-        // Tentukan letak baris baru untuk pesanan berikutnya di hari yang sama:
-        // Selalu taruh langsung di bawah baris pesanan terakhir hari ini
         const nextRowIdx = lastOrderRowIdx + 1;
         const newRowRange = orderSheet.getRange(nextRowIdx, 1, 1, 14);
         newRowRange.setValues([[
@@ -756,22 +1110,44 @@ function simpanKeSheetPesanan(ord) {
             if (cache) cache.put("ORD_" + orderId, "1", 21600);
         }
 
-        // Format baris ini sebagai baris pesanan normal (background putih, item kuning, BUKAN hijau)
         formatSingleOrderRow(orderSheet, nextRowIdx, itemNums, false);
 
-        // Perbarui sel Total Harian pada baris pertama hari ini
-        if (firstRowOfToday > 0) {
-            orderSheet.getRange(firstRowOfToday, 14).setValue(currentDailyTotal + tby);
+        if (firstRowOfTargetDate > 0) {
+            orderSheet.getRange(firstRowOfTargetDate, 14).setValue(currentDailyTotal + tby);
         }
 
+        SpreadsheetApp.flush();
         return { status: "ORDER_SAVED", id: orderId };
     }
 
-    // ==========================================
-    // JIKA GANTI TANGGAL / HARI BARU:
-    // ==========================================
+    if (lastOrderDate && (firstRowOfTargetDate > 0 || oDate < lastOrderDate)) {
+        const appendIdx = lastRow + 1;
+        orderSheet.getRange(appendIdx, 1, 1, 14).setValues([[
+            "'" + oDate,
+            "'" + oTime,
+            oSummary,
+            nasiKrispy,
+            nasiBawang,
+            akg,
+            abg,
+            aku,
+            abu,
+            smb,
+            nsp,
+            tpr,
+            tby,
+            ""
+        ]]);
+        if (orderId) {
+            orderSheet.getRange(appendIdx, 2).setNote(orderId);
+            if (cache) cache.put("ORD_" + orderId, "1", 21600);
+        }
+        rapikanJedaHarianPesanan(orderSheet, true);
+        SpreadsheetApp.flush();
+        return { status: "ORDER_SAVED", id: orderId };
+    }
+
     if (lastOrderRowIdx > 1) {
-        // Pulihkan background baris pesanan kemarin yang sempat terwarnai hijau oleh skrip lama
         const prevBg = String(orderSheet.getRange(lastOrderRowIdx, 1).getBackground() || "").toUpperCase();
         if (prevBg === "#DCFCE7") {
             orderSheet.getRange(lastOrderRowIdx, 1, 1, 3).setBackground("#FFFFFF");
@@ -784,7 +1160,6 @@ function simpanKeSheetPesanan(ord) {
         }
     }
 
-    // Tentukan posisi baris pembatas hijau
     const candDivIdx = (lastOrderRowIdx > 0) ? (lastOrderRowIdx + 1) : 2;
     let divIdx = candDivIdx;
     let newRowIdx = candDivIdx + 1;
@@ -796,14 +1171,13 @@ function simpanKeSheetPesanan(ord) {
         const hasDivider = (!checkValA && !checkValC && checkBg === "#DCFCE7");
 
         if (!hasDivider) {
-            // Buat baris pembatas kosong warna hijau muda di candDivIdx
             const divRange = orderSheet.getRange(candDivIdx, 1, 1, 14);
             divRange.setValues([new Array(14).fill("")]);
             divRange.setBackground("#DCFCE7")
-                    .setFontColor("#18181B")
-                    .setFontWeight("normal")
-                    .setHorizontalAlignment("center")
-                    .setBorder(true, true, true, true, true, true, "#E4E4E7", SpreadsheetApp.BorderStyle.SOLID);
+                .setFontColor("#18181B")
+                .setFontWeight("normal")
+                .setHorizontalAlignment("center")
+                .setBorder(true, true, true, true, true, true, "#E4E4E7", SpreadsheetApp.BorderStyle.SOLID);
             orderSheet.setRowHeight(candDivIdx, 24);
         }
         divIdx = candDivIdx;
@@ -812,7 +1186,6 @@ function simpanKeSheetPesanan(ord) {
         newRowIdx = 2;
     }
 
-    // Tambahkan baris pesanan pertama untuk tanggal baru (DI BAWAH BARIS PEMBATAS BERWARNA HIJAU!)
     const newRowRange = orderSheet.getRange(newRowIdx, 1, 1, 14);
     newRowRange.setValues([[
         "'" + oDate,
@@ -828,7 +1201,7 @@ function simpanKeSheetPesanan(ord) {
         nsp,
         tpr,
         tby,
-        tby // Baris pertama di tanggal baru: Total Harian = tby!
+        tby
     ]]);
 
     if (orderId) {
@@ -838,39 +1211,653 @@ function simpanKeSheetPesanan(ord) {
 
     formatSingleOrderRow(orderSheet, newRowIdx, itemNums, true);
 
+    SpreadsheetApp.flush();
     return { status: "ORDER_SAVED", id: orderId };
 }
 
+// =======================================================
+// 3. SHEET SEMPOL (PENJUALAN SEMPOL RP 1.000 / TUSUK)
+// =======================================================
+function formatSingleSempolRow(sheet, rowIdx, qty, isFirstRowOfDay) {
+    const rowRange = sheet.getRange(rowIdx, 1, 1, 8);
+    const rowAlign = ["center", "center", "left", "center", "right", "right", "center", "right"];
+    const rowFormat = ["@", "@", "@", "0", "#,##0", "#,##0", "0", "#,##0"];
+    const bgRow = new Array(8).fill("#FFFFFF");
+    const fwRow = new Array(8).fill("normal");
+    const fcRow = new Array(8).fill("#18181B");
+
+    if (qty >= 1) {
+        bgRow[3] = "#FEF08A";
+        fwRow[3] = "bold";
+        fcRow[3] = "#713F12";
+    }
+
+    if (isFirstRowOfDay) {
+        bgRow[6] = "#FFEDD5";
+        fwRow[6] = "bold";
+        fcRow[6] = "#9A3412";
+
+        bgRow[7] = "#DCFCE7";
+        fwRow[7] = "bold";
+        fcRow[7] = "#14532D";
+    }
+
+    rowRange.setHorizontalAlignments([rowAlign]);
+    rowRange.setNumberFormats([rowFormat]);
+    rowRange.setBackgrounds([bgRow]);
+    rowRange.setFontWeights([fwRow]);
+    rowRange.setFontColors([fcRow]);
+    rowRange.setBorder(true, true, true, true, true, true, "#E4E4E7", SpreadsheetApp.BorderStyle.SOLID);
+    sheet.setRowHeight(rowIdx, 28);
+}
+
+function rapikanJedaHarianSempol(sempolSheet, skipNotify) {
+    const lastRow = sempolSheet.getLastRow();
+    const lastCol = sempolSheet.getLastColumn();
+
+    if (lastRow <= 1) {
+        formatSempolHeaderStyle(sempolSheet);
+        return;
+    }
+
+    const readCols = Math.max(lastCol, 8);
+    const rawValues = sempolSheet.getRange(2, 1, lastRow - 1, readCols).getValues();
+    const dispValues = sempolSheet.getRange(2, 1, lastRow - 1, readCols).getDisplayValues();
+    const notesRange = sempolSheet.getRange(2, 2, lastRow - 1, 1).getNotes();
+
+    const cleanSempol = [];
+    for (let i = 0; i < rawValues.length; i++) {
+        if (isSempolSummaryRow(rawValues[i], dispValues[i])) continue;
+        const sDate = normalizeDateStr(rawValues[i][0] || dispValues[i][0]);
+        let sSummary = String(dispValues[i][2] || "").trim();
+        let qty = Number(String(dispValues[i][3] || "").replace(/\D/g, "")) || 0;
+        let unitPrice = Number(String(dispValues[i][4] || "").replace(/\D/g, "")) || SEMPOL_PRICE;
+        let totalPrice = Number(String(dispValues[i][5] || "").replace(/\D/g, "")) || 0;
+
+        if (!sDate && !sSummary && qty === 0) continue;
+
+        if (qty === 0 && sSummary) {
+            const m = sSummary.match(/(\d+)\s*x/i);
+            if (m) qty = parseInt(m[1], 10) || 0;
+        }
+        if (qty === 0 && totalPrice >= SEMPOL_PRICE) {
+            qty = Math.round(totalPrice / SEMPOL_PRICE);
+        }
+        if (totalPrice === 0 && qty > 0) {
+            totalPrice = qty * SEMPOL_PRICE;
+        }
+        if (!sSummary && qty > 0) {
+            sSummary = qty + "x Sempol";
+        }
+        if (qty <= 0) continue;
+
+        const noteId = (notesRange[i] && notesRange[i][0]) ? String(notesRange[i][0]).trim() : "";
+        cleanSempol.push({
+            date: sDate,
+            time: String(dispValues[i][1] || "").replace(/^'+/, "").trim(),
+            summary: sSummary,
+            qty: qty,
+            pricePerItem: unitPrice,
+            totalPrice: totalPrice,
+            noteId: noteId
+        });
+    }
+
+    formatSempolHeaderStyle(sempolSheet);
+
+    if (cleanSempol.length === 0) {
+        safeClearDataRows(sempolSheet, 8);
+        if (!skipNotify) {
+            notifyAppOnSheetChange();
+        }
+        return;
+    }
+
+    const dateOrder = [];
+    const groupsMap = {};
+    for (let i = 0; i < cleanSempol.length; i++) {
+        const rec = cleanSempol[i];
+        const dKey = rec.date || Utilities.formatDate(new Date(), TIMEZONE_WIB, "yyyy-MM-dd");
+        if (!groupsMap[dKey]) {
+            groupsMap[dKey] = [];
+            dateOrder.push(dKey);
+        }
+        groupsMap[dKey].push(rec);
+    }
+
+    const outRows = [];
+    const bgRows = [];
+    const fontWeights = [];
+    const fontColors = [];
+    const hAligns = [];
+    const numFormats = [];
+    const notesMatrix = [];
+
+    const rowAlign = ["center", "center", "left", "center", "right", "right", "center", "right"];
+    const rowFormat = ["@", "@", "@", "0", "#,##0", "#,##0", "0", "#,##0"];
+
+    for (let g = 0; g < dateOrder.length; g++) {
+        const dKey = dateOrder[g];
+        const groupList = groupsMap[dKey];
+        let dailyQty = 0;
+        let dailyRp = 0;
+
+        for (let j = 0; j < groupList.length; j++) {
+            dailyQty += Number(groupList[j].qty) || 0;
+            dailyRp += Number(groupList[j].totalPrice) || 0;
+        }
+
+        for (let j = 0; j < groupList.length; j++) {
+            const rec = groupList[j];
+            const dailyQtyVal = (j === 0) ? dailyQty : "";
+            const dailyRpVal = (j === 0) ? dailyRp : "";
+
+            outRows.push([
+                "'" + dKey,
+                "'" + rec.time,
+                rec.summary,
+                rec.qty,
+                rec.pricePerItem,
+                rec.totalPrice,
+                dailyQtyVal,
+                dailyRpVal
+            ]);
+            notesMatrix.push(rec.noteId || "");
+
+            const rowBg = new Array(8).fill("#FFFFFF");
+            const rowFw = new Array(8).fill("normal");
+            const rowFc = new Array(8).fill("#18181B");
+
+            if (rec.qty >= 1) {
+                rowBg[3] = "#FEF08A";
+                rowFw[3] = "bold";
+                rowFc[3] = "#713F12";
+            }
+
+            if (j === 0) {
+                rowBg[6] = "#FFEDD5";
+                rowFw[6] = "bold";
+                rowFc[6] = "#9A3412";
+
+                rowBg[7] = "#DCFCE7";
+                rowFw[7] = "bold";
+                rowFc[7] = "#14532D";
+            }
+
+            bgRows.push(rowBg);
+            fontWeights.push(rowFw);
+            fontColors.push(rowFc);
+            hAligns.push(rowAlign);
+            numFormats.push(rowFormat);
+        }
+
+        if (g < dateOrder.length - 1) {
+            outRows.push(new Array(8).fill(""));
+            notesMatrix.push("");
+            bgRows.push(new Array(8).fill("#DCFCE7"));
+            fontWeights.push(new Array(8).fill("normal"));
+            fontColors.push(new Array(8).fill("#18181B"));
+            hAligns.push(rowAlign);
+            numFormats.push(new Array(8).fill("@"));
+        }
+    }
+
+    const targetLastRow = 1 + outRows.length;
+    if (lastRow > targetLastRow) {
+        try {
+            sempolSheet.deleteRows(targetLastRow + 1, lastRow - targetLastRow);
+        } catch (e) {
+            sempolSheet.getRange(targetLastRow + 1, 1, lastRow - targetLastRow, 8).clearContent().clearFormat().clearNote();
+        }
+    }
+
+    const range = sempolSheet.getRange(2, 1, outRows.length, 8);
+    range.setValues(outRows);
+    range.setBackgrounds(bgRows);
+    range.setFontWeights(fontWeights);
+    range.setFontColors(fontColors);
+    range.setHorizontalAlignments(hAligns);
+    range.setNumberFormats(numFormats);
+    range.setBorder(true, true, true, true, true, true, "#E4E4E7", SpreadsheetApp.BorderStyle.SOLID);
+
+    for (let r = 0; r < outRows.length; r++) {
+        const isDivider = (!outRows[r][0] && !outRows[r][2]);
+        sempolSheet.setRowHeight(r + 2, isDivider ? 24 : 28);
+    }
+
+    const noteCol = notesMatrix.map(n => [n]);
+    sempolSheet.getRange(2, 2, outRows.length, 1).setNotes(noteCol);
+
+    if (!skipNotify) {
+        notifyAppOnSheetChange();
+    }
+}
+
+function simpanKeSheetSempol(rec) {
+    const sempolId = String(rec.id || rec.sempolId || "").trim();
+    const cache = CacheService.getScriptCache();
+
+    if (sempolId && cache) {
+        if (cache.get("SMP_" + sempolId)) {
+            return { status: "ALREADY_SAVED", id: sempolId };
+        }
+    }
+
+    const sempolSheet = getOrInitSempolSheet();
+    const lastRow = sempolSheet.getLastRow();
+
+    if (sempolId && lastRow > 1) {
+        const checkCount = Math.min(500, lastRow - 1);
+        const notes = sempolSheet.getRange(lastRow - checkCount + 1, 2, checkCount, 1).getNotes();
+        for (let r = notes.length - 1; r >= 0; r--) {
+            if (notes[r][0] === sempolId) {
+                if (cache) cache.put("SMP_" + sempolId, "1", 21600);
+                return { status: "ALREADY_SAVED", id: sempolId };
+            }
+        }
+    }
+
+    const wibNowDate = Utilities.formatDate(new Date(), TIMEZONE_WIB, "yyyy-MM-dd");
+    const wibNowTime = Utilities.formatDate(new Date(), TIMEZONE_WIB, "HH:mm:ss");
+    const sDate = normalizeDateStr(rec.date) || wibNowDate;
+    const sTime = String(rec.time || wibNowTime).replace(/^'+/, "").trim();
+
+    let qty = Number(rec.qty || rec.totalSempol || rec.jumlah || 0);
+    let totalPrice = Number(rec.totalPrice || rec.total || rec.amount || 0);
+    if (qty === 0 && totalPrice >= SEMPOL_PRICE) {
+        qty = Math.round(totalPrice / SEMPOL_PRICE);
+    }
+    if (totalPrice === 0 && qty > 0) {
+        totalPrice = qty * SEMPOL_PRICE;
+    }
+    const pricePerItem = Number(rec.pricePerItem || SEMPOL_PRICE);
+    const sSummary = sanitizeSpreadsheetText(rec.summary || (qty + "x Sempol"));
+
+    let lastSempolDate = "";
+    let lastSempolRowIdx = -1;
+    let firstRowOfTargetDate = -1;
+    let currentDailyQty = 0;
+    let currentDailyRp = 0;
+
+    if (lastRow > 1) {
+        const readRows = lastRow - 1;
+        const startR = 2;
+        const dispData = sempolSheet.getRange(startR, 1, readRows, 8).getDisplayValues();
+
+        for (let k = dispData.length - 1; k >= 0; k--) {
+            const cellDate = normalizeDateStr(dispData[k][0]);
+            const cellSummary = String(dispData[k][2] || "").trim();
+            const cellQty = Number(String(dispData[k][3] || "").replace(/\D/g, "")) || 0;
+            if (cellDate && (cellSummary || cellQty > 0) && !isSempolSummaryRow([cellDate], [cellDate, "", cellSummary])) {
+                if (!lastSempolDate) {
+                    lastSempolDate = cellDate;
+                    lastSempolRowIdx = startR + k;
+                }
+                if (cellDate === sDate) {
+                    firstRowOfTargetDate = startR + k;
+                    const qVal = Number(String(dispData[k][6] || "").replace(/\D/g, "")) || 0;
+                    const rpVal = Number(String(dispData[k][7] || "").replace(/\D/g, "")) || 0;
+                    if (qVal > 0 && currentDailyQty === 0) currentDailyQty = qVal;
+                    if (rpVal > 0 && currentDailyRp === 0) currentDailyRp = rpVal;
+                }
+            }
+        }
+    }
+
+    const isSameDay = (lastSempolDate === sDate && lastSempolRowIdx > 0);
+
+    if (isSameDay) {
+        const nextRowIdx = lastSempolRowIdx + 1;
+        const newRowRange = sempolSheet.getRange(nextRowIdx, 1, 1, 8);
+        newRowRange.setValues([[
+            "'" + sDate,
+            "'" + sTime,
+            sSummary,
+            qty,
+            pricePerItem,
+            totalPrice,
+            "",
+            ""
+        ]]);
+
+        if (sempolId) {
+            sempolSheet.getRange(nextRowIdx, 2).setNote(sempolId);
+            if (cache) cache.put("SMP_" + sempolId, "1", 21600);
+        }
+
+        formatSingleSempolRow(sempolSheet, nextRowIdx, qty, false);
+
+        if (firstRowOfTargetDate > 0) {
+            sempolSheet.getRange(firstRowOfTargetDate, 7, 1, 2).setValues([[
+                currentDailyQty + qty,
+                currentDailyRp + totalPrice
+            ]]);
+        }
+
+        SpreadsheetApp.flush();
+        return { status: "SEMPOL_SAVED", id: sempolId };
+    }
+
+    if (lastSempolDate && (firstRowOfTargetDate > 0 || sDate < lastSempolDate)) {
+        const appendIdx = lastRow + 1;
+        sempolSheet.getRange(appendIdx, 1, 1, 8).setValues([[
+            "'" + sDate,
+            "'" + sTime,
+            sSummary,
+            qty,
+            pricePerItem,
+            totalPrice,
+            "",
+            ""
+        ]]);
+        if (sempolId) {
+            sempolSheet.getRange(appendIdx, 2).setNote(sempolId);
+            if (cache) cache.put("SMP_" + sempolId, "1", 21600);
+        }
+        rapikanJedaHarianSempol(sempolSheet, true);
+        SpreadsheetApp.flush();
+        return { status: "SEMPOL_SAVED", id: sempolId };
+    }
+
+    const candDivIdx = (lastSempolRowIdx > 0) ? (lastSempolRowIdx + 1) : 2;
+    let newRowIdx = 2;
+
+    if (lastSempolRowIdx > 1) {
+        const checkValA = String(sempolSheet.getRange(candDivIdx, 1).getDisplayValue() || "").trim();
+        const checkValC = String(sempolSheet.getRange(candDivIdx, 3).getDisplayValue() || "").trim();
+        const checkBg = String(sempolSheet.getRange(candDivIdx, 1).getBackground() || "").toUpperCase();
+        const hasDivider = (!checkValA && !checkValC && checkBg === "#DCFCE7");
+
+        if (!hasDivider) {
+            const divRange = sempolSheet.getRange(candDivIdx, 1, 1, 8);
+            divRange.setValues([new Array(8).fill("")]);
+            divRange.setBackground("#DCFCE7")
+                .setFontColor("#18181B")
+                .setFontWeight("normal")
+                .setHorizontalAlignment("center")
+                .setBorder(true, true, true, true, true, true, "#E4E4E7", SpreadsheetApp.BorderStyle.SOLID);
+            sempolSheet.setRowHeight(candDivIdx, 24);
+        }
+        newRowIdx = candDivIdx + 1;
+    }
+
+    const newRowRange = sempolSheet.getRange(newRowIdx, 1, 1, 8);
+    newRowRange.setValues([[
+        "'" + sDate,
+        "'" + sTime,
+        sSummary,
+        qty,
+        pricePerItem,
+        totalPrice,
+        qty,
+        totalPrice
+    ]]);
+
+    if (sempolId) {
+        sempolSheet.getRange(newRowIdx, 2).setNote(sempolId);
+        if (cache) cache.put("SMP_" + sempolId, "1", 21600);
+    }
+
+    formatSingleSempolRow(sempolSheet, newRowIdx, qty, true);
+
+    SpreadsheetApp.flush();
+    return { status: "SEMPOL_SAVED", id: sempolId };
+}
+
+function hapusTransaksiSempol(target) {
+    if (!target) return { status: "NOT_FOUND" };
+    const sempolSheet = getOrInitSempolSheet();
+    const lr = sempolSheet.getLastRow();
+    if (lr <= 1) return { status: "NOT_FOUND" };
+
+    const targetId = String(target.id || "").trim();
+    const targetDate = normalizeDateStr(target.date);
+    const targetTime = String(target.time || "").replace(/^'+/, "").replace(/\./g, ":").trim();
+    const targetQty = Number(target.qty || target.totalSempol || 0);
+    const cache = CacheService.getScriptCache();
+
+    const rawVals = sempolSheet.getRange(2, 1, lr - 1, 6).getValues();
+    const dispVals = sempolSheet.getRange(2, 1, lr - 1, 6).getDisplayValues();
+    const notes = sempolSheet.getRange(2, 2, lr - 1, 1).getNotes();
+
+    // Pass 1: Cari berdasarkan ID unik (SMP-...) dari baris paling bawah
+    if (targetId) {
+        for (let i = rawVals.length - 1; i >= 0; i--) {
+            if (isSempolSummaryRow(rawVals[i], dispVals[i])) continue;
+            const rowId = (notes[i] && notes[i][0]) ? String(notes[i][0]).trim() : "";
+            if (rowId && targetId === rowId) {
+                safeDeleteSingleRow(sempolSheet, i + 2, 8);
+                if (cache) cache.remove("SMP_" + targetId);
+                rapikanJedaHarianSempol(sempolSheet, true);
+                SpreadsheetApp.flush();
+                return { status: "DELETED", row: i + 2, id: targetId };
+            }
+        }
+    }
+
+    // Pass 2: Cari berdasarkan Tanggal + Waktu + Jumlah dari baris paling bawah
+    for (let i = rawVals.length - 1; i >= 0; i--) {
+        if (isSempolSummaryRow(rawVals[i], dispVals[i])) continue;
+        const rDate = normalizeDateStr(rawVals[i][0] || dispVals[i][0]);
+        const rTime = String(dispVals[i][1] || "").replace(/^'+/, "").replace(/\./g, ":").trim();
+        const rQty = Number(String(dispVals[i][3] || "").replace(/\D/g, "")) || 0;
+        const dateMatch = (!targetDate || rDate === targetDate);
+        const timeMatch = (!targetTime || !rTime || rTime === targetTime || rTime.slice(0, 5) === targetTime.slice(0, 5));
+
+        if (dateMatch && timeMatch && (targetQty === 0 || rQty === targetQty)) {
+            const rowId = (notes[i] && notes[i][0]) ? String(notes[i][0]).trim() : "";
+            safeDeleteSingleRow(sempolSheet, i + 2, 8);
+            if (cache && rowId) cache.remove("SMP_" + rowId);
+            if (cache && targetId) cache.remove("SMP_" + targetId);
+            rapikanJedaHarianSempol(sempolSheet, true);
+            SpreadsheetApp.flush();
+            return { status: "DELETED", row: i + 2 };
+        }
+    }
+
+    // Pass 3: Cari baris terakhir pada tanggal tersebut dengan jumlah sempol yang sama
+    for (let i = rawVals.length - 1; i >= 0; i--) {
+        if (isSempolSummaryRow(rawVals[i], dispVals[i])) continue;
+        const rDate = normalizeDateStr(rawVals[i][0] || dispVals[i][0]);
+        const rQty = Number(String(dispVals[i][3] || "").replace(/\D/g, "")) || 0;
+        if ((!targetDate || rDate === targetDate) && (targetQty === 0 || rQty === targetQty)) {
+            const rowId = (notes[i] && notes[i][0]) ? String(notes[i][0]).trim() : "";
+            safeDeleteSingleRow(sempolSheet, i + 2, 8);
+            if (cache && rowId) cache.remove("SMP_" + rowId);
+            if (cache && targetId) cache.remove("SMP_" + targetId);
+            rapikanJedaHarianSempol(sempolSheet, true);
+            SpreadsheetApp.flush();
+            return { status: "DELETED", row: i + 2 };
+        }
+    }
+
+    return { status: "NOT_FOUND" };
+}
+
+// =======================================================
+// 4. GEMINI AI VISION FALLBACK (SCAN NOTA BELANJA)
+// =======================================================
+function scanNotaWithGemini(photoBase64) {
+    if (!photoBase64 || !String(photoBase64).includes(",")) {
+        return { status: "EMPTY", items: [] };
+    }
+    const apiKey = PropertiesService.getScriptProperties().getProperty("GEMINI_API_KEY");
+    if (!apiKey) {
+        return { status: "NO_API_KEY", items: [] };
+    }
+
+    const parts = String(photoBase64).split(",");
+    const mimeMatch = parts[0].match(/:(.*?);/);
+    const mimeType = mimeMatch ? mimeMatch[1] : "image/jpeg";
+    const base64Clean = parts[1];
+
+    const promptText = [
+        "Ekstrak daftar belanja dari foto nota berikut menjadi JSON array murni.",
+        "Format tiap objek: {\"desc\": \"Nama Barang\", \"weight\": \"berat/satuan jika ada (misal 8 kg, 2 ikat, atau kosong)\", \"amount\": total_harga_angka_bulat_rupiah}.",
+        "Abaikan baris subtotal/total akhir/kembalian. Hanya kembalikan JSON array."
+    ].join(" ");
+
+    const requestBody = {
+        contents: [{
+            parts: [
+                { text: promptText },
+                { inline_data: { mime_type: mimeType, data: base64Clean } }
+            ]
+        }],
+        generationConfig: {
+            temperature: 0.1,
+            responseMimeType: "application/json"
+        }
+    };
+
+    const models = ["gemini-2.5-flash", "gemini-1.5-flash"];
+    for (let m = 0; m < models.length; m++) {
+        try {
+            const url = "https://generativelanguage.googleapis.com/v1beta/models/" + models[m] + ":generateContent?key=" + apiKey;
+            const res = UrlFetchApp.fetch(url, {
+                method: "post",
+                contentType: "application/json",
+                payload: JSON.stringify(requestBody),
+                muteHttpExceptions: true
+            });
+            if (res.getResponseCode() === 200) {
+                const json = JSON.parse(res.getContentText());
+                const rawText = json.candidates &&
+                    json.candidates[0] &&
+                    json.candidates[0].content &&
+                    json.candidates[0].content.parts &&
+                    json.candidates[0].content.parts[0] &&
+                    json.candidates[0].content.parts[0].text;
+                if (rawText) {
+                    const cleaned = String(rawText).replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+                    const parsed = JSON.parse(cleaned);
+                    const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.items) ? parsed.items : []);
+                    const validItems = arr.map(it => ({
+                        desc: String(it.desc || it.name || "").trim(),
+                        weight: String(it.weight || "").trim(),
+                        amount: Number(String(it.amount || it.price || 0).replace(/\D/g, "")) || 0
+                    })).filter(it => it.desc && it.amount > 0);
+                    return { status: "OK", items: validItems };
+                }
+            }
+        } catch (e) { }
+    }
+    return { status: "EMPTY", items: [] };
+}
+
+function setelGeminiApiKeyDialog() {
+    const ui = SpreadsheetApp.getUi();
+    const res = ui.prompt(
+        "Setel GEMINI_API_KEY",
+        "Masukkan API Key Google Gemini untuk fitur Scan Nota AI:",
+        ui.ButtonSet.OK_CANCEL
+    );
+    if (res.getSelectedButton() === ui.Button.OK) {
+        const key = String(res.getResponseText() || "").trim();
+        if (key) {
+            PropertiesService.getScriptProperties().setProperty("GEMINI_API_KEY", key);
+            ui.alert("Berhasil! GEMINI_API_KEY telah disimpan di Script Properties.");
+        }
+    }
+}
+
+function notifyAppOnSheetChange() {
+    try {
+        UrlFetchApp.fetch("https://ntfy.sh/" + PUSH_TOPIC, {
+            method: "post",
+            payload: "SHEET_CHANGED_" + new Date().getTime(),
+            muteHttpExceptions: true
+        });
+    } catch (err) { }
+}
+
+// =======================================================
+// 5. ENDPOINT GET & POST UTAMA (SINKRON DENGAN INDEX.HTML)
+// =======================================================
+const EXPECTED_APP_TOKEN = "obe_sec_8f92a1c4e7b3d605";
+
 function doGet(e) {
     try {
-        const sheet = getOrInitSheet();
-        const orderSheet = getOrInitOrderSheet();
+        const reqToken = (e && e.parameter && e.parameter.token) ? String(e.parameter.token).trim() : "";
+        if (reqToken !== EXPECTED_APP_TOKEN) {
+            return jsonResponse({ status: "UNAUTHORIZED", message: "Token akses tidak valid" });
+        }
 
-        // Jika pengiriman pesanan dilakukan via parameter GET (cadangan anti-blokir CORS)
         if (e && e.parameter && e.parameter.action === "save_order" && e.parameter.data) {
             const lock = LockService.getScriptLock();
             const hasLock = lock.tryLock(15000);
+            if (!hasLock) {
+                return jsonResponse({ status: "BUSY", message: "Server sedang sibuk memproses transaksi lain, silakan coba sesaat lagi" });
+            }
+            let res = null;
             try {
                 const ord = JSON.parse(e.parameter.data);
-                const res = simpanKeSheetPesanan(ord);
-                notifyAppOnSheetChange();
-                return jsonResponse(res || { status: "ORDER_SAVED" });
+                res = simpanKeSheetPesanan(ord);
             } finally {
-                if (hasLock) lock.releaseLock();
+                lock.releaseLock();
             }
+            if (res && res.status === "ORDER_SAVED") {
+                notifyAppOnSheetChange();
+            }
+            return jsonResponse(res || { status: "ORDER_SAVED" });
         }
 
+        if (e && e.parameter && e.parameter.action === "save_sempol" && e.parameter.data) {
+            const lock = LockService.getScriptLock();
+            const hasLock = lock.tryLock(15000);
+            if (!hasLock) {
+                return jsonResponse({ status: "BUSY", message: "Server sedang sibuk memproses transaksi lain, silakan coba sesaat lagi" });
+            }
+            let res = null;
+            try {
+                const smp = JSON.parse(e.parameter.data);
+                res = simpanKeSheetSempol(smp);
+            } finally {
+                lock.releaseLock();
+            }
+            if (res && res.status === "SEMPOL_SAVED") {
+                notifyAppOnSheetChange();
+            }
+            return jsonResponse(res || { status: "SEMPOL_SAVED" });
+        }
+
+        if (e && e.parameter && e.parameter.action === "delete_sempol" && e.parameter.data) {
+            const lock = LockService.getScriptLock();
+            const hasLock = lock.tryLock(15000);
+            if (!hasLock) {
+                return jsonResponse({ status: "BUSY", message: "Server sedang sibuk memproses transaksi lain, silakan coba sesaat lagi" });
+            }
+            let res = null;
+            try {
+                const smp = JSON.parse(e.parameter.data);
+                res = hapusTransaksiSempol(smp);
+            } finally {
+                lock.releaseLock();
+            }
+            if (res && res.status === "DELETED") {
+                notifyAppOnSheetChange();
+            }
+            return jsonResponse(res || { status: "NOT_FOUND" });
+        }
+
+        const sheet = getOrInitSheet();
+        const orderSheet = getOrInitOrderSheet();
+        const sempolSheet = getOrInitSempolSheet();
+
+        // 1. Baca Log_Transaksi
         const lastRow = sheet.getLastRow();
         const items = [];
         if (lastRow > 1) {
             const rawValues = sheet.getRange(2, 1, lastRow - 1, 7).getValues();
             const dispValues = sheet.getRange(2, 1, lastRow - 1, 7).getDisplayValues();
+            const itemNotes = sheet.getRange(2, 2, lastRow - 1, 1).getNotes();
             for (let i = 0; i < rawValues.length; i++) {
                 if (isLogSummaryRow(rawValues[i], dispValues[i])) continue;
                 const dateStr = normalizeDateStr(rawValues[i][0] || dispValues[i][0]);
                 const descStr = String(dispValues[i][3] || "").trim();
                 if (!dateStr && !descStr) continue;
                 items.push({
+                    id: (itemNotes[i] && itemNotes[i][0]) ? String(itemNotes[i][0]).trim() : "",
                     date: dateStr,
                     time: String(dispValues[i][1] || "").replace(/^'+/, "").trim(),
                     type: String(dispValues[i][2] || "KELUAR").trim().toUpperCase(),
@@ -882,6 +1869,7 @@ function doGet(e) {
             }
         }
 
+        // 2. Baca Pesanan
         const lastOrderRow = orderSheet.getLastRow();
         const lastOrderCol = orderSheet.getLastColumn();
         const orders = [];
@@ -899,8 +1887,8 @@ function doGet(e) {
                     porsiIdx = c;
                 }
             }
-            if (priceIdx === -1) priceIdx = 12; // Kolom M (13)
-            if (porsiIdx === -1) porsiIdx = 11; // Kolom L (12)
+            if (priceIdx === -1) priceIdx = 12;
+            if (porsiIdx === -1) porsiIdx = 11;
 
             const readCols = Math.max(lastOrderCol, priceIdx + 1, porsiIdx + 1, 14);
             const rawOrders = orderSheet.getRange(2, 1, lastOrderRow - 1, readCols).getValues();
@@ -913,13 +1901,11 @@ function doGet(e) {
                 const oSummary = String(dispOrders[j][2] || "").trim();
                 if (!oDate || !oSummary) continue;
 
-                // Hitung setiap baris data pesanan sebagai 1 pelanggan pada tanggal tersebut
                 customerCounts[oDate] = (customerCounts[oDate] || 0) + 1;
 
                 let price = Number(String(dispOrders[j][priceIdx] || "").replace(/\D/g, "")) || 0;
                 let porsi = Number(String(dispOrders[j][porsiIdx] || "").replace(/\D/g, "")) || 0;
 
-                // Koreksi jika format sheet lama memindahkan kolom
                 if (price === 0 && porsi > 1000) {
                     price = porsi;
                     porsi = 1;
@@ -930,267 +1916,278 @@ function doGet(e) {
                     date: oDate,
                     time: String(dispOrders[j][1] || "").replace(/^'+/, "").trim(),
                     summary: oSummary,
+                    nasi_krispy: Number(String(dispOrders[j][3] || "").replace(/\D/g, "")) || 0,
+                    nasi_bawang: Number(String(dispOrders[j][4] || "").replace(/\D/g, "")) || 0,
+                    ayam_krispy_aja_geprek: Number(String(dispOrders[j][5] || "").replace(/\D/g, "")) || 0,
+                    ayam_bawang_aja_geprek: Number(String(dispOrders[j][6] || "").replace(/\D/g, "")) || 0,
+                    ayam_krispy_aja_utuh: Number(String(dispOrders[j][7] || "").replace(/\D/g, "")) || 0,
+                    ayam_bawang_aja_utuh: Number(String(dispOrders[j][8] || "").replace(/\D/g, "")) || 0,
+                    extra_sambel: Number(String(dispOrders[j][9] || "").replace(/\D/g, "")) || 0,
+                    nasi_putih: Number(String(dispOrders[j][10] || "").replace(/\D/g, "")) || 0,
                     totalPorsi: porsi,
                     totalPrice: price
                 });
             }
         }
 
-        return jsonResponse({ status: "OK", items: items, orders: orders, customerCounts: customerCounts });
-    } catch (err) {
-        return jsonResponse({ status: "ERROR", message: err.toString(), items: [], orders: [], customerCounts: {} });
-    }
-}
+        // 3. Baca Sempol
+        const lastSempolRow = sempolSheet.getLastRow();
+        const lastSempolCol = sempolSheet.getLastColumn();
+        const sempol = [];
+        const sempolCustomerCounts = {};
+        const sempolSoldCounts = {};
 
-function simpanKeLogTransaksi(payload) {
-    const sheet = getOrInitSheet();
-    const items = payload.items || [];
-    if (!items.length) {
-        return { status: "OK", saved: 0 };
-    }
+        if (lastSempolRow > 1) {
+            const readSempolCols = Math.max(lastSempolCol, 8);
+            const rawSempol = sempolSheet.getRange(2, 1, lastSempolRow - 1, readSempolCols).getValues();
+            const dispSempol = sempolSheet.getRange(2, 1, lastSempolRow - 1, readSempolCols).getDisplayValues();
+            const sempolNotes = sempolSheet.getRange(2, 2, lastSempolRow - 1, 1).getNotes();
 
-    let driveUrl = "-";
-    if (payload.photoBase64 && payload.photoBase64.startsWith("data:image")) {
-        try {
-            driveUrl = savePhotoToDrive(payload.photoBase64);
-        } catch (e) {
-            driveUrl = "-";
-        }
-    }
+            for (let k = 0; k < rawSempol.length; k++) {
+                if (isSempolSummaryRow(rawSempol[k], dispSempol[k])) continue;
+                const sDate = normalizeDateStr(rawSempol[k][0] || dispSempol[k][0]);
+                let sSummary = String(dispSempol[k][2] || "").trim();
+                let qty = Number(String(dispSempol[k][3] || "").replace(/\D/g, "")) || 0;
+                let totalPrice = Number(String(dispSempol[k][5] || "").replace(/\D/g, "")) || 0;
 
-    const wibNowDate = Utilities.formatDate(new Date(), TIMEZONE_WIB, "yyyy-MM-dd");
-    const wibNowTime = Utilities.formatDate(new Date(), TIMEZONE_WIB, "HH:mm:ss");
+                if (!sDate && !sSummary && qty === 0) continue;
 
-    const lastRow = sheet.getLastRow();
-    let lastDate = "";
-    let firstRowOfToday = -1;
-    let currentDailyTotal = 0;
-    let lastRowIsDivider = false;
-
-    // 1. BACA DATA DALAM 1 KALI BATCH CALL (Sangat cepat ~20ms, bukan puluhan roundtrip)
-    if (lastRow > 1) {
-        const readRows = Math.min(lastRow - 1, 50);
-        const startR = lastRow - readRows + 1;
-        const dispData = sheet.getRange(startR, 1, readRows, 8).getDisplayValues();
-
-        const bottomRow = dispData[dispData.length - 1];
-        if (!bottomRow[0] && !bottomRow[3]) {
-            lastRowIsDivider = true;
-        }
-
-        for (let k = dispData.length - 1; k >= 0; k--) {
-            const rDate = normalizeDateStr(dispData[k][0]);
-            if (rDate && !isLogSummaryRow([rDate], dispData[k])) {
-                if (!lastDate) {
-                    lastDate = rDate;
+                if (qty === 0 && sSummary) {
+                    const m = sSummary.match(/(\d+)\s*x/i);
+                    if (m) qty = parseInt(m[1], 10) || 0;
                 }
-                if (rDate === wibNowDate) {
-                    firstRowOfToday = startR + k;
-                    const totVal = Number(String(dispData[k][7] || "").replace(/\D/g, "")) || 0;
-                    if (totVal > 0 && currentDailyTotal === 0) {
-                        currentDailyTotal = totVal;
-                    }
-                } else if (rDate !== wibNowDate && firstRowOfToday > 0) {
-                    break;
+                if (qty === 0 && totalPrice >= SEMPOL_PRICE) {
+                    qty = Math.round(totalPrice / SEMPOL_PRICE);
                 }
+                if (totalPrice === 0 && qty > 0) {
+                    totalPrice = qty * SEMPOL_PRICE;
+                }
+                if (!sSummary && qty > 0) {
+                    sSummary = qty + "x Sempol";
+                }
+                if (!sDate || qty <= 0) continue;
+
+                sempolCustomerCounts[sDate] = (sempolCustomerCounts[sDate] || 0) + 1;
+                sempolSoldCounts[sDate] = (sempolSoldCounts[sDate] || 0) + qty;
+
+                sempol.push({
+                    id: (sempolNotes[k] && sempolNotes[k][0]) ? String(sempolNotes[k][0]).trim() : "",
+                    date: sDate,
+                    time: String(dispSempol[k][1] || "").replace(/^'+/, "").trim(),
+                    summary: sSummary,
+                    qty: qty,
+                    totalSempol: qty,
+                    pricePerItem: SEMPOL_PRICE,
+                    totalPrice: totalPrice
+                });
             }
         }
+
+        return jsonResponse({
+            status: "OK",
+            items: items,
+            orders: orders,
+            customerCounts: customerCounts,
+            sempol: sempol,
+            sempolCustomerCounts: sempolCustomerCounts,
+            sempolSoldCounts: sempolSoldCounts
+        });
+    } catch (err) {
+        return jsonResponse({
+            status: "ERROR",
+            message: err.toString(),
+            items: [],
+            orders: [],
+            customerCounts: {},
+            sempol: [],
+            sempolCustomerCounts: {},
+            sempolSoldCounts: {}
+        });
     }
-
-    // 2. SIAPKAN SELURUH BARIS DALAM MEMORI JAVASCRIPT
-    const outRows = [];
-    const bgRows = [];
-    const fwRows = [];
-    const fcRows = [];
-    const rowHeights = [];
-
-    const defaultAlign = ["center", "center", "center", "left", "center", "right", "center", "right"];
-    const defaultFormat = ["@", "@", "@", "@", "@", "#,##0", "@", "#,##0"];
-    let runningTotalKeluar = 0;
-
-    for (let i = 0; i < items.length; i++) {
-        const item = items[i];
-        const itemDate = normalizeDateStr(item.date) || wibNowDate;
-        const itemTime = String(item.time || wibNowTime).replace(/^'+/, "").trim();
-        const itemType = String(item.type || "KELUAR").toUpperCase();
-        const itemDesc = sanitizeSpreadsheetText(item.desc);
-        const itemWeight = sanitizeSpreadsheetText(item.weight);
-        const itemAmt = Number(item.amount) || 0;
-        const itemNota = item.nota ? driveUrl : "-";
-
-        if (itemType === "KELUAR") {
-            runningTotalKeluar += itemAmt;
-        }
-
-        const isSameDay = (lastDate === itemDate);
-
-        // Jika ganti tanggal dan belum ada pembatas di baris paling bawah, sisipkan 1 baris pembatas
-        if (!isSameDay && outRows.length === 0 && lastRow > 1 && !lastRowIsDivider) {
-            outRows.push(new Array(8).fill(""));
-            bgRows.push(new Array(8).fill("#FEE2E2"));
-            fwRows.push(new Array(8).fill("normal"));
-            fcRows.push(new Array(8).fill("#18181B"));
-            rowHeights.push(24);
-            lastRowIsDivider = true;
-        }
-
-        const isFirstOfDate = (!isSameDay && (outRows.length === 0 || (outRows.length === 1 && lastRowIsDivider)));
-        const dailyTotalVal = isFirstOfDate ? (itemType === "KELUAR" ? itemAmt : 0) : "";
-
-        outRows.push([
-            "'" + itemDate,
-            "'" + itemTime,
-            itemType,
-            itemDesc,
-            itemWeight,
-            itemAmt,
-            itemNota,
-            dailyTotalVal
-        ]);
-
-        const rBg = new Array(8).fill("#FFFFFF");
-        const rFw = new Array(8).fill("normal");
-        const rFc = new Array(8).fill("#18181B");
-
-        if (isFirstOfDate) {
-            rBg[7] = "#FEF3C7";
-            rFw[7] = "bold";
-            rFc[7] = "#78350F";
-        }
-
-        bgRows.push(rBg);
-        fwRows.push(rFw);
-        fcRows.push(rFc);
-        rowHeights.push(28);
-
-        lastDate = itemDate;
-    }
-
-    if (outRows.length === 0) {
-        return { status: "OK", saved: 0 };
-    }
-
-    // 3. TULIS SEMUA BARIS SEKALIGUS DALAM 1 BATCH CALL (Selesai dalam ~200ms!)
-    const insertStartRow = lastRow + 1;
-    const insertRange = sheet.getRange(insertStartRow, 1, outRows.length, 8);
-
-    insertRange.setValues(outRows);
-    insertRange.setBackgrounds(bgRows);
-    insertRange.setFontWeights(fwRows);
-    insertRange.setFontColors(fcRows);
-    insertRange.setHorizontalAlignments(new Array(outRows.length).fill(defaultAlign));
-    insertRange.setNumberFormats(new Array(outRows.length).fill(defaultFormat));
-    insertRange.setBorder(true, true, true, true, true, true, "#E4E4E7", SpreadsheetApp.BorderStyle.SOLID);
-
-    for (let h = 0; h < rowHeights.length; h++) {
-        sheet.setRowHeight(insertStartRow + h, rowHeights[h]);
-    }
-
-    // Perbarui Total Harian pada baris pertama hari ini jika ada transaksi KELUAR baru pada tanggal yang sama
-    if (firstRowOfToday > 0 && runningTotalKeluar > 0 && lastDate === wibNowDate) {
-        sheet.getRange(firstRowOfToday, 8).setValue(currentDailyTotal + runningTotalKeluar);
-    }
-
-    return { status: "OK", saved: items.length };
 }
 
 function doPost(e) {
+    const payload = JSON.parse(e.postData.contents);
+    if (String(payload.appToken || "").trim() !== EXPECTED_APP_TOKEN) {
+        return jsonResponse({ status: "UNAUTHORIZED", message: "Token akses tidak valid" });
+    }
+    const action = payload.action;
+
+    if (action === "scan_nota") {
+        const scanRes = scanNotaWithGemini(payload.photoBase64);
+        return jsonResponse(scanRes);
+    }
+
     const lock = LockService.getScriptLock();
     const hasLock = lock.tryLock(15000);
     if (!hasLock) {
         return jsonResponse({ status: "BUSY", message: "Server sedang sibuk memproses transaksi lain, silakan coba sesaat lagi" });
     }
+    let responseObj = { status: "UNKNOWN_ACTION" };
+    let shouldNotify = false;
     try {
-        const sheet = getOrInitSheet();
-        const payload = JSON.parse(e.postData.contents);
-        const action = payload.action;
-
-        // 1. Jika dikirim sebagai save_order -> Masuk ke Sheet "Pesanan"
-        if (action === "save_order" && payload.order) {
-            const res = simpanKeSheetPesanan(payload.order);
-            return jsonResponse(res || { status: "ORDER_SAVED" });
+        // 1. Hapus / Undo Penjualan Sempol Terakhir -> Sheet "Sempol"
+        if (action === "delete_sempol" && (payload.sempol || payload.sempolData || payload.item)) {
+            const res = hapusTransaksiSempol(payload.sempol || payload.sempolData || payload.item);
+            responseObj = res || { status: "NOT_FOUND" };
+            shouldNotify = (responseObj.status === "DELETED");
         }
-
-        // 2. Jika dikirim lewat jalur "save" tapi berisi objek orderData -> Masuk ke Sheet "Pesanan"
-        if (action === "save" && payload.orderData) {
+        // 2. Simpan Penjualan Sempol -> Sheet "Sempol"
+        else if (action === "save_sempol" || payload.sheetName === "Sempol" || payload.sempol || payload.sempolData) {
+            const smpObj = payload.sempol || payload.sempolData || payload.order || payload.item;
+            if (smpObj) {
+                const res = simpanKeSheetSempol(smpObj);
+                responseObj = res || { status: "SEMPOL_SAVED" };
+                shouldNotify = (responseObj.status === "SEMPOL_SAVED");
+            }
+        }
+        // 3. Simpan Pesanan Ayam -> Sheet "Ayam"
+        else if ((action === "save_order" || action === "save_ayam" || payload.sheetName === "Ayam" || payload.sheetName === "Pesanan") && (payload.order || payload.orderData)) {
+            const res = simpanKeSheetPesanan(payload.order || payload.orderData);
+            responseObj = res || { status: "ORDER_SAVED" };
+            shouldNotify = (responseObj.status === "ORDER_SAVED");
+        }
+        else if (action === "save" && payload.orderData) {
             const res = simpanKeSheetPesanan(payload.orderData);
-            return jsonResponse(res || { status: "ORDER_SAVED" });
+            responseObj = res || { status: "ORDER_SAVED" };
+            shouldNotify = (responseObj.status === "ORDER_SAVED");
         }
-
-        if (action === "save") {
+        // 4. Simpan Catatan Keuangan -> Sheet "Log_Transaksi"
+        else if (action === "save") {
             const res = simpanKeLogTransaksi(payload);
-            return jsonResponse(res || { status: "OK" });
+            responseObj = res || { status: "OK" };
+            shouldNotify = Boolean(responseObj.saved && responseObj.saved > 0);
         }
-
-        if (action === "delete" && payload.item) {
+        // 5. Hapus Catatan Keuangan -> Sheet "Log_Transaksi"
+        else if (action === "delete" && payload.item) {
+            const sheet = getOrInitSheet();
             const target = payload.item;
+            const targetId = String(target.id || "").trim();
             const targetDate = normalizeDateStr(target.date);
             const targetTime = String(target.time || "").replace(/^'+/, "").trim();
             const targetDesc = String(target.desc || "").trim().toLowerCase();
             const targetAmt = Number(String(target.amount).replace(/\D/g, ""));
 
+            responseObj = { status: "NOT_FOUND" };
             const lr = sheet.getLastRow();
             if (lr > 1) {
                 const rawVals = sheet.getRange(2, 1, lr - 1, 7).getValues();
                 const dispVals = sheet.getRange(2, 1, lr - 1, 7).getDisplayValues();
-                for (let i = rawVals.length - 1; i >= 0; i--) {
-                    if (isLogSummaryRow(rawVals[i], dispVals[i])) continue;
-                    const rDate = normalizeDateStr(rawVals[i][0] || dispVals[i][0]);
-                    const rTime = String(dispVals[i][1] || "").replace(/^'+/, "").trim();
-                    const rDesc = String(dispVals[i][3] || "").trim().toLowerCase();
-                    const rAmt = Number(String(dispVals[i][5]).replace(/\D/g, ""));
-                    const dateMatch = (!targetDate || rDate === targetDate);
-                    const timeMatch = (!targetTime || !rTime || rTime === targetTime);
-                    if (rDesc === targetDesc && rAmt === targetAmt && dateMatch && timeMatch) {
-                        sheet.deleteRow(i + 2);
-                        rapikanJedaHarianLog(sheet);
-                        notifyAppOnSheetChange();
-                        return jsonResponse({ status: "DELETED", row: i + 2 });
+                const itemNotes = sheet.getRange(2, 2, lr - 1, 1).getNotes();
+
+                // Pass 1: Cari berdasarkan ID jika tersedia (Strict ID Match)
+                if (targetId) {
+                    for (let i = rawVals.length - 1; i >= 0; i--) {
+                        if (isLogSummaryRow(rawVals[i], dispVals[i])) continue;
+                        const rowId = (itemNotes[i] && itemNotes[i][0]) ? String(itemNotes[i][0]).trim() : "";
+                        if (rowId && rowId === targetId) {
+                            safeDeleteSingleRow(sheet, i + 2, 8);
+                            rapikanJedaHarianLog(sheet);
+                            const cache = CacheService.getScriptCache();
+                            if (cache) cache.remove("TRX_" + targetId);
+                            SpreadsheetApp.flush();
+                            responseObj = { status: "DELETED", row: i + 2 };
+                            shouldNotify = true;
+                            break;
+                        }
+                    }
+                } else {
+                    // Pass 2: Fallback hanya jika item lawas benar-benar tanpa ID
+                    for (let i = rawVals.length - 1; i >= 0; i--) {
+                        if (isLogSummaryRow(rawVals[i], dispVals[i])) continue;
+                        const rDate = normalizeDateStr(rawVals[i][0] || dispVals[i][0]);
+                        const rTime = String(dispVals[i][1] || "").replace(/^'+/, "").trim();
+                        const rDesc = String(dispVals[i][3] || "").trim().toLowerCase();
+                        const rAmt = Number(String(dispVals[i][5]).replace(/\D/g, ""));
+                        const dateMatch = (!targetDate || rDate === targetDate);
+                        const timeMatch = (!targetTime || !rTime || rTime === targetTime);
+                        if (rDesc === targetDesc && rAmt === targetAmt && dateMatch && timeMatch) {
+                            safeDeleteSingleRow(sheet, i + 2, 8);
+                            rapikanJedaHarianLog(sheet);
+                            SpreadsheetApp.flush();
+                            responseObj = { status: "DELETED", row: i + 2 };
+                            shouldNotify = true;
+                            break;
+                        }
                     }
                 }
             }
-            return jsonResponse({ status: "NOT_FOUND" });
         }
-
-        if (action === "update" && payload.oldItem && payload.newItem) {
+        // 6. Update / Edit Catatan Keuangan -> Sheet "Log_Transaksi"
+        else if (action === "update" && payload.oldItem && payload.newItem) {
+            const sheet = getOrInitSheet();
             const oldIt = payload.oldItem;
             const newIt = payload.newItem;
+            const targetId = String(oldIt.id || newIt.id || "").trim();
             const oldDate = normalizeDateStr(oldIt.date);
             const oldTime = String(oldIt.time || "").replace(/^'+/, "").trim();
             const oldDesc = String(oldIt.desc || "").trim().toLowerCase();
             const oldAmt = Number(String(oldIt.amount).replace(/\D/g, ""));
 
+            responseObj = { status: "NOT_FOUND" };
             const lr = sheet.getLastRow();
             if (lr > 1) {
                 const rawVals = sheet.getRange(2, 1, lr - 1, 7).getValues();
                 const dispVals = sheet.getRange(2, 1, lr - 1, 7).getDisplayValues();
-                for (let i = rawVals.length - 1; i >= 0; i--) {
-                    if (isLogSummaryRow(rawVals[i], dispVals[i])) continue;
-                    const rDate = normalizeDateStr(rawVals[i][0] || dispVals[i][0]);
-                    const rTime = String(dispVals[i][1] || "").replace(/^'+/, "").trim();
-                    const rDesc = String(dispVals[i][3] || "").trim().toLowerCase();
-                    const rAmt = Number(String(dispVals[i][5]).replace(/\D/g, ""));
-                    const dateMatch = (!oldDate || rDate === oldDate);
-                    const timeMatch = (!oldTime || !rTime || rTime === oldTime);
-                    if (rDesc === oldDesc && rAmt === oldAmt && dateMatch && timeMatch) {
-                        sheet.getRange(i + 2, 4).setValue(sanitizeSpreadsheetText(newIt.desc));
-                        sheet.getRange(i + 2, 5).setValue(sanitizeSpreadsheetText(newIt.weight || ""));
-                        sheet.getRange(i + 2, 6).setValue(Number(newIt.amount));
-                        rapikanJedaHarianLog(sheet);
-                        notifyAppOnSheetChange();
-                        return jsonResponse({ status: "UPDATED" });
+                const itemNotes = sheet.getRange(2, 2, lr - 1, 1).getNotes();
+
+                // Pass 1: Cari berdasarkan ID jika tersedia (Strict ID Match)
+                if (targetId) {
+                    for (let i = rawVals.length - 1; i >= 0; i--) {
+                        if (isLogSummaryRow(rawVals[i], dispVals[i])) continue;
+                        const rowId = (itemNotes[i] && itemNotes[i][0]) ? String(itemNotes[i][0]).trim() : "";
+                        if (rowId && rowId === targetId) {
+                            if (newIt.type) {
+                                sheet.getRange(i + 2, 3).setValue(String(newIt.type).trim().toUpperCase());
+                            }
+                            sheet.getRange(i + 2, 4).setValue(sanitizeSpreadsheetText(newIt.desc));
+                            sheet.getRange(i + 2, 5).setValue(sanitizeSpreadsheetText(newIt.weight || ""));
+                            sheet.getRange(i + 2, 6).setValue(Number(newIt.amount));
+                            rapikanJedaHarianLog(sheet);
+                            SpreadsheetApp.flush();
+                            responseObj = { status: "UPDATED", row: i + 2 };
+                            shouldNotify = true;
+                            break;
+                        }
+                    }
+                } else {
+                    // Pass 2: Fallback hanya jika item lawas tanpa ID
+                    for (let i = rawVals.length - 1; i >= 0; i--) {
+                        if (isLogSummaryRow(rawVals[i], dispVals[i])) continue;
+                        const rDate = normalizeDateStr(rawVals[i][0] || dispVals[i][0]);
+                        const rTime = String(dispVals[i][1] || "").replace(/^'+/, "").trim();
+                        const rDesc = String(dispVals[i][3] || "").trim().toLowerCase();
+                        const rAmt = Number(String(dispVals[i][5]).replace(/\D/g, ""));
+                        const dateMatch = (!oldDate || rDate === oldDate);
+                        const timeMatch = (!oldTime || !rTime || rTime === oldTime);
+                        if (rDesc === oldDesc && rAmt === oldAmt && dateMatch && timeMatch) {
+                            if (newIt.type) {
+                                sheet.getRange(i + 2, 3).setValue(String(newIt.type).trim().toUpperCase());
+                            }
+                            sheet.getRange(i + 2, 4).setValue(sanitizeSpreadsheetText(newIt.desc));
+                            sheet.getRange(i + 2, 5).setValue(sanitizeSpreadsheetText(newIt.weight || ""));
+                            sheet.getRange(i + 2, 6).setValue(Number(newIt.amount));
+                            rapikanJedaHarianLog(sheet);
+                            SpreadsheetApp.flush();
+                            responseObj = { status: "UPDATED" };
+                            shouldNotify = true;
+                            break;
+                        }
                     }
                 }
             }
-            return jsonResponse({ status: "NOT_FOUND" });
         }
-
-        return jsonResponse({ status: "UNKNOWN_ACTION" });
     } catch (err) {
-        return jsonResponse({ status: "ERROR", message: err.toString() });
+        responseObj = { status: "ERROR", message: err.toString() };
+        shouldNotify = false;
     } finally {
         lock.releaseLock();
     }
+
+    if (shouldNotify) {
+        notifyAppOnSheetChange();
+    }
+    return jsonResponse(responseObj);
 }
 
 function savePhotoToDrive(base64Data) {
@@ -1228,7 +2225,8 @@ function onOpen() {
     try {
         SpreadsheetApp.getUi()
             .createMenu("Kasir OBE")
-            .addItem("Perbarui Format & Warna Tabel (Kuningkan Item >= 1)", "buatHeaderTabel")
+            .addItem("Perbarui Format & Warna Tabel (Log, Ayam & Sempol)", "buatHeaderTabel")
+            .addItem("Setel GEMINI_API_KEY (Scan Nota AI)", "setelGeminiApiKeyDialog")
             .addToUi();
     } catch (e) { }
-}
+}

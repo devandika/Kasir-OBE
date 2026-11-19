@@ -6,13 +6,14 @@ Aplikasi Kasir (POS) dan Pencatat Keuangan UMKM berbasis web modern (PWA) dengan
 
 ## 🚀 Fitur Utama
 
-1. **POS & Kasir Cepat (Tab Pesanan)**:
-   - 6 Paket Menu Utama Ayam Geprek & Bawang (Paket Nasi & Ayam Aja).
+1. **POS & Kasir Cepat (Tab Ayam & Tab Sempol)**:
+   - 6 Paket Menu Utama Ayam Geprek & Bawang (Paket Nasi & Ayam Aja) pada Tab Ayam, serta input penjualan Sempol cepat pada Tab Sempol (dilengkapi konfirmasi hapus transaksi terakhir).
    - Menu pelengkap instan (+ Sambel & + Nasi Putih).
    - Layar rincian pesanan aktif dengan tombol konfirmasi pesanan besar (*giant button*).
    - Indikator total pelanggan harian di header tengah yang otomatis tereset saat berganti hari.
-2. **Pencatat Arus Kas (Tab Keuangan)**:
-   - Kartu ringkasan kas harian (*Pulse Card*) menghitung Kas Bersih, Total Pemasukan dari Pesanan, dan Total Pengeluaran.
+2. **Pencatat Arus Kas & Rekap Fleksibel (Tab Keuangan)**:
+   - Kartu ringkasan kas harian (*Pulse Card*) menghitung Kas Bersih, Total Pemasukan (Ayam + Sempol + Manual), dan Total Pengeluaran.
+   - Permintaan rekap fleksibel sesuai waktu (`rekap hari ini`, `rekap 7 hari`, `rekap ayam` dengan rincian tiap menu yang terjual, serta `rekap sempol`).
    - Input belanja cepat dengan parser teks alami (misal: `beli ayam 8kg 240rb`).
    - Kamera langsung untuk memotret bukti nota belanja dan otomatis mengunggahnya ke Google Drive.
 3. **PWA Standalone & Real-time Sync**:

@@ -1901,6 +1901,86 @@
       pointer-events: none;
     }
 
+    /* Notifikasi Ngambang di Atas: Konfirmasi Data Masuk Spreadsheet (Tab Ayam & Sempol) */
+    .sheet-sync-toast {
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top, 12px));
+      left: 50%;
+      transform: translate(-50%, 0) scale(1);
+      width: max-content;
+      max-width: min(92vw, 390px);
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 10px 15px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      line-height: 1.3;
+      z-index: 1060;
+      pointer-events: none;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+      opacity: 1;
+      transition: opacity 0.25s var(--spring), transform 0.32s var(--spring);
+    }
+
+    .sheet-sync-toast.is-success {
+      background: rgba(6, 78, 59, 0.96);
+      color: #ECFDF5;
+      border: 1px solid rgba(52, 211, 153, 0.48);
+    }
+
+    .sheet-sync-toast.is-warning {
+      background: rgba(120, 53, 15, 0.96);
+      color: #FEF3C7;
+      border: 1px solid rgba(251, 191, 36, 0.5);
+    }
+
+    .sheet-sync-toast.hidden {
+      opacity: 0;
+      transform: translate(-50%, -140%) scale(0.92);
+    }
+
+    .sheet-sync-toast.is-pulse {
+      animation: sheetSyncPop 0.28s ease-out;
+    }
+
+    @keyframes sheetSyncPop {
+      0% { transform: translate(-50%, 0) scale(0.95); }
+      55% { transform: translate(-50%, 2px) scale(1.03); }
+      100% { transform: translate(-50%, 0) scale(1); }
+    }
+
+    .sheet-sync-icon {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+
+    .sheet-sync-toast.is-success .sheet-sync-icon {
+      background: #10B981;
+      color: #022C22;
+    }
+
+    .sheet-sync-toast.is-warning .sheet-sync-icon {
+      background: #F59E0B;
+      color: #451A03;
+    }
+
+    .sheet-sync-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
     .scan-modal-backdrop {
       position: absolute;
       inset: 0;
@@ -2090,6 +2170,11 @@
   <div class="app-frame" role="application" aria-label="Aplikasi Kasir OBE">
 
     <div id="toastBox" class="toast-box hidden" role="status" aria-live="polite"></div>
+
+    <div id="sheetSyncToast" class="sheet-sync-toast is-success hidden" role="status" aria-live="polite">
+      <span id="sheetSyncIcon" class="sheet-sync-icon" aria-hidden="true">✓</span>
+      <span id="sheetSyncText" class="sheet-sync-text"></span>
+    </div>
 
     <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display: none;" />
 
@@ -2920,11 +3005,23 @@
 
     const rekapBubbles = [];
 
+    function stripTransientFields(arr) {
+      if (!Array.isArray(arr)) return [];
+      return arr.map(item => {
+        if (!item || typeof item !== "object") return item;
+        const clean = {};
+        for (const k in item) {
+          if (!k.startsWith("_")) clean[k] = item[k];
+        }
+        return clean;
+      });
+    }
+
     function saveLocal() {
       try {
         localStorage.setItem("geprek_tx_v3", JSON.stringify(transactions));
-        localStorage.setItem("geprek_orders_v1", JSON.stringify(ordersHistory));
-        localStorage.setItem("geprek_sempol_v1", JSON.stringify(sempolHistory));
+        localStorage.setItem("geprek_orders_v1", JSON.stringify(stripTransientFields(ordersHistory)));
+        localStorage.setItem("geprek_sempol_v1", JSON.stringify(stripTransientFields(sempolHistory)));
         localStorage.setItem("geprek_ocr_dict", JSON.stringify(ocrDict));
         localStorage.setItem("geprek_word_freq", JSON.stringify(wordFreq));
       } catch (e) { }
@@ -2940,6 +3037,34 @@
       box.classList.remove("hidden");
       if (toastTimer) clearTimeout(toastTimer);
       toastTimer = setTimeout(() => box.classList.add("hidden"), 2500);
+    }
+
+    let sheetSyncToastTimer = null;
+    function showSheetSyncToast(msg, variant = "success", duration = 2800) {
+      const box = document.getElementById("sheetSyncToast");
+      const iconEl = document.getElementById("sheetSyncIcon");
+      const textEl = document.getElementById("sheetSyncText");
+      if (!box || !textEl) return;
+
+      const isWarning = (variant === "warning");
+      box.classList.toggle("is-success", !isWarning);
+      box.classList.toggle("is-warning", isWarning);
+      if (iconEl) iconEl.textContent = isWarning ? "!" : "✓";
+      textEl.textContent = msg;
+
+      const wasVisible = !box.classList.contains("hidden");
+      box.classList.remove("hidden");
+      if (wasVisible) {
+        box.classList.remove("is-pulse");
+        void box.offsetWidth;
+        box.classList.add("is-pulse");
+      }
+
+      if (sheetSyncToastTimer) clearTimeout(sheetSyncToastTimer);
+      sheetSyncToastTimer = setTimeout(() => {
+        box.classList.add("hidden");
+        box.classList.remove("is-pulse");
+      }, duration);
     }
 
     function hasDrafts() {
@@ -3573,9 +3698,21 @@
       renderUI();
     };
 
+    // State antrean sinkronisasi berurutan (FIFO) & proteksi anti-double (Ayam & Sempol)
+    let isSyncingOrders = false;
+    let hasQueuedSyncPass = false;
+    let retryQueueTimer = null;
+    let syncRetryBackoffMs = 2500;
+    let lastLocalMutationTs = 0;
+    let lastSyncWarningToastTs = 0;
+    const inFlightSyncIds = new Set();
+    const confirmedSyncedIds = new Set();
+    const notifiedSyncedIds = new Set();
+
     async function syncFromSheets(silent = false) {
       const btnSync = document.getElementById("btnTopLeftAction");
       if (btnSync) btnSync.classList.add("spinning");
+      const syncStartedAt = Date.now();
 
       try {
         const res = await fetch(GAS_URL + "?action=list&token=" + APP_TOKEN + "&t=" + Date.now(), {
@@ -3588,12 +3725,7 @@
         const data = await res.json();
         if (data && (Array.isArray(data.items) || data.status === "OK")) {
           const itemsList = Array.isArray(data.items) ? data.items : [];
-          if (data.customerCounts && typeof data.customerCounts === "object") {
-            serverCustomerCounts = data.customerCounts;
-            try {
-              localStorage.setItem("geprek_server_cust_counts", JSON.stringify(serverCustomerCounts));
-            } catch (e) { }
-          }
+          const hasNewerLocalChange = (syncStartedAt < lastLocalMutationTs);
 
           const offlineDeletes = getOfflinePendingDeletes();
           const offlineKeuanganIds = new Set(offlineDeletes.filter(d => d.type === "keuangan").map(d => d.item && d.item.id).filter(Boolean));
@@ -3629,6 +3761,7 @@
                   price = porsi;
                   porsi = 1;
                 }
+                if (o.id) confirmedSyncedIds.add(o.id);
                 return {
                   ...o,
                   id: o.id || "",
@@ -3639,13 +3772,33 @@
                 };
               });
 
-            // Spreadsheet adalah sumber data riil utama.
-            // Pertahankan pesanan lokal yang BELUM tersinkron (anti data-loss saat offline/sinyal lemah)
-            const unsyncedLocal = ordersHistory.filter(o => !o.synced);
-            const remainingUnsynced = unsyncedLocal.filter(u => {
-              return !remoteOrders.some(ro => ro.id && ro.id === u.id);
+            const remoteOrderIds = new Set(remoteOrders.map(ro => ro.id).filter(Boolean));
+            // Pertahankan pesanan lokal yang belum tersinkron, atau baru saja terkonfirmasi setelah snapshot GET ini dimulai
+            const preservedLocalOrders = ordersHistory.filter(u => {
+              if (!u) return false;
+              if (u.id && remoteOrderIds.has(u.id)) return false;
+              if (!u.synced) return true;
+              if (hasNewerLocalChange && u.id && confirmedSyncedIds.has(u.id)) return true;
+              return false;
             });
-            ordersHistory = [...remoteOrders, ...remainingUnsynced];
+            ordersHistory = [...remoteOrders, ...preservedLocalOrders];
+
+            const recomputedOrderCust = {};
+            ordersHistory.forEach(o => {
+              if (!o || isOrderSummary(o)) return;
+              const d = normalizeDateYMD(o.date);
+              if (!d) return;
+              recomputedOrderCust[d] = (recomputedOrderCust[d] || 0) + 1;
+            });
+            serverCustomerCounts = recomputedOrderCust;
+            try {
+              localStorage.setItem("geprek_server_cust_counts", JSON.stringify(serverCustomerCounts));
+            } catch (e) { }
+          } else if (data.customerCounts && typeof data.customerCounts === "object") {
+            serverCustomerCounts = data.customerCounts;
+            try {
+              localStorage.setItem("geprek_server_cust_counts", JSON.stringify(serverCustomerCounts));
+            } catch (e) { }
           }
 
           const rawSempolList = Array.isArray(data.sempol)
@@ -3658,6 +3811,7 @@
               .map(s => {
                 const qty = getSempolItemQty(s);
                 const totalPrice = getSempolItemPrice(s);
+                if (s.id) confirmedSyncedIds.add(s.id);
                 return {
                   ...s,
                   id: s.id || "",
@@ -3671,11 +3825,16 @@
                   synced: true
                 };
               });
-            const unsyncedSempol = sempolHistory.filter(s => !s.synced && !(s.id && (pendingDeleteSempolIds.has(s.id) || offlineSempolIds.has(s.id))));
-            const remainingUnsyncedSempol = unsyncedSempol.filter(u => {
-              return !remoteSempol.some(rs => rs.id && rs.id === u.id);
+            const remoteSempolIds = new Set(remoteSempol.map(rs => rs.id).filter(Boolean));
+            const preservedLocalSempol = sempolHistory.filter(u => {
+              if (!u) return false;
+              if (u.id && (pendingDeleteSempolIds.has(u.id) || offlineSempolIds.has(u.id))) return false;
+              if (u.id && remoteSempolIds.has(u.id)) return false;
+              if (!u.synced) return true;
+              if (hasNewerLocalChange && u.id && confirmedSyncedIds.has(u.id)) return true;
+              return false;
             });
-            sempolHistory = [...remoteSempol, ...remainingUnsyncedSempol];
+            sempolHistory = [...remoteSempol, ...preservedLocalSempol];
 
             const recomputedCust = {};
             const recomputedSold = {};
@@ -3711,8 +3870,8 @@
           renderUI();
           updateCustomerCounterUI();
           updateSyncStatusUI();
-          if (ordersHistory.some(o => !o.synced) || sempolHistory.some(s => !s.synced)) {
-            flushPendingOrders();
+          if (getPendingSyncCount() > 0 && !isSyncingOrders) {
+            enqueueSyncFlush();
           }
           if (!silent) showToast("Data terbaru dari Spreadsheet telah dimuat!");
         } else {
@@ -4383,14 +4542,63 @@
       const pad = (n) => String(n).padStart(2, "0");
       const dStr = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
       const tStr = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-      const rnd = Math.random().toString(36).substring(2, 6).toUpperCase();
+      const rnd = (Math.random().toString(36).substring(2, 6) + (Date.now() % 1000).toString(36)).substring(0, 6).toUpperCase();
       return `ORD-${dStr}-${tStr}-${rnd}`;
     }
 
-    // Kirim Pesanan Ayam HANYA ke Sheet "Ayam" (Dengan timeout, retry saat BUSY, & fallback GET)
+    function parseServerResponseStatus(text) {
+      if (!text) return "";
+      try {
+        const parsed = JSON.parse(text);
+        if (parsed && typeof parsed.status === "string") return parsed.status;
+      } catch (e) { }
+      if (text.includes("ORDER_SAVED")) return "ORDER_SAVED";
+      if (text.includes("SEMPOL_SAVED")) return "SEMPOL_SAVED";
+      if (text.includes("ALREADY_SAVED")) return "ALREADY_SAVED";
+      if (text.includes("BUSY")) return "BUSY";
+      if (text.includes("UNKNOWN_ACTION")) return "UNKNOWN_ACTION";
+      if (text.includes("DELETED")) return "DELETED";
+      if (text.includes("NOT_FOUND")) return "NOT_FOUND";
+      return "";
+    }
+
+    function getPendingSyncCount() {
+      const pendingOrders = Array.isArray(ordersHistory)
+        ? ordersHistory.filter(o => o && !o.synced && !(o.id && confirmedSyncedIds.has(o.id))).length
+        : 0;
+      const pendingSempol = Array.isArray(sempolHistory)
+        ? sempolHistory.filter(s => s && !s.synced && !s._cancelledByUser && !(s.id && (confirmedSyncedIds.has(s.id) || pendingDeleteSempolIds.has(s.id)))).length
+        : 0;
+      const pendingDeletes = getOfflinePendingDeletes().length;
+      return pendingOrders + pendingSempol + pendingDeletes;
+    }
+
+    // Kirim Pesanan Ayam HANYA ke Sheet "Ayam" (Dengan timeout aman, retry BUSY, & fallback GET idempotent)
     async function sendOrderToSpreadsheet(ord, attempt = 1) {
+      const cleanPayload = {
+        id: ord.id,
+        date: ord.date,
+        time: ord.time,
+        summary: ord.summary,
+        nasi_krispy: Number(ord.nasi_krispy || 0),
+        nasi_bawang: Number(ord.nasi_bawang || 0),
+        ayam_krispy_aja_geprek: Number(ord.ayam_krispy_aja_geprek || 0),
+        ayam_bawang_aja_geprek: Number(ord.ayam_bawang_aja_geprek || 0),
+        ayam_krispy_aja_utuh: Number(ord.ayam_krispy_aja_utuh || 0),
+        ayam_bawang_aja_utuh: Number(ord.ayam_bawang_aja_utuh || 0),
+        extra_sambel: Number(ord.extra_sambel || 0),
+        nasi_putih: Number(ord.nasi_putih || 0),
+        totalPorsi: Number(ord.totalPorsi || 0),
+        totalPrice: Number(ord.totalPrice || 0)
+      };
+
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 14000);
+      let timedOut = false;
+      const timeoutId = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, 20000);
+
       try {
         const res = await fetch(GAS_URL, {
           method: "POST",
@@ -4401,59 +4609,71 @@
             action: "save_order",
             appToken: APP_TOKEN,
             sheetName: "Ayam",
-            order: ord,
-            orderData: ord
+            order: cleanPayload,
+            orderData: cleanPayload
           })
         });
         clearTimeout(timeoutId);
         const text = await res.text();
-        if (text && (text.includes("ORDER_SAVED") || text.includes("ALREADY_SAVED"))) {
-          return "AYAM_SHEET";
+        const status = parseServerResponseStatus(text);
+        if (status === "ORDER_SAVED" || status === "ALREADY_SAVED") {
+          return { ok: true, status };
         }
-        if (text && text.includes("BUSY") && attempt < 3) {
-          await new Promise(r => setTimeout(r, 1200));
+        if (status === "BUSY" && attempt < 3) {
+          await new Promise(r => setTimeout(r, 1400 * attempt));
           return sendOrderToSpreadsheet(ord, attempt + 1);
         }
         throw new Error("Respon server pesanan ayam tidak valid: " + text);
       } catch (postErr) {
         clearTimeout(timeoutId);
-        if (postErr && postErr.name === "AbortError") {
-          throw postErr;
+        if (timedOut || (postErr && postErr.name === "AbortError")) {
+          throw new Error("TIMEOUT_ORDER");
         }
-        // Fallback via GET parameter jika POST terhambat redirect/CORS di browser Android
+        // Fallback via GET parameter jika POST terhambat redirect/CORS di browser Android (tetap idempotent via ID)
+        const getController = new AbortController();
+        let getTimedOut = false;
+        const getTimeoutId = setTimeout(() => {
+          getTimedOut = true;
+          getController.abort();
+        }, 20000);
         try {
-          const getUrl = GAS_URL + "?action=save_order&token=" + APP_TOKEN + "&data=" + encodeURIComponent(JSON.stringify(ord)) + "&t=" + Date.now();
-          const getRes = await fetch(getUrl, { method: "GET", redirect: "follow" });
+          const getUrl = GAS_URL + "?action=save_order&token=" + APP_TOKEN + "&data=" + encodeURIComponent(JSON.stringify(cleanPayload)) + "&t=" + Date.now();
+          const getRes = await fetch(getUrl, { method: "GET", redirect: "follow", signal: getController.signal });
+          clearTimeout(getTimeoutId);
           const getText = await getRes.text();
-          if (getText && (getText.includes("ORDER_SAVED") || getText.includes("ALREADY_SAVED"))) {
-            return "AYAM_SHEET";
+          const getStatus = parseServerResponseStatus(getText);
+          if (getStatus === "ORDER_SAVED" || getStatus === "ALREADY_SAVED") {
+            return { ok: true, status: getStatus };
           }
-          if (getText && getText.includes("BUSY") && attempt < 3) {
-            await new Promise(r => setTimeout(r, 1200));
+          if (getStatus === "BUSY" && attempt < 3) {
+            await new Promise(r => setTimeout(r, 1400 * attempt));
             return sendOrderToSpreadsheet(ord, attempt + 1);
           }
-        } catch (getErr) { }
+        } catch (getErr) {
+          clearTimeout(getTimeoutId);
+          if (getTimedOut) throw new Error("TIMEOUT_ORDER_GET");
+        }
         throw postErr;
       }
     }
 
-    let isSyncingOrders = false;
     async function triggerBackgroundOrderSync() {
-      // Dinonaktifkan: pengiriman pesanan hanya 1 kali saat submit, tidak ada antrean berulang otomatis
+      enqueueSyncFlush();
     }
 
     function updateSyncStatusUI() {
       const el = document.getElementById("syncSubtitle");
       if (!el) return;
+      const pending = getPendingSyncCount();
 
       if (!navigator.onLine) {
-        el.innerHTML = `<span class="live-dot" style="background:#EF4444;"></span> Offline`;
+        el.innerHTML = `<span class="live-dot" style="background:#EF4444;"></span> Offline${pending > 0 ? ` (${pending} antrean)` : ""}`;
         el.style.color = "#DC2626";
         return;
       }
 
-      if (isSyncingOrders) {
-        el.innerHTML = `<span class="live-dot" style="background:#3B82F6;"></span> Mengirim data...`;
+      if (isSyncingOrders || pending > 0) {
+        el.innerHTML = `<span class="live-dot" style="background:#3B82F6;"></span> Mengirim data${pending > 1 ? ` (${pending} antrean)` : "..."}`;
         el.style.color = "#2563EB";
         return;
       }
@@ -4517,14 +4737,23 @@
         nasi_putih: Number(currentDraft.nasi_putih || 0),
         totalPorsi,
         totalPrice,
+        createdAt: Date.now(),
         synced: false
       };
 
+      // Reset draft seketika (anti double-tap)
+      for (const k in currentDraft) {
+        currentDraft[k] = 0;
+      }
+
       // 1. Simpan ke penyimpanan lokal sementara (cadangan jika sinyal mati)
       ordersHistory.push(orderRecord);
+      lastLocalMutationTs = Date.now();
       const actDate = normalizeDateYMD(orderRecord.date);
       if (serverCustomerCounts && typeof serverCustomerCounts[actDate] === "number") {
         serverCustomerCounts[actDate] += 1;
+      } else if (serverCustomerCounts) {
+        serverCustomerCounts[actDate] = 1;
       }
       saveLocal();
       updateCustomerCounterUI();
@@ -4532,33 +4761,12 @@
 
       // 2. Mainkan suara dan reset tampilan seketika agar kasir langsung bisa melayani pelanggan berikutnya
       playCekring();
-
-      for (const k in currentDraft) {
-        currentDraft[k] = 0;
-      }
-
       updateDraftUI();
       closeBigOrderView();
       showToast("Cekring! Pesanan tersimpan!");
 
-      // 3. Pengiriman HANYA dilakukan 1 kali pada saat submit (tidak ada antrean berulang otomatis)
-      if (navigator.onLine) {
-        isSyncingOrders = true;
-        updateSyncStatusUI();
-        sendOrderToSpreadsheet(orderRecord)
-          .then(() => {
-            orderRecord.synced = true;
-            saveLocal();
-            notifyRemoteChange();
-          })
-          .catch(err => {
-            console.warn("Pengiriman pesanan (1 kali):", err);
-          })
-          .finally(() => {
-            isSyncingOrders = false;
-            updateSyncStatusUI();
-          });
-      }
+      // 3. Masukkan ke antrean kirim berurutan (FIFO) agar tidak bentrok lock & anti-double
+      enqueueSyncFlush();
     }
 
     // =======================================================
@@ -4602,7 +4810,7 @@
       const pad = (n) => String(n).padStart(2, "0");
       const dStr = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
       const tStr = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-      const rnd = Math.random().toString(36).substring(2, 6).toUpperCase();
+      const rnd = (Math.random().toString(36).substring(2, 6) + (Date.now() % 1000).toString(36)).substring(0, 6).toUpperCase();
       return `SMP-${dStr}-${tStr}-${rnd}`;
     }
 
@@ -4726,8 +4934,13 @@
       if (showMsg) showToast("Input jumlah sempol direset ke 0");
     }
 
-    // Kirim transaksi Sempol ke Sheet "Sempol" di Google Spreadsheet (POST + fallback GET + validasi status)
+    // Kirim transaksi Sempol ke Sheet "Sempol" di Google Spreadsheet (POST + fallback GET + validasi status + pisah timeout vs cancel kasir)
     async function sendSempolToSpreadsheet(rec, attempt = 1) {
+      if (rec._cancelledByUser || (rec.id && pendingDeleteSempolIds.has(rec.id))) {
+        return { ok: false, status: "CANCELLED_BY_USER" };
+      }
+
+      rec._everAttempted = true;
       const cleanPayload = {
         id: rec.id,
         date: rec.date,
@@ -4739,9 +4952,14 @@
         summary: rec.summary
       };
 
-      const controller = rec._abortController || new AbortController();
+      const controller = new AbortController();
       rec._abortController = controller;
-      const timeoutId = setTimeout(() => controller.abort(), 14000);
+      let timedOut = false;
+      const timeoutId = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, 20000);
+
       try {
         const res = await fetch(GAS_URL, {
           method: "POST",
@@ -4758,38 +4976,62 @@
         });
         clearTimeout(timeoutId);
         const text = await res.text();
-        if (text && (text.includes("SEMPOL_SAVED") || text.includes("ALREADY_SAVED"))) {
-          return "SEMPOL_SHEET";
+        const status = parseServerResponseStatus(text);
+        if (status === "SEMPOL_SAVED" || status === "ALREADY_SAVED") {
+          return { ok: true, status };
         }
-        if (text && text.includes("BUSY") && attempt < 3) {
-          await new Promise(r => setTimeout(r, 1200));
+        if (status === "BUSY" && attempt < 3) {
+          await new Promise(r => setTimeout(r, 1400 * attempt));
           return sendSempolToSpreadsheet(rec, attempt + 1);
         }
-        if (text && text.includes("UNKNOWN_ACTION")) {
+        if (status === "UNKNOWN_ACTION") {
           throw new Error("UNKNOWN_ACTION_NEED_DEPLOY");
         }
         throw new Error("Unexpected response: " + text);
       } catch (postErr) {
         clearTimeout(timeoutId);
-        if (postErr && (postErr.name === "AbortError" || String(postErr).includes("AbortError"))) {
-          console.log("Pengiriman sempol dihentikan (aborted oleh kasir)");
-          return "ABORTED";
+        if (rec._cancelledByUser || (rec.id && pendingDeleteSempolIds.has(rec.id))) {
+          console.log("Pengiriman sempol dihentikan (dihapus oleh kasir)");
+          return { ok: false, status: "CANCELLED_BY_USER" };
+        }
+        if (timedOut || (postErr && (postErr.name === "AbortError" || String(postErr).includes("AbortError")))) {
+          throw new Error("TIMEOUT_SEMPOL");
         }
         if (postErr && postErr.message === "UNKNOWN_ACTION_NEED_DEPLOY") {
           throw postErr;
         }
-        if (pendingDeleteSempolIds.has(rec.id)) {
-          return "ABORTED";
-        }
-        // Fallback via GET parameter jika POST terhambat redirect browser
-        const getUrl = GAS_URL + "?action=save_sempol&token=" + APP_TOKEN + "&data=" + encodeURIComponent(JSON.stringify(cleanPayload)) + "&t=" + Date.now();
-        const getRes = await fetch(getUrl, { method: "GET", redirect: "follow", signal: controller.signal });
-        const getText = await getRes.text();
-        if (getText && (getText.includes("SEMPOL_SAVED") || getText.includes("ALREADY_SAVED"))) {
-          return "SEMPOL_SHEET";
-        }
-        if (getText && getText.includes("UNKNOWN_ACTION")) {
-          throw new Error("UNKNOWN_ACTION_NEED_DEPLOY");
+
+        // Fallback via GET parameter jika POST terhambat redirect/CORS browser (tetap idempotent via ID yang sama)
+        const getController = new AbortController();
+        rec._abortController = getController;
+        let getTimedOut = false;
+        const getTimeoutId = setTimeout(() => {
+          getTimedOut = true;
+          getController.abort();
+        }, 20000);
+        try {
+          const getUrl = GAS_URL + "?action=save_sempol&token=" + APP_TOKEN + "&data=" + encodeURIComponent(JSON.stringify(cleanPayload)) + "&t=" + Date.now();
+          const getRes = await fetch(getUrl, { method: "GET", redirect: "follow", signal: getController.signal });
+          clearTimeout(getTimeoutId);
+          const getText = await getRes.text();
+          const getStatus = parseServerResponseStatus(getText);
+          if (getStatus === "SEMPOL_SAVED" || getStatus === "ALREADY_SAVED") {
+            return { ok: true, status: getStatus };
+          }
+          if (getStatus === "BUSY" && attempt < 3) {
+            await new Promise(r => setTimeout(r, 1400 * attempt));
+            return sendSempolToSpreadsheet(rec, attempt + 1);
+          }
+          if (getStatus === "UNKNOWN_ACTION") {
+            throw new Error("UNKNOWN_ACTION_NEED_DEPLOY");
+          }
+        } catch (getErr) {
+          clearTimeout(getTimeoutId);
+          if (rec._cancelledByUser || (rec.id && pendingDeleteSempolIds.has(rec.id))) {
+            return { ok: false, status: "CANCELLED_BY_USER" };
+          }
+          if (getTimedOut) throw new Error("TIMEOUT_SEMPOL_GET");
+          if (getErr && getErr.message === "UNKNOWN_ACTION_NEED_DEPLOY") throw getErr;
         }
         throw postErr;
       }
@@ -4807,7 +5049,7 @@
       };
 
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 14000);
+      const timeoutId = setTimeout(() => controller.abort(), 20000);
       try {
         const res = await fetch(GAS_URL, {
           method: "POST",
@@ -4823,11 +5065,12 @@
         });
         clearTimeout(timeoutId);
         const text = await res.text();
-        if (text && text.includes("BUSY") && attempt < 3) {
-          await new Promise(r => setTimeout(r, 1200));
+        const status = parseServerResponseStatus(text);
+        if (status === "BUSY" && attempt < 3) {
+          await new Promise(r => setTimeout(r, 1400 * attempt));
           return deleteSempolFromSpreadsheet(rec, attempt + 1);
         }
-        if (text && (text.includes("DELETED") || text.includes("NOT_FOUND"))) {
+        if (status === "DELETED" || status === "NOT_FOUND") {
           return "DELETED";
         }
       } catch (e) {
@@ -4836,8 +5079,16 @@
 
       const getUrl = GAS_URL + "?action=delete_sempol&token=" + APP_TOKEN + "&data=" + encodeURIComponent(JSON.stringify(cleanPayload)) + "&t=" + Date.now();
       const getRes = await fetch(getUrl, { method: "GET", redirect: "follow" });
-      await getRes.text();
-      return "DELETED";
+      const getText = await getRes.text();
+      const getStatus = parseServerResponseStatus(getText);
+      if (getStatus === "BUSY" && attempt < 3) {
+        await new Promise(r => setTimeout(r, 1400 * attempt));
+        return deleteSempolFromSpreadsheet(rec, attempt + 1);
+      }
+      if (getStatus === "DELETED" || getStatus === "NOT_FOUND") {
+        return "DELETED";
+      }
+      throw new Error("Gagal hapus sempol: " + getText);
     }
 
     async function finishSempolOrder() {
@@ -4848,7 +5099,9 @@
         return;
       }
 
-      const controller = new AbortController();
+      // Reset angka input seketika (anti double-tap)
+      currentSempolQty = 0;
+
       const totalPrice = qty * SEMPOL_PRICE;
       const sempolRecord = {
         id: generateSempolId(),
@@ -4859,11 +5112,12 @@
         pricePerItem: SEMPOL_PRICE,
         totalPrice,
         summary: `${qty}x Sempol`,
-        synced: false,
-        _abortController: controller
+        createdAt: Date.now(),
+        synced: false
       };
 
       sempolHistory.push(sempolRecord);
+      lastLocalMutationTs = Date.now();
       const actDate = normalizeDateYMD(sempolRecord.date);
       serverSempolCustomerCounts[actDate] = (Number(serverSempolCustomerCounts[actDate]) || 0) + 1;
       serverSempolSoldCounts[actDate] = (Number(serverSempolSoldCounts[actDate]) || 0) + qty;
@@ -4871,35 +5125,13 @@
       saveLocal();
       playCekring();
 
-      currentSempolQty = 0;
       updateSempolDraftUI();
       updateCustomerCounterUI();
       renderUI();
       showToast(`Cekring! ${qty} Sempol (${formatRp(totalPrice)}) tersimpan!`);
 
-      if (navigator.onLine) {
-        isSyncingOrders = true;
-        updateSyncStatusUI();
-        const saveTask = sendSempolToSpreadsheet(sempolRecord)
-          .then(() => {
-            if (!pendingDeleteSempolIds.has(sempolRecord.id)) {
-              sempolRecord.synced = true;
-              saveLocal();
-              notifyRemoteChange();
-            }
-          })
-          .catch(err => {
-            console.warn("Pengiriman sempol:", err);
-            if (err && err.message === "UNKNOWN_ACTION_NEED_DEPLOY") {
-              showToast("Code.gs di Apps Script belum di-Deploy (Versi Baru)!");
-            }
-          })
-          .finally(() => {
-            isSyncingOrders = false;
-            updateSyncStatusUI();
-          });
-        sempolRecord._savePromise = saveTask;
-      }
+      // Masukkan ke antrean kirim berurutan (FIFO) agar tidak bentrok lock & anti-double
+      enqueueSyncFlush();
     }
 
     function openConfirmDeleteSempol() {
@@ -4961,10 +5193,17 @@
       const removed = sempolHistory.splice(targetIdx, 1)[0];
       const removedQty = getSempolItemQty(removed);
       const actDate = normalizeDateYMD(removed.date);
+      const wasEverSentToServer = Boolean(
+        removed.synced ||
+        removed._everAttempted ||
+        (removed.id && (inFlightSyncIds.has(removed.id) || confirmedSyncedIds.has(removed.id)))
+      );
+
+      removed._cancelledByUser = true;
+      lastLocalMutationTs = Date.now();
       if (removed.id) {
         addPersistentPendingSempolDelete(removed.id);
       }
-      addOfflinePendingDelete("sempol", removed);
 
       // ABORT SEKETIKA: Putus request socket HTTP jika masih dalam proses kirim
       if (removed._abortController) {
@@ -4985,7 +5224,16 @@
       playTing();
       updateCustomerCounterUI();
       updateSempolDraftUI();
+      updateSyncStatusUI();
       renderUI();
+
+      // Jika transaksi masih di antrean lokal & belum pernah dikirim ke server, cukup hapus di HP
+      if (!wasEverSentToServer) {
+        showToast(`Transaksi ${removedQty} Sempol dihapus dari antrean!`);
+        return;
+      }
+
+      addOfflinePendingDelete("sempol", removed);
       showToast(`Menghapus ${removedQty} Sempol dari Aplikasi & Sheets...`);
 
       if (navigator.onLine) {
@@ -4997,87 +5245,251 @@
           notifyRemoteChange();
           showToast(`Transaksi ${removedQty} Sempol dihapus di Aplikasi & Sheets!`);
         } catch (err) {
-          console.warn("Gagal hapus sempol di Sheets:", err);
+          console.warn("Gagal hapus sempol di Sheets (akan dicoba ulang otomatis):", err);
+          enqueueSyncFlush();
         }
       }
+    }
+
+    function enqueueSyncFlush() {
+      updateSyncStatusUI();
+      if (!navigator.onLine) return;
+      if (isSyncingOrders) {
+        hasQueuedSyncPass = true;
+        return;
+      }
+      if (retryQueueTimer) {
+        clearTimeout(retryQueueTimer);
+        retryQueueTimer = null;
+      }
+      flushPendingOrders();
+    }
+
+    function markRecordSyncedById(kind, id, fallbackRef) {
+      if (id) confirmedSyncedIds.add(id);
+      const list = kind === "order" ? ordersHistory : sempolHistory;
+      let found = false;
+      if (id && Array.isArray(list)) {
+        for (let i = 0; i < list.length; i++) {
+          if (list[i] && list[i].id === id) {
+            list[i].synced = true;
+            found = true;
+          }
+        }
+      }
+      if (!found && fallbackRef) {
+        fallbackRef.synced = true;
+      }
+      lastLocalMutationTs = Date.now();
+      saveLocal();
+    }
+
+    function pickNextPendingQueueItem() {
+      let nextOrder = null;
+      for (let i = 0; i < ordersHistory.length; i++) {
+        const o = ordersHistory[i];
+        if (!o || o.synced) continue;
+        if (o.id && confirmedSyncedIds.has(o.id)) {
+          o.synced = true;
+          saveLocal();
+          continue;
+        }
+        if (o.id && inFlightSyncIds.has(o.id)) continue;
+        nextOrder = o;
+        break;
+      }
+
+      let nextSempol = null;
+      for (let i = 0; i < sempolHistory.length; i++) {
+        const s = sempolHistory[i];
+        if (!s || s.synced || s._cancelledByUser) continue;
+        if (s.id && pendingDeleteSempolIds.has(s.id)) continue;
+        if (s.id && confirmedSyncedIds.has(s.id)) {
+          s.synced = true;
+          saveLocal();
+          continue;
+        }
+        if (s.id && inFlightSyncIds.has(s.id)) continue;
+        nextSempol = s;
+        break;
+      }
+
+      if (nextOrder && nextSempol) {
+        const ordTs = Number(nextOrder.createdAt) || 0;
+        const smpTs = Number(nextSempol.createdAt) || 0;
+        return ordTs <= smpTs
+          ? { kind: "order", item: nextOrder }
+          : { kind: "sempol", item: nextSempol };
+      }
+      if (nextOrder) return { kind: "order", item: nextOrder };
+      if (nextSempol) return { kind: "sempol", item: nextSempol };
+      return null;
     }
 
     async function flushPendingOrders() {
-      if (!navigator.onLine || isSyncingOrders) return;
+      if (!navigator.onLine) {
+        updateSyncStatusUI();
+        return;
+      }
+      if (isSyncingOrders) {
+        hasQueuedSyncPass = true;
+        updateSyncStatusUI();
+        return;
+      }
+
       isSyncingOrders = true;
+      hasQueuedSyncPass = false;
+      if (retryQueueTimer) {
+        clearTimeout(retryQueueTimer);
+        retryQueueTimer = null;
+      }
       updateSyncStatusUI();
 
-      // 1. Eksekusi antrean penghapusan offline (anti-zombie)
-      const pendingDeletes = getOfflinePendingDeletes();
-      for (const del of pendingDeletes) {
-        try {
-          if (del.type === "sempol") {
-            const res = await deleteSempolFromSpreadsheet(del.item);
-            if (res === "DELETED") {
-              removeOfflinePendingDelete(del.item.id || del._key);
+      let anySentSuccessfully = false;
+      let shouldScheduleRetry = false;
+
+      try {
+        // 1. Eksekusi antrean penghapusan offline (anti-zombie)
+        const pendingDeletes = getOfflinePendingDeletes();
+        for (const del of pendingDeletes) {
+          if (!navigator.onLine) break;
+          try {
+            if (del.type === "sempol") {
+              const res = await deleteSempolFromSpreadsheet(del.item);
+              if (res === "DELETED") {
+                removeOfflinePendingDelete(del.item.id || del._key);
+                anySentSuccessfully = true;
+              }
+            } else if (del.type === "keuangan") {
+              const res = await fetch(GAS_URL, {
+                method: "POST",
+                redirect: "follow",
+                headers: { "Content-Type": "text/plain;charset=utf-8" },
+                body: JSON.stringify({
+                  action: "delete",
+                  appToken: APP_TOKEN,
+                  item: {
+                    id: del.item.id || "",
+                    date: del.item.date,
+                    time: del.item.time || "",
+                    type: del.item.type,
+                    desc: del.item.desc,
+                    amount: del.item.amount
+                  }
+                })
+              });
+              const data = await res.json();
+              if (data && (data.status === "DELETED" || data.status === "NOT_FOUND")) {
+                removeOfflinePendingDelete(del.item.id || del._key);
+                anySentSuccessfully = true;
+              }
             }
-          } else if (del.type === "keuangan") {
-            const res = await fetch(GAS_URL, {
-              method: "POST",
-              redirect: "follow",
-              headers: { "Content-Type": "text/plain;charset=utf-8" },
-              body: JSON.stringify({
-                action: "delete",
-                appToken: APP_TOKEN,
-                item: {
-                  id: del.item.id || "",
-                  date: del.item.date,
-                  time: del.item.time || "",
-                  type: del.item.type,
-                  desc: del.item.desc,
-                  amount: del.item.amount
-                }
-              })
-            });
-            const data = await res.json();
-            if (data && (data.status === "DELETED" || data.status === "NOT_FOUND")) {
-              removeOfflinePendingDelete(del.item.id || del._key);
-            }
+          } catch (delErr) {
+            console.warn("Gagal sinkron hapus offline:", delErr);
+            shouldScheduleRetry = true;
+            break;
           }
-        } catch (delErr) {
-          console.warn("Gagal sinkron hapus offline:", delErr);
-          break; // Jika jaringan masih bermasalah, jeda dulu
         }
-      }
 
-      // 2. Eksekusi pesanan ayam & sempol yang belum tersinkron
-      const unsynced = ordersHistory.filter(o => !o.synced);
-      const unsyncedSempol = sempolHistory.filter(s => !s.synced && !(s.id && pendingDeleteSempolIds.has(s.id)));
+        // 2. Eksekusi antrean Ayam & Sempol SATU PER SATU secara berurutan (FIFO) agar tidak bentrok lock & anti-double
+        while (navigator.onLine) {
+          const nextTask = pickNextPendingQueueItem();
+          if (!nextTask) break;
 
-      for (const ord of unsynced) {
-        try {
-          await sendOrderToSpreadsheet(ord);
-          ord.synced = true;
-          saveLocal();
+          const { kind, item } = nextTask;
+
+          // Pastikan setiap record punya ID unik stabil sebelum dikirim (kunci idempotency anti-double)
+          if (!item.id) {
+            item.id = (kind === "order") ? generateOrderId() : generateSempolId();
+            saveLocal();
+          }
+
+          inFlightSyncIds.add(item.id);
+          updateSyncStatusUI();
+
+          try {
+            const result = (kind === "order")
+              ? await sendOrderToSpreadsheet(item)
+              : await sendSempolToSpreadsheet(item);
+
+            inFlightSyncIds.delete(item.id);
+
+            if (result && result.status === "CANCELLED_BY_USER") {
+              updateSyncStatusUI();
+              continue;
+            }
+
+            if (result && result.ok) {
+              // Jika sempol dihapus kasir tepat saat request sedang diproses server, jangan tandai sukses
+              if (kind === "sempol" && (item._cancelledByUser || pendingDeleteSempolIds.has(item.id))) {
+                updateSyncStatusUI();
+                continue;
+              }
+
+              markRecordSyncedById(kind, item.id, item);
+              anySentSuccessfully = true;
+              syncRetryBackoffMs = 2500;
+
+              const remaining = getPendingSyncCount();
+              if (!notifiedSyncedIds.has(item.id)) {
+                notifiedSyncedIds.add(item.id);
+                const suffix = remaining > 0 ? ` • Sisa ${remaining}` : "";
+                if (kind === "order") {
+                  showSheetSyncToast(`Pesanan Ayam (${formatRp(item.totalPrice)}) masuk Spreadsheet${suffix}`, "success");
+                } else {
+                  const sQty = getSempolItemQty(item);
+                  const sPrice = getSempolItemPrice(item);
+                  showSheetSyncToast(`${sQty} Sempol (${formatRp(sPrice)}) masuk Spreadsheet${suffix}`, "success");
+                }
+              }
+
+              updateSyncStatusUI();
+            } else {
+              throw new Error("Status konfirmasi server tidak valid");
+            }
+          } catch (err) {
+            inFlightSyncIds.delete(item.id);
+            console.warn(`Gagal kirim ${kind} (${item.id}), akan dicoba ulang:`, err);
+
+            if (err && err.message === "UNKNOWN_ACTION_NEED_DEPLOY") {
+              showToast("Code.gs di Apps Script belum di-Deploy (Versi Baru)!");
+              break;
+            }
+
+            shouldScheduleRetry = true;
+            const remaining = getPendingSyncCount();
+            const nowTs = Date.now();
+            if (remaining > 0 && nowTs - lastSyncWarningToastTs > 6000) {
+              lastSyncWarningToastTs = nowTs;
+              showSheetSyncToast(`Sinyal lambat, ${remaining} data antre dikirim ulang`, "warning", 3200);
+            }
+            break;
+          }
+        }
+      } finally {
+        isSyncingOrders = false;
+        updateSyncStatusUI();
+
+        if (anySentSuccessfully) {
           notifyRemoteChange();
-        } catch (err) {
-          console.warn("Gagal kirim ulang pesanan offline:", err);
-          break; // Jika jaringan masih bermasalah, jeda dulu
+        }
+
+        if (shouldScheduleRetry && navigator.onLine && getPendingSyncCount() > 0) {
+          const delay = syncRetryBackoffMs;
+          syncRetryBackoffMs = Math.min(15000, Math.round(syncRetryBackoffMs * 1.6));
+          retryQueueTimer = setTimeout(() => {
+            retryQueueTimer = null;
+            enqueueSyncFlush();
+          }, delay);
+        } else if (hasQueuedSyncPass && navigator.onLine && getPendingSyncCount() > 0) {
+          hasQueuedSyncPass = false;
+          setTimeout(() => enqueueSyncFlush(), 120);
         }
       }
-
-      for (const smp of unsyncedSempol) {
-        try {
-          await sendSempolToSpreadsheet(smp);
-          smp.synced = true;
-          saveLocal();
-          notifyRemoteChange();
-        } catch (err) {
-          console.warn("Gagal kirim ulang sempol offline:", err);
-          break;
-        }
-      }
-
-      isSyncingOrders = false;
-      updateSyncStatusUI();
     }
 
     window.addEventListener("online", () => {
+      syncRetryBackoffMs = 2500;
       updateSyncStatusUI();
       showToast("Sinyal terhubung kembali! Menyinkronkan...");
       flushPendingOrders().then(() => syncFromSheets(true));
