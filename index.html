@@ -1901,46 +1901,52 @@
       pointer-events: none;
     }
 
-    /* Notifikasi Ngambang di Atas: Konfirmasi Data Masuk Spreadsheet (Tab Ayam & Sempol) */
+    /* Notifikasi Ngambang Turun dari Atas: Status Kirim, Masuk Spreadsheet, & Hapus (Tab Ayam & Sempol) */
     .sheet-sync-toast {
-      position: fixed;
-      top: max(12px, env(safe-area-inset-top, 12px));
+      position: absolute;
+      top: 64px;
       left: 50%;
       transform: translate(-50%, 0) scale(1);
       width: max-content;
-      max-width: min(92vw, 390px);
+      max-width: calc(100% - 24px);
       display: flex;
       align-items: center;
       gap: 9px;
       padding: 10px 15px;
-      border-radius: 999px;
+      border-radius: 16px;
       font-size: 12.5px;
       font-weight: 700;
-      line-height: 1.3;
+      line-height: 1.35;
       z-index: 1060;
       pointer-events: none;
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
       opacity: 1;
-      transition: opacity 0.25s var(--spring), transform 0.32s var(--spring);
+      transition: opacity 0.24s var(--spring), transform 0.34s var(--spring), background-color 0.2s ease;
+    }
+
+    .sheet-sync-toast.is-loading {
+      background: rgba(29, 78, 216, 0.96);
+      color: #EFF6FF;
+      border: 1px solid rgba(147, 197, 253, 0.55);
     }
 
     .sheet-sync-toast.is-success {
-      background: rgba(6, 78, 59, 0.96);
-      color: #ECFDF5;
-      border: 1px solid rgba(52, 211, 153, 0.48);
+      background: rgba(21, 128, 61, 0.97);
+      color: #F0FDF4;
+      border: 1px solid rgba(134, 239, 172, 0.65);
     }
 
     .sheet-sync-toast.is-warning {
-      background: rgba(120, 53, 15, 0.96);
+      background: rgba(180, 83, 9, 0.97);
       color: #FEF3C7;
-      border: 1px solid rgba(251, 191, 36, 0.5);
+      border: 1px solid rgba(253, 224, 71, 0.55);
     }
 
     .sheet-sync-toast.hidden {
       opacity: 0;
-      transform: translate(-50%, -140%) scale(0.92);
+      transform: translate(-50%, -180%) scale(0.92);
     }
 
     .sheet-sync-toast.is-pulse {
@@ -1948,14 +1954,14 @@
     }
 
     @keyframes sheetSyncPop {
-      0% { transform: translate(-50%, 0) scale(0.95); }
+      0% { transform: translate(-50%, -4px) scale(0.95); }
       55% { transform: translate(-50%, 2px) scale(1.03); }
       100% { transform: translate(-50%, 0) scale(1); }
     }
 
     .sheet-sync-icon {
-      width: 20px;
-      height: 20px;
+      width: 22px;
+      height: 22px;
       border-radius: 50%;
       display: inline-flex;
       align-items: center;
@@ -1965,20 +1971,26 @@
       flex-shrink: 0;
     }
 
+    .sheet-sync-toast.is-loading .sheet-sync-icon {
+      background: rgba(255, 255, 255, 0.22);
+      color: #FFFFFF;
+      animation: spin 0.9s linear infinite;
+    }
+
     .sheet-sync-toast.is-success .sheet-sync-icon {
-      background: #10B981;
-      color: #022C22;
+      background: #FFFFFF;
+      color: #15803D;
     }
 
     .sheet-sync-toast.is-warning .sheet-sync-icon {
-      background: #F59E0B;
-      color: #451A03;
+      background: #FEF08A;
+      color: #78350F;
     }
 
     .sheet-sync-text {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      white-space: normal;
+      word-break: break-word;
+      text-align: left;
     }
 
     .scan-modal-backdrop {
@@ -3031,40 +3043,49 @@
       return "Rp " + Number(n || 0).toLocaleString("id-ID");
     }
 
-    function showToast(msg) {
+    function showToast(msg, duration = 2500) {
       const box = document.getElementById("toastBox");
       box.textContent = msg;
       box.classList.remove("hidden");
       if (toastTimer) clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => box.classList.add("hidden"), 2500);
+      toastTimer = setTimeout(() => box.classList.add("hidden"), duration);
     }
 
     let sheetSyncToastTimer = null;
-    function showSheetSyncToast(msg, variant = "success", duration = 2800) {
+    function showSheetSyncToast(msg, variant = "success", duration = 3500) {
       const box = document.getElementById("sheetSyncToast");
       const iconEl = document.getElementById("sheetSyncIcon");
       const textEl = document.getElementById("sheetSyncText");
       if (!box || !textEl) return;
 
+      const isLoading = (variant === "loading");
       const isWarning = (variant === "warning");
-      box.classList.toggle("is-success", !isWarning);
+      const isSuccess = (!isLoading && !isWarning);
+
+      box.classList.toggle("is-loading", isLoading);
+      box.classList.toggle("is-success", isSuccess);
       box.classList.toggle("is-warning", isWarning);
-      if (iconEl) iconEl.textContent = isWarning ? "!" : "✓";
+      if (iconEl) iconEl.textContent = isLoading ? "↻" : (isWarning ? "!" : "✓");
       textEl.textContent = msg;
 
       const wasVisible = !box.classList.contains("hidden");
       box.classList.remove("hidden");
-      if (wasVisible) {
+      if (wasVisible && !isLoading) {
         box.classList.remove("is-pulse");
         void box.offsetWidth;
         box.classList.add("is-pulse");
       }
 
-      if (sheetSyncToastTimer) clearTimeout(sheetSyncToastTimer);
-      sheetSyncToastTimer = setTimeout(() => {
-        box.classList.add("hidden");
-        box.classList.remove("is-pulse");
-      }, duration);
+      if (sheetSyncToastTimer) {
+        clearTimeout(sheetSyncToastTimer);
+        sheetSyncToastTimer = null;
+      }
+      if (duration > 0) {
+        sheetSyncToastTimer = setTimeout(() => {
+          box.classList.add("hidden");
+          box.classList.remove("is-pulse");
+        }, duration);
+      }
     }
 
     function hasDrafts() {
@@ -3708,6 +3729,36 @@
     const inFlightSyncIds = new Set();
     const confirmedSyncedIds = new Set();
     const notifiedSyncedIds = new Set();
+    const pendingUserNotifyMap = new Map();
+
+    function notifyTransactionConfirmedInSheet(kind, item, rowNum) {
+      if (!item || !item.id) return;
+      if (notifiedSyncedIds.has(item.id)) return;
+      if (kind === "sempol" && (item._cancelledByUser || pendingDeleteSempolIds.has(item.id))) return;
+
+      notifiedSyncedIds.add(item.id);
+      pendingUserNotifyMap.delete(item.id);
+
+      const remaining = getPendingSyncCount();
+      const rowSuffix = (rowNum && Number(rowNum) > 1) ? ` (Baris ${rowNum})` : "";
+      const remSuffix = remaining > 0 ? ` • Sisa ${remaining}` : "";
+
+      if (kind === "order") {
+        showSheetSyncToast(
+          `Sudah masuk Spreadsheet • Pesanan Ayam (${formatRp(item.totalPrice)})${rowSuffix}${remSuffix}`,
+          "success",
+          3600
+        );
+      } else {
+        const sQty = getSempolItemQty(item);
+        const sPrice = getSempolItemPrice(item);
+        showSheetSyncToast(
+          `Sudah masuk Spreadsheet • ${sQty} Sempol (${formatRp(sPrice)})${rowSuffix}${remSuffix}`,
+          "success",
+          3600
+        );
+      }
+    }
 
     async function syncFromSheets(silent = false) {
       const btnSync = document.getElementById("btnTopLeftAction");
@@ -3773,6 +3824,13 @@
               });
 
             const remoteOrderIds = new Set(remoteOrders.map(ro => ro.id).filter(Boolean));
+            // Jika ada pesanan yang baru diinput user dan kini benar-benar muncul di Spreadsheet, tampilkan notif konfirmasi
+            remoteOrders.forEach(ro => {
+              if (ro.id && pendingUserNotifyMap.has(ro.id) && !notifiedSyncedIds.has(ro.id)) {
+                const entry = pendingUserNotifyMap.get(ro.id);
+                notifyTransactionConfirmedInSheet("order", entry ? entry.item : ro);
+              }
+            });
             // Pertahankan pesanan lokal yang belum tersinkron, atau baru saja terkonfirmasi setelah snapshot GET ini dimulai
             const preservedLocalOrders = ordersHistory.filter(u => {
               if (!u) return false;
@@ -3826,6 +3884,13 @@
                 };
               });
             const remoteSempolIds = new Set(remoteSempol.map(rs => rs.id).filter(Boolean));
+            // Jika ada transaksi sempol yang baru diinput user dan kini benar-benar muncul di Spreadsheet, tampilkan notif konfirmasi
+            remoteSempol.forEach(rs => {
+              if (rs.id && pendingUserNotifyMap.has(rs.id) && !notifiedSyncedIds.has(rs.id)) {
+                const entry = pendingUserNotifyMap.get(rs.id);
+                notifyTransactionConfirmedInSheet("sempol", entry ? entry.item : rs);
+              }
+            });
             const preservedLocalSempol = sempolHistory.filter(u => {
               if (!u) return false;
               if (u.id && (pendingDeleteSempolIds.has(u.id) || offlineSempolIds.has(u.id))) return false;
@@ -4546,20 +4611,30 @@
       return `ORD-${dStr}-${tStr}-${rnd}`;
     }
 
-    function parseServerResponseStatus(text) {
-      if (!text) return "";
+    function parseServerResponseMeta(text) {
+      if (!text) return { status: "", row: null, verified: false };
       try {
         const parsed = JSON.parse(text);
-        if (parsed && typeof parsed.status === "string") return parsed.status;
+        if (parsed && typeof parsed.status === "string") {
+          return {
+            status: parsed.status,
+            row: parsed.row || null,
+            verified: Boolean(parsed.verified)
+          };
+        }
       } catch (e) { }
-      if (text.includes("ORDER_SAVED")) return "ORDER_SAVED";
-      if (text.includes("SEMPOL_SAVED")) return "SEMPOL_SAVED";
-      if (text.includes("ALREADY_SAVED")) return "ALREADY_SAVED";
-      if (text.includes("BUSY")) return "BUSY";
-      if (text.includes("UNKNOWN_ACTION")) return "UNKNOWN_ACTION";
-      if (text.includes("DELETED")) return "DELETED";
-      if (text.includes("NOT_FOUND")) return "NOT_FOUND";
-      return "";
+      if (text.includes("ORDER_SAVED")) return { status: "ORDER_SAVED", row: null, verified: false };
+      if (text.includes("SEMPOL_SAVED")) return { status: "SEMPOL_SAVED", row: null, verified: false };
+      if (text.includes("ALREADY_SAVED")) return { status: "ALREADY_SAVED", row: null, verified: false };
+      if (text.includes("BUSY")) return { status: "BUSY", row: null, verified: false };
+      if (text.includes("UNKNOWN_ACTION")) return { status: "UNKNOWN_ACTION", row: null, verified: false };
+      if (text.includes("DELETED")) return { status: "DELETED", row: null, verified: false };
+      if (text.includes("NOT_FOUND")) return { status: "NOT_FOUND", row: null, verified: false };
+      return { status: "", row: null, verified: false };
+    }
+
+    function parseServerResponseStatus(text) {
+      return parseServerResponseMeta(text).status;
     }
 
     function getPendingSyncCount() {
@@ -4615,11 +4690,11 @@
         });
         clearTimeout(timeoutId);
         const text = await res.text();
-        const status = parseServerResponseStatus(text);
-        if (status === "ORDER_SAVED" || status === "ALREADY_SAVED") {
-          return { ok: true, status };
+        const meta = parseServerResponseMeta(text);
+        if (meta.status === "ORDER_SAVED" || meta.status === "ALREADY_SAVED") {
+          return { ok: true, status: meta.status, row: meta.row, verified: meta.verified };
         }
-        if (status === "BUSY" && attempt < 3) {
+        if (meta.status === "BUSY" && attempt < 3) {
           await new Promise(r => setTimeout(r, 1400 * attempt));
           return sendOrderToSpreadsheet(ord, attempt + 1);
         }
@@ -4641,11 +4716,11 @@
           const getRes = await fetch(getUrl, { method: "GET", redirect: "follow", signal: getController.signal });
           clearTimeout(getTimeoutId);
           const getText = await getRes.text();
-          const getStatus = parseServerResponseStatus(getText);
-          if (getStatus === "ORDER_SAVED" || getStatus === "ALREADY_SAVED") {
-            return { ok: true, status: getStatus };
+          const getMeta = parseServerResponseMeta(getText);
+          if (getMeta.status === "ORDER_SAVED" || getMeta.status === "ALREADY_SAVED") {
+            return { ok: true, status: getMeta.status, row: getMeta.row, verified: getMeta.verified };
           }
-          if (getStatus === "BUSY" && attempt < 3) {
+          if (getMeta.status === "BUSY" && attempt < 3) {
             await new Promise(r => setTimeout(r, 1400 * attempt));
             return sendOrderToSpreadsheet(ord, attempt + 1);
           }
@@ -4748,6 +4823,7 @@
 
       // 1. Simpan ke penyimpanan lokal sementara (cadangan jika sinyal mati)
       ordersHistory.push(orderRecord);
+      pendingUserNotifyMap.set(orderRecord.id, { kind: "order", item: orderRecord });
       lastLocalMutationTs = Date.now();
       const actDate = normalizeDateYMD(orderRecord.date);
       if (serverCustomerCounts && typeof serverCustomerCounts[actDate] === "number") {
@@ -4763,7 +4839,7 @@
       playCekring();
       updateDraftUI();
       closeBigOrderView();
-      showToast("Cekring! Pesanan tersimpan!");
+      showToast("Cekring! Pesanan dicatat di HP...", 1300);
 
       // 3. Masukkan ke antrean kirim berurutan (FIFO) agar tidak bentrok lock & anti-double
       enqueueSyncFlush();
@@ -4976,15 +5052,15 @@
         });
         clearTimeout(timeoutId);
         const text = await res.text();
-        const status = parseServerResponseStatus(text);
-        if (status === "SEMPOL_SAVED" || status === "ALREADY_SAVED") {
-          return { ok: true, status };
+        const meta = parseServerResponseMeta(text);
+        if (meta.status === "SEMPOL_SAVED" || meta.status === "ALREADY_SAVED") {
+          return { ok: true, status: meta.status, row: meta.row, verified: meta.verified };
         }
-        if (status === "BUSY" && attempt < 3) {
+        if (meta.status === "BUSY" && attempt < 3) {
           await new Promise(r => setTimeout(r, 1400 * attempt));
           return sendSempolToSpreadsheet(rec, attempt + 1);
         }
-        if (status === "UNKNOWN_ACTION") {
+        if (meta.status === "UNKNOWN_ACTION") {
           throw new Error("UNKNOWN_ACTION_NEED_DEPLOY");
         }
         throw new Error("Unexpected response: " + text);
@@ -5014,15 +5090,15 @@
           const getRes = await fetch(getUrl, { method: "GET", redirect: "follow", signal: getController.signal });
           clearTimeout(getTimeoutId);
           const getText = await getRes.text();
-          const getStatus = parseServerResponseStatus(getText);
-          if (getStatus === "SEMPOL_SAVED" || getStatus === "ALREADY_SAVED") {
-            return { ok: true, status: getStatus };
+          const getMeta = parseServerResponseMeta(getText);
+          if (getMeta.status === "SEMPOL_SAVED" || getMeta.status === "ALREADY_SAVED") {
+            return { ok: true, status: getMeta.status, row: getMeta.row, verified: getMeta.verified };
           }
-          if (getStatus === "BUSY" && attempt < 3) {
+          if (getMeta.status === "BUSY" && attempt < 3) {
             await new Promise(r => setTimeout(r, 1400 * attempt));
             return sendSempolToSpreadsheet(rec, attempt + 1);
           }
-          if (getStatus === "UNKNOWN_ACTION") {
+          if (getMeta.status === "UNKNOWN_ACTION") {
             throw new Error("UNKNOWN_ACTION_NEED_DEPLOY");
           }
         } catch (getErr) {
@@ -5117,6 +5193,7 @@
       };
 
       sempolHistory.push(sempolRecord);
+      pendingUserNotifyMap.set(sempolRecord.id, { kind: "sempol", item: sempolRecord });
       lastLocalMutationTs = Date.now();
       const actDate = normalizeDateYMD(sempolRecord.date);
       serverSempolCustomerCounts[actDate] = (Number(serverSempolCustomerCounts[actDate]) || 0) + 1;
@@ -5128,7 +5205,7 @@
       updateSempolDraftUI();
       updateCustomerCounterUI();
       renderUI();
-      showToast(`Cekring! ${qty} Sempol (${formatRp(totalPrice)}) tersimpan!`);
+      showToast(`Cekring! ${qty} Sempol dicatat di HP...`, 1300);
 
       // Masukkan ke antrean kirim berurutan (FIFO) agar tidak bentrok lock & anti-double
       enqueueSyncFlush();
@@ -5229,12 +5306,14 @@
 
       // Jika transaksi masih di antrean lokal & belum pernah dikirim ke server, cukup hapus di HP
       if (!wasEverSentToServer) {
-        showToast(`Transaksi ${removedQty} Sempol dihapus dari antrean!`);
+        if (removed.id) pendingUserNotifyMap.delete(removed.id);
+        showSheetSyncToast(`${removedQty} Sempol dihapus dari antrean`, "success", 3200);
         return;
       }
 
+      if (removed.id) pendingUserNotifyMap.delete(removed.id);
       addOfflinePendingDelete("sempol", removed);
-      showToast(`Menghapus ${removedQty} Sempol dari Aplikasi & Sheets...`);
+      showSheetSyncToast(`Menghapus ${removedQty} Sempol dari Spreadsheet...`, "loading", 0);
 
       if (navigator.onLine) {
         try {
@@ -5243,11 +5322,14 @@
             removeOfflinePendingDelete(removed.id);
           }
           notifyRemoteChange();
-          showToast(`Transaksi ${removedQty} Sempol dihapus di Aplikasi & Sheets!`);
+          showSheetSyncToast(`${removedQty} Sempol dihapus dari Spreadsheet`, "success", 3500);
         } catch (err) {
           console.warn("Gagal hapus sempol di Sheets (akan dicoba ulang otomatis):", err);
+          showSheetSyncToast(`${removedQty} Sempol dihapus di HP • Menunggu hapus di Spreadsheet`, "warning", 3500);
           enqueueSyncFlush();
         }
+      } else {
+        showSheetSyncToast(`${removedQty} Sempol dihapus di HP • Akan dihapus di Spreadsheet saat online`, "warning", 3500);
       }
     }
 
@@ -5407,6 +5489,13 @@
           inFlightSyncIds.add(item.id);
           updateSyncStatusUI();
 
+          const pendingNow = getPendingSyncCount();
+          const sendingLabel = (kind === "order")
+            ? `Pesanan Ayam (${formatRp(item.totalPrice)})`
+            : `${getSempolItemQty(item)} Sempol (${formatRp(getSempolItemPrice(item))})`;
+          const queueTag = pendingNow > 1 ? ` (${pendingNow} antrean)` : "";
+          showSheetSyncToast(`Mengirim ke Spreadsheet • ${sendingLabel}${queueTag}`, "loading", 0);
+
           try {
             const result = (kind === "order")
               ? await sendOrderToSpreadsheet(item)
@@ -5430,19 +5519,7 @@
               anySentSuccessfully = true;
               syncRetryBackoffMs = 2500;
 
-              const remaining = getPendingSyncCount();
-              if (!notifiedSyncedIds.has(item.id)) {
-                notifiedSyncedIds.add(item.id);
-                const suffix = remaining > 0 ? ` • Sisa ${remaining}` : "";
-                if (kind === "order") {
-                  showSheetSyncToast(`Pesanan Ayam (${formatRp(item.totalPrice)}) masuk Spreadsheet${suffix}`, "success");
-                } else {
-                  const sQty = getSempolItemQty(item);
-                  const sPrice = getSempolItemPrice(item);
-                  showSheetSyncToast(`${sQty} Sempol (${formatRp(sPrice)}) masuk Spreadsheet${suffix}`, "success");
-                }
-              }
-
+              notifyTransactionConfirmedInSheet(kind, item, result.row);
               updateSyncStatusUI();
             } else {
               throw new Error("Status konfirmasi server tidak valid");
@@ -5452,16 +5529,16 @@
             console.warn(`Gagal kirim ${kind} (${item.id}), akan dicoba ulang:`, err);
 
             if (err && err.message === "UNKNOWN_ACTION_NEED_DEPLOY") {
-              showToast("Code.gs di Apps Script belum di-Deploy (Versi Baru)!");
+              showSheetSyncToast("Code.gs di Apps Script belum di-Deploy (Versi Baru)!", "warning", 4500);
               break;
             }
 
             shouldScheduleRetry = true;
             const remaining = getPendingSyncCount();
             const nowTs = Date.now();
-            if (remaining > 0 && nowTs - lastSyncWarningToastTs > 6000) {
+            if (remaining > 0 && nowTs - lastSyncWarningToastTs > 4500) {
               lastSyncWarningToastTs = nowTs;
-              showSheetSyncToast(`Sinyal lambat, ${remaining} data antre dikirim ulang`, "warning", 3200);
+              showSheetSyncToast(`Belum masuk Spreadsheet • ${remaining} data antre dikirim ulang`, "warning", 3600);
             }
             break;
           }

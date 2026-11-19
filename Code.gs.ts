@@ -518,8 +518,8 @@ function simpanKeLogTransaksi(payload) {
     const currentTotalByDate = {};
 
     if (lastRow > 1) {
-        const readRows = lastRow - 1;
-        const startR = 2;
+        const readRows = Math.min(200, lastRow - 1);
+        const startR = lastRow - readRows + 1;
         const dispData = sheet.getRange(startR, 1, readRows, 8).getDisplayValues();
 
         const bottomRow = dispData[dispData.length - 1];
@@ -1022,7 +1022,7 @@ function simpanKeSheetPesanan(ord) {
     }
 
     if (orderId && lastRow > 1) {
-        const checkCount = Math.min(500, lastRow - 1);
+        const checkCount = Math.min(200, lastRow - 1);
         const notes = orderSheet.getRange(lastRow - checkCount + 1, 2, checkCount, 1).getNotes();
         for (let r = notes.length - 1; r >= 0; r--) {
             if (notes[r][0] === orderId) {
@@ -1060,8 +1060,8 @@ function simpanKeSheetPesanan(ord) {
     let currentDailyTotal = 0;
 
     if (lastRow > 1) {
-        const readRows = lastRow - 1;
-        const startR = 2;
+        const readRows = Math.min(200, lastRow - 1);
+        const startR = lastRow - readRows + 1;
         const dispData = orderSheet.getRange(startR, 1, readRows, 14).getDisplayValues();
 
         for (let k = dispData.length - 1; k >= 0; k--) {
@@ -1078,6 +1078,24 @@ function simpanKeSheetPesanan(ord) {
                     if (totVal > 0 && currentDailyTotal === 0) {
                         currentDailyTotal = totVal;
                     }
+                }
+            }
+        }
+
+        // Fallback hanya jika dalam 1 hari transaksi melebihi 200 baris sehingga baris pertama hari ini belum terbaca
+        if (startR > 2 && firstRowOfTargetDate === startR && currentDailyTotal === 0) {
+            const extraData = orderSheet.getRange(2, 1, startR - 2, 14).getDisplayValues();
+            for (let k = extraData.length - 1; k >= 0; k--) {
+                const cellDate = normalizeDateStr(extraData[k][0]);
+                const cellSummary = String(extraData[k][2] || "").trim();
+                if (cellDate === oDate && !isOrderSummaryRow([cellDate], [cellDate, "", cellSummary])) {
+                    firstRowOfTargetDate = 2 + k;
+                    const totVal = Number(String(extraData[k][13] || "").replace(/\D/g, "")) || 0;
+                    if (totVal > 0 && currentDailyTotal === 0) {
+                        currentDailyTotal = totVal;
+                    }
+                } else if (cellDate && cellDate !== oDate) {
+                    break;
                 }
             }
         }
@@ -1117,7 +1135,8 @@ function simpanKeSheetPesanan(ord) {
         }
 
         SpreadsheetApp.flush();
-        return { status: "ORDER_SAVED", id: orderId };
+        const verifiedNote = orderId ? String(orderSheet.getRange(nextRowIdx, 2).getNote() || "").trim() : "";
+        return { status: "ORDER_SAVED", id: orderId, row: nextRowIdx, verified: !orderId || verifiedNote === orderId };
     }
 
     if (lastOrderDate && (firstRowOfTargetDate > 0 || oDate < lastOrderDate)) {
@@ -1144,7 +1163,7 @@ function simpanKeSheetPesanan(ord) {
         }
         rapikanJedaHarianPesanan(orderSheet, true);
         SpreadsheetApp.flush();
-        return { status: "ORDER_SAVED", id: orderId };
+        return { status: "ORDER_SAVED", id: orderId, verified: true };
     }
 
     if (lastOrderRowIdx > 1) {
@@ -1212,7 +1231,8 @@ function simpanKeSheetPesanan(ord) {
     formatSingleOrderRow(orderSheet, newRowIdx, itemNums, true);
 
     SpreadsheetApp.flush();
-    return { status: "ORDER_SAVED", id: orderId };
+    const verifiedNoteNew = orderId ? String(orderSheet.getRange(newRowIdx, 2).getNote() || "").trim() : "";
+    return { status: "ORDER_SAVED", id: orderId, row: newRowIdx, verified: !orderId || verifiedNoteNew === orderId };
 }
 
 // =======================================================
@@ -1447,7 +1467,7 @@ function simpanKeSheetSempol(rec) {
     const lastRow = sempolSheet.getLastRow();
 
     if (sempolId && lastRow > 1) {
-        const checkCount = Math.min(500, lastRow - 1);
+        const checkCount = Math.min(200, lastRow - 1);
         const notes = sempolSheet.getRange(lastRow - checkCount + 1, 2, checkCount, 1).getNotes();
         for (let r = notes.length - 1; r >= 0; r--) {
             if (notes[r][0] === sempolId) {
@@ -1480,8 +1500,8 @@ function simpanKeSheetSempol(rec) {
     let currentDailyRp = 0;
 
     if (lastRow > 1) {
-        const readRows = lastRow - 1;
-        const startR = 2;
+        const readRows = Math.min(200, lastRow - 1);
+        const startR = lastRow - readRows + 1;
         const dispData = sempolSheet.getRange(startR, 1, readRows, 8).getDisplayValues();
 
         for (let k = dispData.length - 1; k >= 0; k--) {
@@ -1499,6 +1519,25 @@ function simpanKeSheetSempol(rec) {
                     const rpVal = Number(String(dispData[k][7] || "").replace(/\D/g, "")) || 0;
                     if (qVal > 0 && currentDailyQty === 0) currentDailyQty = qVal;
                     if (rpVal > 0 && currentDailyRp === 0) currentDailyRp = rpVal;
+                }
+            }
+        }
+
+        // Fallback hanya jika dalam 1 hari transaksi sempol melebihi 200 baris sehingga baris pertama hari ini belum terbaca
+        if (startR > 2 && firstRowOfTargetDate === startR && (currentDailyQty === 0 || currentDailyRp === 0)) {
+            const extraData = sempolSheet.getRange(2, 1, startR - 2, 8).getDisplayValues();
+            for (let k = extraData.length - 1; k >= 0; k--) {
+                const cellDate = normalizeDateStr(extraData[k][0]);
+                const cellSummary = String(extraData[k][2] || "").trim();
+                const cellQty = Number(String(extraData[k][3] || "").replace(/\D/g, "")) || 0;
+                if (cellDate === sDate && (cellSummary || cellQty > 0) && !isSempolSummaryRow([cellDate], [cellDate, "", cellSummary])) {
+                    firstRowOfTargetDate = 2 + k;
+                    const qVal = Number(String(extraData[k][6] || "").replace(/\D/g, "")) || 0;
+                    const rpVal = Number(String(extraData[k][7] || "").replace(/\D/g, "")) || 0;
+                    if (qVal > 0 && currentDailyQty === 0) currentDailyQty = qVal;
+                    if (rpVal > 0 && currentDailyRp === 0) currentDailyRp = rpVal;
+                } else if (cellDate && cellDate !== sDate) {
+                    break;
                 }
             }
         }
@@ -1535,7 +1574,8 @@ function simpanKeSheetSempol(rec) {
         }
 
         SpreadsheetApp.flush();
-        return { status: "SEMPOL_SAVED", id: sempolId };
+        const verifiedNote = sempolId ? String(sempolSheet.getRange(nextRowIdx, 2).getNote() || "").trim() : "";
+        return { status: "SEMPOL_SAVED", id: sempolId, row: nextRowIdx, verified: !sempolId || verifiedNote === sempolId };
     }
 
     if (lastSempolDate && (firstRowOfTargetDate > 0 || sDate < lastSempolDate)) {
@@ -1556,7 +1596,7 @@ function simpanKeSheetSempol(rec) {
         }
         rapikanJedaHarianSempol(sempolSheet, true);
         SpreadsheetApp.flush();
-        return { status: "SEMPOL_SAVED", id: sempolId };
+        return { status: "SEMPOL_SAVED", id: sempolId, verified: true };
     }
 
     const candDivIdx = (lastSempolRowIdx > 0) ? (lastSempolRowIdx + 1) : 2;
@@ -1601,7 +1641,8 @@ function simpanKeSheetSempol(rec) {
     formatSingleSempolRow(sempolSheet, newRowIdx, qty, true);
 
     SpreadsheetApp.flush();
-    return { status: "SEMPOL_SAVED", id: sempolId };
+    const verifiedNoteNew = sempolId ? String(sempolSheet.getRange(newRowIdx, 2).getNote() || "").trim() : "";
+    return { status: "SEMPOL_SAVED", id: sempolId, row: newRowIdx, verified: !sempolId || verifiedNoteNew === sempolId };
 }
 
 function hapusTransaksiSempol(target) {
