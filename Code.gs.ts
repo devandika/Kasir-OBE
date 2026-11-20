@@ -24,6 +24,8 @@ const ORDER_HEADERS = [
     "Ayam Bawang Geprek",
     "Ayam Krispy Utuh",
     "Ayam Bawang Utuh",
+    "+ Usus",
+    "+ Kulit",
     "+ Sambel",
     "+ Nasi Putih",
     "Total Porsi",
@@ -89,7 +91,11 @@ function getOrInitOrderSheet() {
     } else {
         const firstCell = String(sheet.getRange(1, 1).getDisplayValue()).trim();
         const lastCol = sheet.getLastColumn();
-        if (firstCell !== ORDER_HEADERS[0] || lastCol < ORDER_HEADERS.length) {
+        const col10Header = lastCol >= 10 ? String(sheet.getRange(1, 10).getDisplayValue() || "").trim().toLowerCase() : "";
+        const needsHeaderMigration = (firstCell === ORDER_HEADERS[0] && (lastCol < ORDER_HEADERS.length || !col10Header.includes("usus")));
+        if (needsHeaderMigration && sheet.getLastRow() > 1) {
+            rapikanJedaHarianPesanan(sheet, true);
+        } else if (firstCell !== ORDER_HEADERS[0] || lastCol < ORDER_HEADERS.length || needsHeaderMigration) {
             if (firstCell !== ORDER_HEADERS[0]) sheet.insertRowBefore(1);
             sheet.getRange(1, 1, 1, ORDER_HEADERS.length).setValues([ORDER_HEADERS]);
             formatOrderHeaderStyle(sheet);
@@ -228,20 +234,34 @@ function formatSempolHeaderStyle(sheet) {
 function applyOrderYellowConditionalFormatting(sheet) {
     try {
         const rules = sheet.getConditionalFormatRules() || [];
-        const hasRule = rules.some(r => {
-            const cond = r.getBooleanCondition();
-            return cond && cond.getCriteriaType() === SpreadsheetApp.BooleanCriteria.NUMBER_GREATER_THAN_OR_EQUAL_TO;
-        });
-        if (!hasRule) {
-            const range = sheet.getRange("D2:L");
+        const targetRange = sheet.getRange("D2:N");
+        let updatedExisting = false;
+        let hasValidRule = false;
+        for (let i = 0; i < rules.length; i++) {
+            const cond = rules[i].getBooleanCondition && rules[i].getBooleanCondition();
+            if (cond && cond.getCriteriaType() === SpreadsheetApp.BooleanCriteria.NUMBER_GREATER_THAN_OR_EQUAL_TO) {
+                hasValidRule = true;
+                if (typeof rules[i].getRanges === "function") {
+                    const rngs = rules[i].getRanges() || [];
+                    const isOldRange = rngs.some(rg => typeof rg.getA1Notation === "function" && rg.getA1Notation() === "D2:L");
+                    if (isOldRange && typeof rules[i].copy === "function") {
+                        rules[i] = rules[i].copy().setRanges([targetRange]).build();
+                        updatedExisting = true;
+                    }
+                }
+            }
+        }
+        if (!hasValidRule) {
             const yellowRule = SpreadsheetApp.newConditionalFormatRule()
                 .whenNumberGreaterThanOrEqualTo(1)
                 .setBackground("#FEF08A")
                 .setFontColor("#713F12")
                 .setBold(true)
-                .setRanges([range])
+                .setRanges([targetRange])
                 .build();
             rules.push(yellowRule);
+            sheet.setConditionalFormatRules(rules);
+        } else if (updatedExisting) {
             sheet.setConditionalFormatRules(rules);
         }
     } catch (e) { }
@@ -678,17 +698,17 @@ function simpanKeLogTransaksi(payload) {
 // 2. SHEET AYAM (MENU AYAM & EKSTRA)
 // =======================================================
 function formatSingleOrderRow(sheet, rowIdx, itemNums, isFirstRowOfDay) {
-    const rowRange = sheet.getRange(rowIdx, 1, 1, 14);
-    const rowAlign = ["center", "center", "left", "center", "center", "center", "center", "center", "center", "center", "center", "center", "right", "right"];
-    const rowFormat = ["@", "@", "@", "0", "0", "0", "0", "0", "0", "0", "0", "0", "#,##0", "#,##0"];
-    const bgRow = new Array(14).fill("#FFFFFF");
-    const fwRow = new Array(14).fill("normal");
-    const fcRow = new Array(14).fill("#18181B");
+    const rowRange = sheet.getRange(rowIdx, 1, 1, 16);
+    const rowAlign = ["center", "center", "left", "center", "center", "center", "center", "center", "center", "center", "center", "center", "center", "center", "right", "right"];
+    const rowFormat = ["@", "@", "@", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "#,##0", "#,##0"];
+    const bgRow = new Array(16).fill("#FFFFFF");
+    const fwRow = new Array(16).fill("normal");
+    const fcRow = new Array(16).fill("#18181B");
 
     if (isFirstRowOfDay) {
-        bgRow[13] = "#DCFCE7";
-        fwRow[13] = "bold";
-        fcRow[13] = "#14532D";
+        bgRow[15] = "#DCFCE7";
+        fwRow[15] = "bold";
+        fcRow[15] = "#14532D";
     }
 
     for (let c = 0; c < itemNums.length; c++) {
@@ -719,16 +739,6 @@ function rapikanJedaHarianPesanan(orderSheet, skipNotify) {
         return;
     }
 
-    if (lastCol > ORDER_HEADERS.length) {
-        try {
-            orderSheet.deleteColumns(ORDER_HEADERS.length + 1, lastCol - ORDER_HEADERS.length);
-        } catch (delErr) {
-            orderSheet.getRange(1, ORDER_HEADERS.length + 1, orderSheet.getMaxRows(), lastCol - ORDER_HEADERS.length)
-                .clearContent()
-                .clearFormat();
-        }
-    }
-
     const maxReadCols = Math.max(lastCol, 18);
     const headerRow = orderSheet.getRange(1, 1, 1, maxReadCols).getDisplayValues()[0];
 
@@ -738,6 +748,8 @@ function rapikanJedaHarianPesanan(orderSheet, skipNotify) {
     let idxAbg = -1;
     let idxAku = -1;
     let idxAbu = -1;
+    let idxUss = -1;
+    let idxKlt = -1;
     let idxSmb = -1;
     let idxNsp = -1;
     let idxTpr = -1;
@@ -762,6 +774,10 @@ function rapikanJedaHarianPesanan(orderSheet, skipNotify) {
                 idxAku = c;
             } else if (h.includes("bawang") && h.includes("utuh")) {
                 idxAbu = c;
+            } else if (h.includes("usus")) {
+                idxUss = c;
+            } else if (h.includes("kulit")) {
+                idxKlt = c;
             } else if (h.includes("sambel") || h.includes("sambal")) {
                 idxSmb = c;
             } else if (h.includes("total porsi") || h.includes("jumlah porsi") || (h.includes("porsi") && !h.includes("nasi"))) {
@@ -772,7 +788,7 @@ function rapikanJedaHarianPesanan(orderSheet, skipNotify) {
         }
     }
 
-    const isLegacy15 = (colsNasiKrispy.length >= 2 || colsNasiBawang.length >= 2 || lastCol >= 15);
+    const isLegacy15 = (colsNasiKrispy.length >= 2 || colsNasiBawang.length >= 2 || (lastCol === 15 && idxUss === -1 && idxKlt === -1));
 
     const rawOrders = orderSheet.getRange(2, 1, lastRow - 1, maxReadCols).getValues();
     const dispOrders = orderSheet.getRange(2, 1, lastRow - 1, maxReadCols).getDisplayValues();
@@ -815,6 +831,16 @@ function rapikanJedaHarianPesanan(orderSheet, skipNotify) {
         let valAbg = idxAbg >= 0 ? (Number(String(dispOrders[i][idxAbg]).replace(/\D/g, "")) || 0) : (Number(String(dispOrders[i][6]).replace(/\D/g, "")) || 0);
         let valAku = idxAku >= 0 ? (Number(String(dispOrders[i][idxAku]).replace(/\D/g, "")) || 0) : (Number(String(dispOrders[i][7]).replace(/\D/g, "")) || 0);
         let valAbu = idxAbu >= 0 ? (Number(String(dispOrders[i][idxAbu]).replace(/\D/g, "")) || 0) : (Number(String(dispOrders[i][8]).replace(/\D/g, "")) || 0);
+        let valUss = idxUss >= 0 ? (Number(String(dispOrders[i][idxUss]).replace(/\D/g, "")) || 0) : 0;
+        let valKlt = idxKlt >= 0 ? (Number(String(dispOrders[i][idxKlt]).replace(/\D/g, "")) || 0) : 0;
+        if (idxUss === -1 && oSummary) {
+            const mUss = oSummary.match(/\b(\d+)\s*x\s*\+?\s*usus\b/i);
+            if (mUss) valUss = parseInt(mUss[1], 10) || 0;
+        }
+        if (idxKlt === -1 && oSummary) {
+            const mKlt = oSummary.match(/\b(\d+)\s*x\s*\+?\s*kulit\b/i);
+            if (mKlt) valKlt = parseInt(mKlt[1], 10) || 0;
+        }
         let valSmb = idxSmb >= 0 ? (Number(String(dispOrders[i][idxSmb]).replace(/\D/g, "")) || 0) : (Number(String(dispOrders[i][9]).replace(/\D/g, "")) || 0);
         let valNsp = idxNsp >= 0 ? (Number(String(dispOrders[i][idxNsp]).replace(/\D/g, "")) || 0) : (Number(String(dispOrders[i][10]).replace(/\D/g, "")) || 0);
 
@@ -850,10 +876,10 @@ function rapikanJedaHarianPesanan(orderSheet, skipNotify) {
         if (valTby === 0 && dispOrders[i].length > 14) {
             valTby = Number(String(dispOrders[i][14] || "").replace(/\D/g, "")) || 0;
         }
-        const calcPrice = (valNk * 10000) + (valNb * 10000) + (valAkg * 8000) + (valAbg * 8000) + (valAku * 7000) + (valAbu * 7000) + (valSmb * 1000) + (valNsp * 3000);
+        const calcPrice = (valNk * 10000) + (valNb * 10000) + (valAkg * 8000) + (valAbg * 8000) + (valAku * 7000) + (valAbu * 7000) + (valUss * 1000) + (valKlt * 1000) + (valSmb * 1000) + (valNsp * 3000);
         if (valTby === 0 && calcPrice > 0) valTby = calcPrice;
 
-        const nums = [valNk, valNb, valAkg, valAbg, valAku, valAbu, valSmb, valNsp, valTpr, valTby];
+        const nums = [valNk, valNb, valAkg, valAbg, valAku, valAbu, valUss, valKlt, valSmb, valNsp, valTpr, valTby];
         const noteId = (notesRange[i] && notesRange[i][0]) ? String(notesRange[i][0]).trim() : "";
 
         cleanOrders.push({
@@ -868,7 +894,7 @@ function rapikanJedaHarianPesanan(orderSheet, skipNotify) {
     formatOrderHeaderStyle(orderSheet);
 
     if (cleanOrders.length === 0) {
-        safeClearDataRows(orderSheet, 14);
+        safeClearDataRows(orderSheet, 16);
         return;
     }
 
@@ -896,13 +922,13 @@ function rapikanJedaHarianPesanan(orderSheet, skipNotify) {
         "center", "center", "left",
         "center", "center", "center", "center",
         "center", "center", "center", "center",
-        "center", "right", "right"
+        "center", "center", "center", "right", "right"
     ];
     const rowFormat = [
         "@", "@", "@",
         "0", "0", "0", "0",
         "0", "0", "0", "0",
-        "0", "#,##0", "#,##0"
+        "0", "0", "0", "#,##0", "#,##0"
     ];
 
     for (let g = 0; g < dateOrder.length; g++) {
@@ -911,7 +937,7 @@ function rapikanJedaHarianPesanan(orderSheet, skipNotify) {
         let totalPemasukanHarian = 0;
 
         for (let j = 0; j < groupOrders.length; j++) {
-            totalPemasukanHarian += Number(groupOrders[j].nums[9]) || 0;
+            totalPemasukanHarian += Number(groupOrders[j].nums[11]) || 0;
         }
 
         for (let j = 0; j < groupOrders.length; j++) {
@@ -924,22 +950,22 @@ function rapikanJedaHarianPesanan(orderSheet, skipNotify) {
                 ord.summary,
                 ord.nums[0], ord.nums[1], ord.nums[2], ord.nums[3],
                 ord.nums[4], ord.nums[5], ord.nums[6], ord.nums[7],
-                ord.nums[8], ord.nums[9],
+                ord.nums[8], ord.nums[9], ord.nums[10], ord.nums[11],
                 dailyTotalVal
             ]);
             notesMatrix.push(ord.noteId || "");
 
-            const rowBg = new Array(14).fill("#FFFFFF");
-            const rowFw = new Array(14).fill("normal");
-            const rowFc = new Array(14).fill("#18181B");
+            const rowBg = new Array(16).fill("#FFFFFF");
+            const rowFw = new Array(16).fill("normal");
+            const rowFc = new Array(16).fill("#18181B");
 
             if (j === 0) {
-                rowBg[13] = "#DCFCE7";
-                rowFw[13] = "bold";
-                rowFc[13] = "#14532D";
+                rowBg[15] = "#DCFCE7";
+                rowFw[15] = "bold";
+                rowFc[15] = "#14532D";
             }
 
-            for (let c = 0; c < 9; c++) {
+            for (let c = 0; c < 11; c++) {
                 const val = Number(ord.nums[c]) || 0;
                 if (val >= 1) {
                     rowBg[3 + c] = "#FEF08A";
@@ -958,13 +984,13 @@ function rapikanJedaHarianPesanan(orderSheet, skipNotify) {
         }
 
         if (g < dateOrder.length - 1) {
-            outRows.push(new Array(14).fill(""));
+            outRows.push(new Array(16).fill(""));
             notesMatrix.push("");
-            bgRows.push(new Array(14).fill("#DCFCE7"));
-            fontWeights.push(new Array(14).fill("normal"));
-            fontColors.push(new Array(14).fill("#18181B"));
+            bgRows.push(new Array(16).fill("#DCFCE7"));
+            fontWeights.push(new Array(16).fill("normal"));
+            fontColors.push(new Array(16).fill("#18181B"));
             hAligns.push(rowAlign);
-            numFormats.push(new Array(14).fill("@"));
+            numFormats.push(new Array(16).fill("@"));
         }
     }
 
@@ -973,11 +999,11 @@ function rapikanJedaHarianPesanan(orderSheet, skipNotify) {
         try {
             orderSheet.deleteRows(targetLastRow + 1, lastRow - targetLastRow);
         } catch (e) {
-            orderSheet.getRange(targetLastRow + 1, 1, lastRow - targetLastRow, 14).clearContent().clearFormat().clearNote();
+            orderSheet.getRange(targetLastRow + 1, 1, lastRow - targetLastRow, 16).clearContent().clearFormat().clearNote();
         }
     }
 
-    const range = orderSheet.getRange(2, 1, outRows.length, 14);
+    const range = orderSheet.getRange(2, 1, outRows.length, 16);
     range.setValues(outRows);
     range.setBackgrounds(bgRows);
     range.setFontWeights(fontWeights);
@@ -1010,14 +1036,24 @@ function simpanKeSheetPesanan(ord) {
     }
 
     const orderSheet = getOrInitOrderSheet();
-    const lastRow = orderSheet.getLastRow();
-    const lastCol = orderSheet.getLastColumn();
+    let lastRow = orderSheet.getLastRow();
+    let lastCol = orderSheet.getLastColumn();
+
+    if (lastRow > 1) {
+        const h10 = lastCol >= 10 ? String(orderSheet.getRange(1, 10).getDisplayValue() || "").trim().toLowerCase() : "";
+        if (lastCol < ORDER_HEADERS.length || !h10.includes("usus")) {
+            rapikanJedaHarianPesanan(orderSheet, true);
+            lastRow = orderSheet.getLastRow();
+            lastCol = orderSheet.getLastColumn();
+        }
+    }
 
     if (lastCol > ORDER_HEADERS.length) {
         try {
             orderSheet.deleteColumns(ORDER_HEADERS.length + 1, lastCol - ORDER_HEADERS.length);
         } catch (delErr) {
             rapikanJedaHarianPesanan(orderSheet, true);
+            lastRow = orderSheet.getLastRow();
         }
     }
 
@@ -1048,11 +1084,13 @@ function simpanKeSheetPesanan(ord) {
     const abg = Number(ord.ayam_bawang_aja_geprek || 0);
     const aku = Number(ord.ayam_krispy_aja_utuh || 0);
     const abu = Number(ord.ayam_bawang_aja_utuh || 0);
+    const uss = Number(ord.menu_usus || 0);
+    const klt = Number(ord.menu_kulit || 0);
     const smb = Number(ord.extra_sambel || 0);
     const nsp = Number(ord.nasi_putih || 0);
     const tpr = Number(ord.totalPorsi || 0) || (nasiKrispy + nasiBawang + akg + abg + aku + abu);
     const tby = Number(ord.totalPrice || 0);
-    const itemNums = [nasiKrispy, nasiBawang, akg, abg, aku, abu, smb, nsp, tpr];
+    const itemNums = [nasiKrispy, nasiBawang, akg, abg, aku, abu, uss, klt, smb, nsp, tpr];
 
     let lastOrderDate = "";
     let lastOrderRowIdx = -1;
@@ -1062,7 +1100,7 @@ function simpanKeSheetPesanan(ord) {
     if (lastRow > 1) {
         const readRows = Math.min(200, lastRow - 1);
         const startR = lastRow - readRows + 1;
-        const dispData = orderSheet.getRange(startR, 1, readRows, 14).getDisplayValues();
+        const dispData = orderSheet.getRange(startR, 1, readRows, 16).getDisplayValues();
 
         for (let k = dispData.length - 1; k >= 0; k--) {
             const cellDate = normalizeDateStr(dispData[k][0]);
@@ -1074,7 +1112,7 @@ function simpanKeSheetPesanan(ord) {
                 }
                 if (cellDate === oDate) {
                     firstRowOfTargetDate = startR + k;
-                    const totVal = Number(String(dispData[k][13] || "").replace(/\D/g, "")) || 0;
+                    const totVal = Number(String(dispData[k][15] || "").replace(/\D/g, "")) || 0;
                     if (totVal > 0 && currentDailyTotal === 0) {
                         currentDailyTotal = totVal;
                     }
@@ -1084,13 +1122,13 @@ function simpanKeSheetPesanan(ord) {
 
         // Fallback hanya jika dalam 1 hari transaksi melebihi 200 baris sehingga baris pertama hari ini belum terbaca
         if (startR > 2 && firstRowOfTargetDate === startR && currentDailyTotal === 0) {
-            const extraData = orderSheet.getRange(2, 1, startR - 2, 14).getDisplayValues();
+            const extraData = orderSheet.getRange(2, 1, startR - 2, 16).getDisplayValues();
             for (let k = extraData.length - 1; k >= 0; k--) {
                 const cellDate = normalizeDateStr(extraData[k][0]);
                 const cellSummary = String(extraData[k][2] || "").trim();
                 if (cellDate === oDate && !isOrderSummaryRow([cellDate], [cellDate, "", cellSummary])) {
                     firstRowOfTargetDate = 2 + k;
-                    const totVal = Number(String(extraData[k][13] || "").replace(/\D/g, "")) || 0;
+                    const totVal = Number(String(extraData[k][15] || "").replace(/\D/g, "")) || 0;
                     if (totVal > 0 && currentDailyTotal === 0) {
                         currentDailyTotal = totVal;
                     }
@@ -1105,7 +1143,7 @@ function simpanKeSheetPesanan(ord) {
 
     if (isSameDay) {
         const nextRowIdx = lastOrderRowIdx + 1;
-        const newRowRange = orderSheet.getRange(nextRowIdx, 1, 1, 14);
+        const newRowRange = orderSheet.getRange(nextRowIdx, 1, 1, 16);
         newRowRange.setValues([[
             "'" + oDate,
             "'" + oTime,
@@ -1116,6 +1154,8 @@ function simpanKeSheetPesanan(ord) {
             abg,
             aku,
             abu,
+            uss,
+            klt,
             smb,
             nsp,
             tpr,
@@ -1131,7 +1171,7 @@ function simpanKeSheetPesanan(ord) {
         formatSingleOrderRow(orderSheet, nextRowIdx, itemNums, false);
 
         if (firstRowOfTargetDate > 0) {
-            orderSheet.getRange(firstRowOfTargetDate, 14).setValue(currentDailyTotal + tby);
+            orderSheet.getRange(firstRowOfTargetDate, 16).setValue(currentDailyTotal + tby);
         }
 
         SpreadsheetApp.flush();
@@ -1141,7 +1181,7 @@ function simpanKeSheetPesanan(ord) {
 
     if (lastOrderDate && (firstRowOfTargetDate > 0 || oDate < lastOrderDate)) {
         const appendIdx = lastRow + 1;
-        orderSheet.getRange(appendIdx, 1, 1, 14).setValues([[
+        orderSheet.getRange(appendIdx, 1, 1, 16).setValues([[
             "'" + oDate,
             "'" + oTime,
             oSummary,
@@ -1151,6 +1191,8 @@ function simpanKeSheetPesanan(ord) {
             abg,
             aku,
             abu,
+            uss,
+            klt,
             smb,
             nsp,
             tpr,
@@ -1170,9 +1212,9 @@ function simpanKeSheetPesanan(ord) {
         const prevBg = String(orderSheet.getRange(lastOrderRowIdx, 1).getBackground() || "").toUpperCase();
         if (prevBg === "#DCFCE7") {
             orderSheet.getRange(lastOrderRowIdx, 1, 1, 3).setBackground("#FFFFFF");
-            orderSheet.getRange(lastOrderRowIdx, 13, 1, 1).setBackground("#FFFFFF");
-            const prevNums = orderSheet.getRange(lastOrderRowIdx, 4, 1, 9).getValues()[0];
-            for (let c = 0; c < 9; c++) {
+            orderSheet.getRange(lastOrderRowIdx, 15, 1, 1).setBackground("#FFFFFF");
+            const prevNums = orderSheet.getRange(lastOrderRowIdx, 4, 1, 11).getValues()[0];
+            for (let c = 0; c < 11; c++) {
                 const v = Number(prevNums[c]) || 0;
                 orderSheet.getRange(lastOrderRowIdx, 4 + c).setBackground(v >= 1 ? "#FEF08A" : "#FFFFFF");
             }
@@ -1190,8 +1232,8 @@ function simpanKeSheetPesanan(ord) {
         const hasDivider = (!checkValA && !checkValC && checkBg === "#DCFCE7");
 
         if (!hasDivider) {
-            const divRange = orderSheet.getRange(candDivIdx, 1, 1, 14);
-            divRange.setValues([new Array(14).fill("")]);
+            const divRange = orderSheet.getRange(candDivIdx, 1, 1, 16);
+            divRange.setValues([new Array(16).fill("")]);
             divRange.setBackground("#DCFCE7")
                 .setFontColor("#18181B")
                 .setFontWeight("normal")
@@ -1205,7 +1247,7 @@ function simpanKeSheetPesanan(ord) {
         newRowIdx = 2;
     }
 
-    const newRowRange = orderSheet.getRange(newRowIdx, 1, 1, 14);
+    const newRowRange = orderSheet.getRange(newRowIdx, 1, 1, 16);
     newRowRange.setValues([[
         "'" + oDate,
         "'" + oTime,
@@ -1216,6 +1258,8 @@ function simpanKeSheetPesanan(ord) {
         abg,
         aku,
         abu,
+        uss,
+        klt,
         smb,
         nsp,
         tpr,
@@ -1917,21 +1961,62 @@ function doGet(e) {
         const customerCounts = {};
 
         if (lastOrderRow > 1) {
-            const headerVals = orderSheet.getRange(1, 1, 1, Math.max(lastOrderCol, 14)).getDisplayValues()[0];
+            const headerVals = orderSheet.getRange(1, 1, 1, Math.max(lastOrderCol, 16)).getDisplayValues()[0];
+            let idxNk = -1;
+            let idxNb = -1;
+            let idxAkg = -1;
+            let idxAbg = -1;
+            let idxAku = -1;
+            let idxAbu = -1;
+            let idxUss = -1;
+            let idxKlt = -1;
+            let idxSmb = -1;
+            let idxNsp = -1;
             let porsiIdx = -1;
             let priceIdx = -1;
             for (let c = 0; c < headerVals.length; c++) {
                 const h = String(headerVals[c] || "").trim().toLowerCase();
-                if (h.includes("total bayar") || h.includes("total harga") || h.includes("total nominal") || (h.includes("bayar") && !h.includes("harian"))) {
-                    priceIdx = c;
-                } else if (h.includes("total porsi") || h.includes("jumlah porsi") || (h.includes("porsi") && !h.includes("nasi"))) {
-                    porsiIdx = c;
+                if (!h) continue;
+                if (h.includes("nasi") && h.includes("krispy")) {
+                    idxNk = c;
+                } else if (h.includes("nasi") && h.includes("bawang")) {
+                    idxNb = c;
+                } else if (h.includes("nasi putih") || h === "+ nasi" || h === "nasi" || h === "+ nasi putih") {
+                    idxNsp = c;
+                } else if (!h.includes("nasi")) {
+                    if (h.includes("krispy") && h.includes("geprek")) {
+                        idxAkg = c;
+                    } else if (h.includes("bawang") && h.includes("geprek")) {
+                        idxAbg = c;
+                    } else if (h.includes("krispy") && h.includes("utuh")) {
+                        idxAku = c;
+                    } else if (h.includes("bawang") && h.includes("utuh")) {
+                        idxAbu = c;
+                    } else if (h.includes("usus")) {
+                        idxUss = c;
+                    } else if (h.includes("kulit")) {
+                        idxKlt = c;
+                    } else if (h.includes("sambel") || h.includes("sambal")) {
+                        idxSmb = c;
+                    } else if (h.includes("total bayar") || h.includes("total harga") || h.includes("total nominal") || (h.includes("bayar") && !h.includes("harian"))) {
+                        priceIdx = c;
+                    } else if (h.includes("total porsi") || h.includes("jumlah porsi") || (h.includes("porsi") && !h.includes("nasi"))) {
+                        porsiIdx = c;
+                    }
                 }
             }
-            if (priceIdx === -1) priceIdx = 12;
-            if (porsiIdx === -1) porsiIdx = 11;
+            if (idxNk === -1) idxNk = 3;
+            if (idxNb === -1) idxNb = 4;
+            if (idxAkg === -1) idxAkg = 5;
+            if (idxAbg === -1) idxAbg = 6;
+            if (idxAku === -1) idxAku = 7;
+            if (idxAbu === -1) idxAbu = 8;
+            if (idxSmb === -1) idxSmb = idxUss >= 0 ? 11 : 9;
+            if (idxNsp === -1) idxNsp = idxUss >= 0 ? 12 : 10;
+            if (porsiIdx === -1) porsiIdx = idxUss >= 0 ? 13 : 11;
+            if (priceIdx === -1) priceIdx = idxUss >= 0 ? 14 : 12;
 
-            const readCols = Math.max(lastOrderCol, priceIdx + 1, porsiIdx + 1, 14);
+            const readCols = Math.max(lastOrderCol, priceIdx + 1, porsiIdx + 1, ORDER_HEADERS.length);
             const rawOrders = orderSheet.getRange(2, 1, lastOrderRow - 1, readCols).getValues();
             const dispOrders = orderSheet.getRange(2, 1, lastOrderRow - 1, readCols).getDisplayValues();
             const orderNotes = orderSheet.getRange(2, 2, lastOrderRow - 1, 1).getNotes();
@@ -1952,19 +2037,32 @@ function doGet(e) {
                     porsi = 1;
                 }
 
+                let valUss = idxUss >= 0 ? (Number(String(dispOrders[j][idxUss] || "").replace(/\D/g, "")) || 0) : 0;
+                let valKlt = idxKlt >= 0 ? (Number(String(dispOrders[j][idxKlt] || "").replace(/\D/g, "")) || 0) : 0;
+                if (idxUss === -1 && oSummary) {
+                    const mUss = oSummary.match(/\b(\d+)\s*x\s*\+?\s*usus\b/i);
+                    if (mUss) valUss = parseInt(mUss[1], 10) || 0;
+                }
+                if (idxKlt === -1 && oSummary) {
+                    const mKlt = oSummary.match(/\b(\d+)\s*x\s*\+?\s*kulit\b/i);
+                    if (mKlt) valKlt = parseInt(mKlt[1], 10) || 0;
+                }
+
                 orders.push({
                     id: (orderNotes[j] && orderNotes[j][0]) ? String(orderNotes[j][0]).trim() : "",
                     date: oDate,
                     time: String(dispOrders[j][1] || "").replace(/^'+/, "").trim(),
                     summary: oSummary,
-                    nasi_krispy: Number(String(dispOrders[j][3] || "").replace(/\D/g, "")) || 0,
-                    nasi_bawang: Number(String(dispOrders[j][4] || "").replace(/\D/g, "")) || 0,
-                    ayam_krispy_aja_geprek: Number(String(dispOrders[j][5] || "").replace(/\D/g, "")) || 0,
-                    ayam_bawang_aja_geprek: Number(String(dispOrders[j][6] || "").replace(/\D/g, "")) || 0,
-                    ayam_krispy_aja_utuh: Number(String(dispOrders[j][7] || "").replace(/\D/g, "")) || 0,
-                    ayam_bawang_aja_utuh: Number(String(dispOrders[j][8] || "").replace(/\D/g, "")) || 0,
-                    extra_sambel: Number(String(dispOrders[j][9] || "").replace(/\D/g, "")) || 0,
-                    nasi_putih: Number(String(dispOrders[j][10] || "").replace(/\D/g, "")) || 0,
+                    nasi_krispy: Number(String(dispOrders[j][idxNk] || "").replace(/\D/g, "")) || 0,
+                    nasi_bawang: Number(String(dispOrders[j][idxNb] || "").replace(/\D/g, "")) || 0,
+                    ayam_krispy_aja_geprek: Number(String(dispOrders[j][idxAkg] || "").replace(/\D/g, "")) || 0,
+                    ayam_bawang_aja_geprek: Number(String(dispOrders[j][idxAbg] || "").replace(/\D/g, "")) || 0,
+                    ayam_krispy_aja_utuh: Number(String(dispOrders[j][idxAku] || "").replace(/\D/g, "")) || 0,
+                    ayam_bawang_aja_utuh: Number(String(dispOrders[j][idxAbu] || "").replace(/\D/g, "")) || 0,
+                    menu_usus: valUss,
+                    menu_kulit: valKlt,
+                    extra_sambel: Number(String(dispOrders[j][idxSmb] || "").replace(/\D/g, "")) || 0,
+                    nasi_putih: Number(String(dispOrders[j][idxNsp] || "").replace(/\D/g, "")) || 0,
                     totalPorsi: porsi,
                     totalPrice: price
                 });

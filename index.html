@@ -715,8 +715,8 @@
       min-height: 0;
       display: flex;
       flex-direction: column;
-      padding: 8px 12px;
-      gap: 7px;
+      padding: 6px 12px;
+      gap: 6px;
       overflow: hidden;
       user-select: none;
     }
@@ -731,12 +731,12 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       grid-template-rows: 1fr 1fr 1fr;
-      gap: 7px;
+      gap: 6px;
     }
 
     .menu-card-item {
-      border-radius: 14px;
-      padding: 8px 10px;
+      border-radius: 12px;
+      padding: 6px 9px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -824,20 +824,20 @@
     }
 
     .card-cat-tag {
-      font-size: 10.5px;
+      font-size: 10px;
       font-weight: 700;
       color: var(--text-muted);
       background: rgba(255, 255, 255, 0.78);
-      padding: 2px 6px;
+      padding: 1.5px 5px;
       border-radius: 5px;
     }
 
     .card-price-txt {
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 800;
       color: var(--text-main);
       background: rgba(255, 255, 255, 0.94);
-      padding: 2px 7px;
+      padding: 1.5px 6px;
       border-radius: 5px;
       border: 1px solid rgba(0, 0, 0, 0.08);
       white-space: nowrap;
@@ -851,26 +851,26 @@
       align-items: center;
       justify-content: center;
       text-align: center;
-      gap: 5px;
-      padding: 2px 0;
+      gap: 3px;
+      padding: 1px 0;
       min-height: 0;
       width: 100%;
     }
 
     .card-title-txt {
-      font-size: 18px;
+      font-size: 15.5px;
       font-weight: 800;
       color: var(--text-main);
-      line-height: 1.15;
+      line-height: 1.12;
       letter-spacing: -0.02em;
       text-align: center;
       width: 100%;
     }
 
     .card-variant-pill {
-      font-size: 11.5px;
+      font-size: 10.5px;
       font-weight: 800;
-      padding: 3px 10px;
+      padding: 2px 8px;
       border-radius: 6px;
       letter-spacing: 0.03em;
       text-transform: uppercase;
@@ -898,20 +898,20 @@
     }
 
     .qty-status-badge {
-      min-width: 54px;
-      height: 30px;
+      min-width: 50px;
+      height: 26px;
       background: rgba(255, 255, 255, 0.85);
       border: 1px solid rgba(0, 0, 0, 0.08);
-      border-radius: 8px;
+      border-radius: 7px;
       display: flex;
       align-items: center;
       justify-content: center;
       gap: 3px;
-      padding: 0 8px;
+      padding: 0 7px;
     }
 
     .qty-digit-num {
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 800;
       color: var(--text-tertiary);
       line-height: 1;
@@ -959,13 +959,13 @@
     }
 
     .btn-step-minus {
-      width: 32px;
-      height: 30px;
-      border-radius: 8px;
+      width: 28px;
+      height: 26px;
+      border-radius: 7px;
       border: 1px solid rgba(0, 0, 0, 0.12);
       background: #FFFFFF;
       color: var(--text-main);
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 800;
       display: flex;
       align-items: center;
@@ -992,9 +992,9 @@
     .extras-row {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 7px;
+      gap: 6px;
       flex-shrink: 0;
-      min-height: 46px;
+      min-height: 44px;
     }
 
     .extra-tile-btn {
@@ -1004,8 +1004,28 @@
       align-items: center;
       justify-content: space-between;
       cursor: pointer;
-      min-height: 46px;
+      min-height: 44px;
       transition: transform 0.18s var(--spring), background-color 0.18s ease, border-color 0.18s ease;
+    }
+
+    .tile-usus {
+      background: #FFF1E0;
+      border: 1.5px solid #FB923C;
+    }
+
+    .tile-usus.has-qty {
+      background: #FED7AA;
+      border-color: #EA580C;
+    }
+
+    .tile-kulit {
+      background: #FCE7F3;
+      border: 1.5px solid #F472B6;
+    }
+
+    .tile-kulit.has-qty {
+      background: #FBCFE8;
+      border-color: #DB2777;
     }
 
     .tile-sambel {
@@ -1062,6 +1082,14 @@
       color: var(--text-tertiary);
       min-width: 16px;
       text-align: center;
+    }
+
+    .tile-usus.has-qty .extra-count-txt {
+      color: #C2410C;
+    }
+
+    .tile-kulit.has-qty .extra-count-txt {
+      color: #BE185D;
     }
 
     .tile-sambel.has-qty .extra-count-txt {
@@ -2424,7 +2452,34 @@
 
       </div>
 
-      <!-- Baris Pelengkap: + Sambel (1rb) & + Nasi Putih (3rb) Sebaris -->
+      <!-- Baris Pelengkap 1: + Usus (1rb) & + Kulit (1rb) Sebaris -->
+      <div class="extras-row">
+        <div class="extra-tile-btn tile-usus" id="btn_menu_usus" onclick="changeQty('menu_usus', 1, this)">
+          <div class="extra-left-info">
+            <span class="extra-name-txt">+ Usus</span>
+            <span class="extra-sub-txt" id="price_lbl_menu_usus">Rp 1.000</span>
+          </div>
+          <div class="extra-right-ctrl" onclick="event.stopPropagation()">
+            <span class="extra-count-txt" id="val_menu_usus">0</span>
+            <button type="button" class="extra-min-btn is-disabled" id="btn_minus_menu_usus"
+              onclick="changeQty('menu_usus', -1)" disabled title="Kurangi 1">-</button>
+          </div>
+        </div>
+
+        <div class="extra-tile-btn tile-kulit" id="btn_menu_kulit" onclick="changeQty('menu_kulit', 1, this)">
+          <div class="extra-left-info">
+            <span class="extra-name-txt">+ Kulit</span>
+            <span class="extra-sub-txt" id="price_lbl_menu_kulit">Rp 1.000</span>
+          </div>
+          <div class="extra-right-ctrl" onclick="event.stopPropagation()">
+            <span class="extra-count-txt" id="val_menu_kulit">0</span>
+            <button type="button" class="extra-min-btn is-disabled" id="btn_minus_menu_kulit"
+              onclick="changeQty('menu_kulit', -1)" disabled title="Kurangi 1">-</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Baris Pelengkap 2: + Sambel (1rb) & + Nasi Putih (3rb) Sebaris -->
       <div class="extras-row">
         <div class="extra-tile-btn tile-sambel" id="btn_extra_sambel" onclick="changeQty('extra_sambel', 1, this)">
           <div class="extra-left-info">
@@ -3294,6 +3349,8 @@
         ayam_bawang_aja_geprek: Number(o.ayam_bawang_aja_geprek) || 0,
         ayam_krispy_aja_utuh: Number(o.ayam_krispy_aja_utuh) || 0,
         ayam_bawang_aja_utuh: Number(o.ayam_bawang_aja_utuh) || 0,
+        menu_usus: Number(o.menu_usus) || 0,
+        menu_kulit: Number(o.menu_kulit) || 0,
         extra_sambel: Number(o.extra_sambel) || 0,
         nasi_putih: Number(o.nasi_putih) || 0
       };
@@ -3311,6 +3368,8 @@
           else if (name.includes("bawang") && name.includes("utuh")) counts.ayam_bawang_aja_utuh += q;
           else if (name.includes("krispy")) counts.ayam_krispy_aja_geprek += q;
           else if (name.includes("bawang")) counts.ayam_bawang_aja_geprek += q;
+          else if (name.includes("usus")) counts.menu_usus += q;
+          else if (name.includes("kulit")) counts.menu_kulit += q;
           else if (name.includes("sambel") || name.includes("sambal")) counts.extra_sambel += q;
           else if (name.includes("nasi putih") || name.includes("+nasi")) counts.nasi_putih += q;
         });
@@ -3400,6 +3459,8 @@
           ayam_bawang_aja_geprek: 0,
           ayam_krispy_aja_utuh: 0,
           ayam_bawang_aja_utuh: 0,
+          menu_usus: 0,
+          menu_kulit: 0,
           extra_sambel: 0,
           nasi_putih: 0
         };
@@ -3623,6 +3684,8 @@
               { key: "ayam_bawang_aja_geprek", name: "Ayam Bawang Geprek", unit: "porsi" },
               { key: "ayam_krispy_aja_utuh", name: "Ayam Krispy Utuh", unit: "porsi" },
               { key: "ayam_bawang_aja_utuh", name: "Ayam Bawang Utuh", unit: "porsi" },
+              { key: "menu_usus", name: "+ Usus", unit: "porsi" },
+              { key: "menu_kulit", name: "+ Kulit", unit: "porsi" },
               { key: "extra_sambel", name: "+ Sambel", unit: "porsi" },
               { key: "nasi_putih", name: "+ Nasi Putih", unit: "porsi" }
             ];
@@ -4385,6 +4448,8 @@
     // - Nasi Ayam Bawang: 10.000
     // - Ayam Krispy / Bawang Geprek (Tanpa Nasi): 8.000
     // - Ayam Krispy / Bawang Utuh (Tanpa Nasi): 7.000
+    // - Tambah Usus: 1.000
+    // - Tambah Kulit: 1.000
     // - Tambah Sambel: 1.000
     // - Nasi Putih: 3.000
     // =======================================================
@@ -4395,6 +4460,8 @@
       ayam_bawang_aja_geprek: { name: "Ayam Bawang", variant: "Geprek", price: 8000, geprek: true },
       ayam_krispy_aja_utuh: { name: "Ayam Krispy", variant: "Utuh", price: 7000, geprek: false },
       ayam_bawang_aja_utuh: { name: "Ayam Bawang", variant: "Utuh", price: 7000, geprek: false },
+      menu_usus: { name: "Usus", variant: "", price: 1000, geprek: null },
+      menu_kulit: { name: "Kulit", variant: "", price: 1000, geprek: null },
       extra_sambel: { name: "Tambah Sambel", variant: "", price: 1000, geprek: null },
       nasi_putih: { name: "Nasi Putih", variant: "", price: 3000, geprek: null }
     };
@@ -4406,6 +4473,8 @@
       ayam_bawang_aja_geprek: 0,
       ayam_krispy_aja_utuh: 0,
       ayam_bawang_aja_utuh: 0,
+      menu_usus: 0,
+      menu_kulit: 0,
       extra_sambel: 0,
       nasi_putih: 0
     };
@@ -4419,6 +4488,8 @@
       document.getElementById("price_lbl_ayam_krispy_aja_utuh").textContent = toShortRb(MENU_MAP.ayam_krispy_aja_utuh.price);
       document.getElementById("price_lbl_ayam_bawang_aja_utuh").textContent = toShortRb(MENU_MAP.ayam_bawang_aja_utuh.price);
 
+      document.getElementById("price_lbl_menu_usus").textContent = formatRp(MENU_MAP.menu_usus.price);
+      document.getElementById("price_lbl_menu_kulit").textContent = formatRp(MENU_MAP.menu_kulit.price);
       document.getElementById("price_lbl_extra_sambel").textContent = formatRp(MENU_MAP.extra_sambel.price);
       document.getElementById("price_lbl_nasi_putih").textContent = formatRp(MENU_MAP.nasi_putih.price);
     }
@@ -4488,6 +4559,30 @@
         totalPrice += qty * MENU_MAP[key].price;
       });
 
+      const ususQty = currentDraft.menu_usus || 0;
+      const btnUsus = document.getElementById("btn_menu_usus");
+      const valUsus = document.getElementById("val_menu_usus");
+      const minusUsus = document.getElementById("btn_minus_menu_usus");
+      if (valUsus) valUsus.textContent = ususQty;
+      if (minusUsus) {
+        minusUsus.disabled = ususQty === 0;
+        minusUsus.classList.toggle("is-disabled", ususQty === 0);
+      }
+      if (btnUsus) btnUsus.classList.toggle("has-qty", ususQty > 0);
+      totalPrice += ususQty * MENU_MAP.menu_usus.price;
+
+      const kulitQty = currentDraft.menu_kulit || 0;
+      const btnKulit = document.getElementById("btn_menu_kulit");
+      const valKulit = document.getElementById("val_menu_kulit");
+      const minusKulit = document.getElementById("btn_minus_menu_kulit");
+      if (valKulit) valKulit.textContent = kulitQty;
+      if (minusKulit) {
+        minusKulit.disabled = kulitQty === 0;
+        minusKulit.classList.toggle("is-disabled", kulitQty === 0);
+      }
+      if (btnKulit) btnKulit.classList.toggle("has-qty", kulitQty > 0);
+      totalPrice += kulitQty * MENU_MAP.menu_kulit.price;
+
       const sambelQty = currentDraft.extra_sambel || 0;
       const btnSambel = document.getElementById("btn_extra_sambel");
       const valSambel = document.getElementById("val_extra_sambel");
@@ -4517,8 +4612,10 @@
       const btnEnter = document.getElementById("btnEnterSingle");
 
       let porsiLabel = `${totalPorsi} Porsi Terpilih`;
-      if (sambelQty > 0 || nasiQty > 0) {
+      if (ususQty > 0 || kulitQty > 0 || sambelQty > 0 || nasiQty > 0) {
         const extras = [];
+        if (ususQty > 0) extras.push(`${ususQty} Usus`);
+        if (kulitQty > 0) extras.push(`${kulitQty} Kulit`);
         if (sambelQty > 0) extras.push(`${sambelQty} Sambel`);
         if (nasiQty > 0) extras.push(`${nasiQty} Nasi`);
         porsiLabel += ` (+${extras.join(", ")})`;
@@ -4527,7 +4624,7 @@
       porsiText.textContent = porsiLabel;
       priceText.textContent = "Rp " + totalPrice.toLocaleString("id-ID");
 
-      const hasOrder = (totalPorsi > 0 || sambelQty > 0 || nasiQty > 0);
+      const hasOrder = (totalPorsi > 0 || ususQty > 0 || kulitQty > 0 || sambelQty > 0 || nasiQty > 0);
       if (hasOrder) {
         btnEnter.classList.remove("disabled");
         btnEnter.innerHTML = `
@@ -4661,6 +4758,8 @@
         ayam_bawang_aja_geprek: Number(ord.ayam_bawang_aja_geprek || 0),
         ayam_krispy_aja_utuh: Number(ord.ayam_krispy_aja_utuh || 0),
         ayam_bawang_aja_utuh: Number(ord.ayam_bawang_aja_utuh || 0),
+        menu_usus: Number(ord.menu_usus || 0),
+        menu_kulit: Number(ord.menu_kulit || 0),
         extra_sambel: Number(ord.extra_sambel || 0),
         nasi_putih: Number(ord.nasi_putih || 0),
         totalPorsi: Number(ord.totalPorsi || 0),
@@ -4782,6 +4881,16 @@
         }
       });
 
+      if (currentDraft.menu_usus > 0) {
+        totalPrice += currentDraft.menu_usus * MENU_MAP.menu_usus.price;
+        summaryParts.push(`${currentDraft.menu_usus}x +Usus`);
+      }
+
+      if (currentDraft.menu_kulit > 0) {
+        totalPrice += currentDraft.menu_kulit * MENU_MAP.menu_kulit.price;
+        summaryParts.push(`${currentDraft.menu_kulit}x +Kulit`);
+      }
+
       if (currentDraft.extra_sambel > 0) {
         totalPrice += currentDraft.extra_sambel * MENU_MAP.extra_sambel.price;
         summaryParts.push(`${currentDraft.extra_sambel}x +Sambel`);
@@ -4808,6 +4917,8 @@
         ayam_bawang_aja_geprek: Number(currentDraft.ayam_bawang_aja_geprek || 0),
         ayam_krispy_aja_utuh: Number(currentDraft.ayam_krispy_aja_utuh || 0),
         ayam_bawang_aja_utuh: Number(currentDraft.ayam_bawang_aja_utuh || 0),
+        menu_usus: Number(currentDraft.menu_usus || 0),
+        menu_kulit: Number(currentDraft.menu_kulit || 0),
         extra_sambel: Number(currentDraft.extra_sambel || 0),
         nasi_putih: Number(currentDraft.nasi_putih || 0),
         totalPorsi,
