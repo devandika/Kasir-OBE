@@ -3491,7 +3491,7 @@
             totalTusukSempol,
             totalOmzetSempol
           });
-          renderUI();
+          renderUI({ scrollToBottom: true });
           return null;
         }
 
@@ -3506,7 +3506,7 @@
             totalOmzetPesanan,
             menuBreakdown
           });
-          renderUI();
+          renderUI({ scrollToBottom: true });
           return null;
         }
 
@@ -3534,7 +3534,7 @@
           totalTransaksi: totalTransaksiPesanan,
           totalTransaksiSempol
         });
-        renderUI();
+        renderUI({ scrollToBottom: true });
         return null;
       }
 
@@ -3585,11 +3585,15 @@
       });
     }
 
-    function renderUI() {
+    let lastRenderedTxSignature = null;
+
+    function renderUI(options = {}) {
+      const scrollToBottom = Boolean(options && options.scrollToBottom);
       const listEl = document.getElementById("txList");
       const emptyEl = document.getElementById("emptyState");
       const submitBanner = document.getElementById("submitBanner");
       const submitText = document.getElementById("submitText");
+      const stream = document.getElementById("viewKeuangan");
 
       const activeDate = datePicker.value;
       const dayItems = transactions
@@ -3615,33 +3619,41 @@
       document.getElementById("pulseOutValue").textContent = "-" + formatRp(dayOut);
       updateCustomerCounterUI();
 
-      listEl.innerHTML = "";
+      const renderSig = JSON.stringify({
+        d: activeDate,
+        i: dayItems.map(it => [it._idx, it.id || "", it.time || "", it.type || "", it.desc || "", it.weight || "", it.amount || 0, Boolean(it.synced), Boolean(it.nota)]),
+        r: dayRekaps
+      });
 
-      if (dayItems.length === 0 && dayRekaps.length === 0) {
-        emptyEl.style.display = "block";
-      } else {
-        emptyEl.style.display = "none";
+      if (renderSig !== lastRenderedTxSignature) {
+        const prevScrollTop = stream ? stream.scrollTop : 0;
+        const frag = document.createDocumentFragment();
 
-        dayItems.forEach(item => {
-          const card = document.createElement("div");
-          card.className = "tx-card" + (item.synced ? "" : " draft");
-          card.onclick = () => openEditModal(item._idx);
+        if (dayItems.length === 0 && dayRekaps.length === 0) {
+          emptyEl.style.display = "block";
+        } else {
+          emptyEl.style.display = "none";
 
-          const isMasuk = item.type === "MASUK";
-          const weightBadge = item.weight ? `<span class="badge-weight">${escapeHtml(item.weight)}</span>` : "";
-          const rawTime = String(item.time || "").replace(/^'+/, "").trim();
-          let shortTime = "";
-          if (rawTime) {
-            const timeMatch = rawTime.match(/^(\d{1,2}):(\d{2})/);
-            if (timeMatch) {
-              shortTime = `${timeMatch[1].padStart(2, "0")}:${timeMatch[2]}`;
-            } else {
-              shortTime = rawTime.slice(0, 5);
+          dayItems.forEach(item => {
+            const card = document.createElement("div");
+            card.className = "tx-card" + (item.synced ? "" : " draft");
+            card.onclick = () => openEditModal(item._idx);
+
+            const isMasuk = item.type === "MASUK";
+            const weightBadge = item.weight ? `<span class="badge-weight">${escapeHtml(item.weight)}</span>` : "";
+            const rawTime = String(item.time || "").replace(/^'+/, "").trim();
+            let shortTime = "";
+            if (rawTime) {
+              const timeMatch = rawTime.match(/^(\d{1,2}):(\d{2})/);
+              if (timeMatch) {
+                shortTime = `${timeMatch[1].padStart(2, "0")}:${timeMatch[2]}`;
+              } else {
+                shortTime = rawTime.slice(0, 5);
+              }
             }
-          }
-          const timeBadge = shortTime ? `<span class="badge-time" title="Waktu: ${escapeHtml(rawTime)}">${escapeHtml(shortTime)}</span>` : "";
+            const timeBadge = shortTime ? `<span class="badge-time" title="Waktu: ${escapeHtml(rawTime)}">${escapeHtml(shortTime)}</span>` : "";
 
-          card.innerHTML = `
+            card.innerHTML = `
             <div class="tx-left">
               <div class="tx-icon ${isMasuk ? "masuk" : "keluar"}">
                 ${isMasuk ? "IN" : "OUT"}
@@ -3662,67 +3674,78 @@
               ${isMasuk ? "+" : "-"}${formatRp(item.amount)}
             </div>
           `;
-          listEl.appendChild(card);
-        });
+            frag.appendChild(card);
+          });
 
-        dayRekaps.forEach(rk => {
-          const div = document.createElement("div");
-          div.className = "rekap-card";
-          if (rk.isSempolRekap) {
-            div.innerHTML = `
+          dayRekaps.forEach(rk => {
+            const div = document.createElement("div");
+            div.className = "rekap-card";
+            if (rk.isSempolRekap) {
+              div.innerHTML = `
               <div class="rekap-header">Rekap ${rk.label}</div>
               <div class="rekap-line"><span>Pelanggan Sempol</span><span>${rk.totalTransaksiSempol || 0} Pelanggan</span></div>
               <div class="rekap-line"><span>Total Sempol Terjual</span><span>${rk.totalTusukSempol || 0} Sempol</span></div>
               <div class="rekap-net"><span>Total Penjualan Sempol</span><span style="color:var(--inc-text)">${formatRp(rk.totalOmzetSempol || 0)}</span></div>
             `;
-          } else if (rk.isOrderRekap) {
-            const mb = rk.menuBreakdown || {};
-            const menuCatalog = [
-              { key: "nasi_krispy", name: "Nasi Ayam Krispy", unit: "porsi" },
-              { key: "nasi_bawang", name: "Nasi Ayam Bawang", unit: "porsi" },
-              { key: "ayam_krispy_aja_geprek", name: "Ayam Krispy Geprek", unit: "porsi" },
-              { key: "ayam_bawang_aja_geprek", name: "Ayam Bawang Geprek", unit: "porsi" },
-              { key: "ayam_krispy_aja_utuh", name: "Ayam Krispy Utuh", unit: "porsi" },
-              { key: "ayam_bawang_aja_utuh", name: "Ayam Bawang Utuh", unit: "porsi" },
-              { key: "menu_usus", name: "+ Usus", unit: "porsi" },
-              { key: "menu_kulit", name: "+ Kulit", unit: "porsi" },
-              { key: "extra_sambel", name: "+ Sambel", unit: "porsi" },
-              { key: "nasi_putih", name: "+ Nasi Putih", unit: "porsi" }
-            ];
-            const soldMenuLines = menuCatalog
-              .filter(m => (Number(mb[m.key]) || 0) > 0)
-              .map(m => `<div class="rekap-line" style="font-size:11.5px; color:var(--text-muted); padding-left:6px;"><span>• ${m.name}</span><span>${mb[m.key]} ${m.unit}</span></div>`)
-              .join("");
-            const menuSection = soldMenuLines
-              ? `<div style="border-top:1px dashed var(--border); padding-top:4px; margin-top:2px; display:flex; flex-direction:column; gap:3px;">
+            } else if (rk.isOrderRekap) {
+              const mb = rk.menuBreakdown || {};
+              const menuCatalog = [
+                { key: "nasi_krispy", name: "Nasi Ayam Krispy", unit: "porsi" },
+                { key: "nasi_bawang", name: "Nasi Ayam Bawang", unit: "porsi" },
+                { key: "ayam_krispy_aja_geprek", name: "Ayam Krispy Geprek", unit: "porsi" },
+                { key: "ayam_bawang_aja_geprek", name: "Ayam Bawang Geprek", unit: "porsi" },
+                { key: "ayam_krispy_aja_utuh", name: "Ayam Krispy Utuh", unit: "porsi" },
+                { key: "ayam_bawang_aja_utuh", name: "Ayam Bawang Utuh", unit: "porsi" },
+                { key: "menu_usus", name: "+ Usus", unit: "porsi" },
+                { key: "menu_kulit", name: "+ Kulit", unit: "porsi" },
+                { key: "extra_sambel", name: "+ Sambel", unit: "porsi" },
+                { key: "nasi_putih", name: "+ Nasi Putih", unit: "porsi" }
+              ];
+              const soldMenuLines = menuCatalog
+                .filter(m => (Number(mb[m.key]) || 0) > 0)
+                .map(m => `<div class="rekap-line" style="font-size:11.5px; color:var(--text-muted); padding-left:6px;"><span>• ${m.name}</span><span>${mb[m.key]} ${m.unit}</span></div>`)
+                .join("");
+              const menuSection = soldMenuLines
+                ? `<div style="border-top:1px dashed var(--border); padding-top:4px; margin-top:2px; display:flex; flex-direction:column; gap:3px;">
                    <div style="font-size:10.5px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Rincian Menu Terjual:</div>
                    ${soldMenuLines}
                  </div>`
-              : `<div style="font-size:11px; color:var(--text-muted); font-style:italic;">Belum ada menu ayam terjual</div>`;
-            div.innerHTML = `
+                : `<div style="font-size:11px; color:var(--text-muted); font-style:italic;">Belum ada menu ayam terjual</div>`;
+              div.innerHTML = `
               <div class="rekap-header">Rekap ${rk.label}</div>
               <div class="rekap-line"><span>Pelanggan Ayam</span><span>${rk.totalTransaksi} Transaksi (${rk.totalPorsi} Porsi)</span></div>
               ${menuSection}
               <div class="rekap-net"><span>Total Penjualan Ayam</span><span style="color:var(--inc-text)">${formatRp(rk.totalOmzetPesanan || 0)}</span></div>
             `;
-          } else {
-            const parts = [];
-            if (rk.omzetPesanan > 0) parts.push(`Ayam: ${formatRp(rk.omzetPesanan)}`);
-            if (rk.omzetSempol > 0) parts.push(`Sempol (${rk.totalTusukSempol || 0}): ${formatRp(rk.omzetSempol)}`);
-            if (rk.manualMasuk > 0) parts.push(`Manual: ${formatRp(rk.manualMasuk)}`);
-            const detailMasuk = parts.length > 0
-              ? `<div style="font-size:10px; color:var(--text-muted); text-align:right; margin-top:-4px;">(${parts.join(" + ")})</div>`
-              : "";
-            div.innerHTML = `
+            } else {
+              const parts = [];
+              if (rk.omzetPesanan > 0) parts.push(`Ayam: ${formatRp(rk.omzetPesanan)}`);
+              if (rk.omzetSempol > 0) parts.push(`Sempol (${rk.totalTusukSempol || 0}): ${formatRp(rk.omzetSempol)}`);
+              if (rk.manualMasuk > 0) parts.push(`Manual: ${formatRp(rk.manualMasuk)}`);
+              const detailMasuk = parts.length > 0
+                ? `<div style="font-size:10px; color:var(--text-muted); text-align:right; margin-top:-4px;">(${parts.join(" + ")})</div>`
+                : "";
+              div.innerHTML = `
               <div class="rekap-header">Rekap Keuangan (${rk.label})</div>
               <div class="rekap-line"><span>Total Pemasukan</span><span style="color:var(--inc-text)">+${formatRp(rk.masuk)}</span></div>
               ${detailMasuk}
               <div class="rekap-line"><span>Total Pengeluaran</span><span style="color:var(--exp-text)">-${formatRp(rk.keluar)}</span></div>
               <div class="rekap-net"><span>Laba Bersih</span><span style="color:${rk.bersih >= 0 ? "var(--inc-text)" : "var(--exp-text)"}">${formatRp(rk.bersih)}</span></div>
             `;
-          }
-          listEl.appendChild(div);
-        });
+            }
+            frag.appendChild(div);
+          });
+        }
+
+        listEl.innerHTML = "";
+        listEl.appendChild(frag);
+        lastRenderedTxSignature = renderSig;
+
+        if (stream) {
+          stream.scrollTop = scrollToBottom ? stream.scrollHeight : prevScrollTop;
+        }
+      } else if (scrollToBottom && stream) {
+        stream.scrollTop = stream.scrollHeight;
       }
 
       const drafts = transactions.filter(t => !t.synced);
@@ -3733,9 +3756,6 @@
       } else {
         submitBanner.classList.add("hidden");
       }
-
-      const stream = document.getElementById("viewKeuangan");
-      stream.scrollTop = stream.scrollHeight;
     }
 
     document.querySelectorAll(".sample-chip").forEach(btn => {
@@ -3779,7 +3799,7 @@
       recordKeyword(parsed.desc, parsed.type);
       saveLocal();
       inp.value = "";
-      renderUI();
+      renderUI({ scrollToBottom: true });
     };
 
     // State antrean sinkronisasi berurutan (FIFO) & proteksi anti-double (Ayam & Sempol)
@@ -4428,7 +4448,7 @@
 
       saveLocal();
       document.getElementById("itemModal").classList.add("hidden");
-      renderUI();
+      renderUI({ scrollToBottom: editingIndex === null });
     };
 
     document.getElementById("btnDeleteBoth").onclick = () => {
