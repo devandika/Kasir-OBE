@@ -6060,9 +6060,6 @@
       const dashBtn = document.getElementById("headerDashboardBtn");
       if (dashBtn) {
         dashBtn.classList.toggle("hidden", !isKeuangan);
-        if (window.isKasirApkEnv && window.isKasirApkEnv()) {
-          dashBtn.setAttribute("href", "https://aplikasi-kasir-geprek.vercel.app/dashboard.html");
-        }
       }
 
       if (isSempol) {

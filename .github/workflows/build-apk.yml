@@ -40,6 +40,7 @@ jobs:
         run: |
           mkdir -p android/app/src/main/assets/www
           cp index.html android/app/src/main/assets/www/index.html
+          cp dashboard.html android/app/src/main/assets/www/dashboard.html
           cp icon-192.png android/app/src/main/assets/www/icon-192.png
           cp icon-512.png android/app/src/main/assets/www/icon-512.png
 
