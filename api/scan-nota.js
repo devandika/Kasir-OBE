@@ -2,6 +2,28 @@ const rateLimitMap = new Map();
 const EXPECTED_APP_TOKEN = "obe_sec_8f92a1c4e7b3d605";
 
 export default async function handler(req, res) {
+  // CORS support untuk request lintas origin dari aplikasi Android APK (WebViewAssetLoader)
+  const reqOrigin = String(req.headers.origin || "");
+  const allowedCorsOrigins = [
+    "https://appassets.androidplatform.net",
+    "https://aplikasi-kasir-geprek.vercel.app",
+    "https://kasir-obe.vercel.app"
+  ];
+  if (
+    allowedCorsOrigins.includes(reqOrigin) ||
+    reqOrigin.startsWith("http://localhost") ||
+    reqOrigin.startsWith("http://127.0.0.1")
+  ) {
+    res.setHeader("Access-Control-Allow-Origin", reqOrigin);
+    res.setHeader("Vary", "Origin");
+  }
+  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+
+  if (req.method === "OPTIONS") {
+    return res.status(204).end();
+  }
+
   if (req.method !== "POST") {
     return res.status(405).json({ status: "ERROR", message: "Method Not Allowed" });
   }
@@ -12,6 +34,7 @@ export default async function handler(req, res) {
   const isAllowedOrigin =
     origin.includes("aplikasi-kasir-geprek.vercel.app") ||
     origin.includes("kasir-obe.vercel.app") ||
+    origin.includes("appassets.androidplatform.net") ||
     origin.includes("localhost") ||
     origin.includes("127.0.0.1");
 

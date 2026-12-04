@@ -16,10 +16,20 @@
   <title>Kasir OBE</title>
   <script>
     window.deferredPwaPrompt = null;
-    if ("serviceWorker" in navigator) {
+    window.isKasirApkEnv = function () {
+      try {
+        return window.__KASIR_APK__ === true ||
+          (navigator.userAgent && navigator.userAgent.indexOf("KasirOBE-APK") !== -1) ||
+          (window.location && window.location.hostname === "appassets.androidplatform.net");
+      } catch (e) {
+        return false;
+      }
+    };
+    if ("serviceWorker" in navigator && !window.isKasirApkEnv()) {
       navigator.serviceWorker.register("sw.js").catch(function () { });
     }
     window.addEventListener("beforeinstallprompt", function (e) {
+      if (window.isKasirApkEnv()) return;
       e.preventDefault();
       window.deferredPwaPrompt = e;
       var btn = document.getElementById("btnInstallPwa");
@@ -28,6 +38,7 @@
   </script>
   <style>
     :root {
+      --app-height: 100vh;
       --app-height: 100dvh;
       --bg-canvas: #F6F4F0;
       --bg-card: #FFFFFF;
@@ -2757,7 +2768,7 @@
     const PUSH_TOPIC = "geprek_sync_AKfycbxcujp0SqlErsNDAs9V";
     const APP_TOKEN = "obe_sec_8f92a1c4e7b3d605";
 
-    if ("serviceWorker" in navigator) {
+    if ("serviceWorker" in navigator && !(window.isKasirApkEnv && window.isKasirApkEnv())) {
       navigator.serviceWorker.register("sw.js").catch(() => { });
     }
 
@@ -4265,7 +4276,9 @@
       try {
         // 1. Coba panggil Vercel Serverless Function (/api/scan-nota) yang aman dengan GEMINI_API_KEY di .env
         try {
-          const scanNotaUrl = (window.location && window.location.origin && window.location.origin.startsWith("http"))
+          const isApkOrigin = (window.isKasirApkEnv && window.isKasirApkEnv()) ||
+            (window.location && window.location.hostname === "appassets.androidplatform.net");
+          const scanNotaUrl = (!isApkOrigin && window.location && window.location.origin && window.location.origin.startsWith("http"))
             ? window.location.origin + "/api/scan-nota"
             : "https://aplikasi-kasir-geprek.vercel.app/api/scan-nota";
           const apiRes = await fetch(scanNotaUrl, {
@@ -5715,9 +5728,13 @@
       }
     }, 8000);
 
-    // Penanganan Install PWA di HP Lain
+    // Penanganan Install PWA & Fallback Download APK Android
+    const APK_DOWNLOAD_URL = "https://github.com/devandika/Kasir-OBE/releases/latest/download/Kasir-OBE.apk";
+
     function isRunningStandalone() {
-      return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+      return (window.isKasirApkEnv && window.isKasirApkEnv()) ||
+        window.matchMedia("(display-mode: standalone)").matches ||
+        window.navigator.standalone === true;
     }
 
     if (isRunningStandalone()) {
@@ -5742,7 +5759,7 @@
 
       // Tunggu hingga prompt native tersedia jika browser sedang proses inisialisasi
       if (!window.deferredPwaPrompt) {
-        for (let i = 0; i < 25; i++) {
+        for (let i = 0; i < 15; i++) {
           await new Promise(r => setTimeout(r, 100));
           if (window.deferredPwaPrompt) break;
         }
@@ -5756,19 +5773,26 @@
             window.deferredPwaPrompt = null;
             if (btn) btn.classList.add("hidden");
           } else {
-            showToast("Gagal menginstall");
+            showToast("Install PWA dibatalkan");
           }
         } catch (err) {
-          showToast("Gagal menginstall");
+          showToast("Gagal menginstall PWA");
         } finally {
           if (btn) btn.disabled = false;
         }
         return;
       }
 
-      // Jika sistem atau browser tidak memicu dialog instalasi
+      // Fallback untuk HP/browser yang tidak mendukung instalasi PWA: tawarkan download APK offline-first
       if (btn) btn.disabled = false;
-      showToast("Gagal menginstall");
+      const mauDownloadApk = window.confirm(
+        "Browser HP ini tidak mendukung install PWA langsung.\n\n" +
+        "Download aplikasi versi Android (.apk) agar bisa dibuka 100% offline?"
+      );
+      if (mauDownloadApk) {
+        showToast("Mengunduh Kasir-OBE.apk...");
+        window.open(APK_DOWNLOAD_URL, "_blank", "noopener") || (window.location.href = APK_DOWNLOAD_URL);
+      }
     }
 
     document.getElementById("btnInstallPwa").onclick = triggerPwaInstallFlow;
