@@ -998,6 +998,39 @@
       padding-top: 6px;
     }
 
+    @media (max-height: 500px) and (orientation: landscape) {
+      .topbar-inner {
+        padding-top: 8px;
+        padding-bottom: 8px;
+      }
+
+      .brand-mark {
+        width: 36px;
+        height: 36px;
+      }
+
+      .brand-title {
+        font-size: 18px;
+      }
+
+      .workspace {
+        padding-top: 12px;
+        gap: 14px;
+      }
+
+      .chart-box {
+        height: 230px;
+      }
+
+      .chart-box.tall-donut {
+        height: 250px;
+      }
+
+      .chart-box.compact {
+        height: 210px;
+      }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       *,
       *::before,
@@ -1282,6 +1315,13 @@
   </main>
 
   <script>
+    // Unlock orientation on Dashboard so mobile devices can rotate freely to landscape
+    try {
+      if (screen.orientation && typeof screen.orientation.unlock === "function") {
+        screen.orientation.unlock();
+      }
+    } catch (e) { }
+
     // Apply Plus Jakarta Sans globally + Mobile Touch Scrubbing
     // Disable ONLY initial geometry build animations (rising bars/lines & spinning donut)
     // while preserving 100% native smooth tooltip gliding & hover transitions!

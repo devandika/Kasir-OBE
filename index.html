@@ -28,6 +28,17 @@
     if ("serviceWorker" in navigator && !window.isKasirApkEnv()) {
       navigator.serviceWorker.register("sw.js").catch(function () { });
     }
+    function lockKasirPortrait() {
+      try {
+        if (screen.orientation && typeof screen.orientation.lock === "function") {
+          screen.orientation.lock("portrait").catch(function () { });
+        }
+      } catch (e) { }
+    }
+    lockKasirPortrait();
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "visible") lockKasirPortrait();
+    });
     window.addEventListener("beforeinstallprompt", function (e) {
       if (window.isKasirApkEnv()) return;
       e.preventDefault();

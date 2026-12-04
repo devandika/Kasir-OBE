@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
@@ -155,11 +156,17 @@ class MainActivity : AppCompatActivity() {
 
             override fun onPageFinished(view: WebView, url: String?) {
                 super.onPageFinished(view, url)
+                updateOrientationForUrl(url)
                 val safeVer = BuildConfig.VERSION_NAME.replace("\"", "")
                 view.evaluateJavascript(
                     "window.__KASIR_APK__ = true; window.__KASIR_APK_VERSION__ = \"$safeVer\"; if (window.checkApkUpdateIfOnline) window.checkApkUpdateIfOnline();",
                     null
                 )
+            }
+
+            override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+                super.doUpdateVisitedHistory(view, url, isReload)
+                updateOrientationForUrl(url)
             }
         }
 
@@ -218,6 +225,15 @@ class MainActivity : AppCompatActivity() {
             webView.restoreState(savedInstanceState)
         } else {
             webView.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
+        }
+    }
+
+    private fun updateOrientationForUrl(url: String?) {
+        val isDashboard = url?.contains("dashboard.html", ignoreCase = true) == true
+        requestedOrientation = if (isDashboard) {
+            ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }
     }
 
