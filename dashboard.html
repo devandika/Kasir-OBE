@@ -998,15 +998,267 @@
       padding-top: 6px;
     }
 
-    @media (max-height: 500px) and (orientation: landscape) {
+    /* Responsive Polish: Mobile Portrait (< 640px) */
+    @media (max-width: 639px) {
       .topbar-inner {
-        padding-top: 8px;
-        padding-bottom: 8px;
+        padding: 10px 14px;
+        gap: 10px;
+        flex-wrap: nowrap;
+      }
+
+      .brand {
+        gap: 9px;
       }
 
       .brand-mark {
         width: 36px;
         height: 36px;
+        font-size: 13px;
+        border-radius: 9px;
+      }
+
+      .brand-title {
+        font-size: 16.5px;
+      }
+
+      .brand-status {
+        font-size: 12px;
+      }
+
+      .topbar-actions {
+        gap: 8px;
+      }
+
+      .btn-refresh {
+        width: 38px;
+        height: 38px;
+      }
+
+      .btn-kasir {
+        width: auto;
+        min-width: 82px;
+        height: 38px;
+        padding: 0 12px;
+        font-size: 13.5px;
+      }
+
+      .workspace {
+        padding: 14px 14px 40px;
+        gap: 14px;
+      }
+
+      .filter-toolbar {
+        gap: 10px;
+      }
+
+      .period-group {
+        width: 100%;
+      }
+
+      .period-btn {
+        width: 82px;
+        height: 36px;
+        font-size: 13.5px;
+      }
+
+      .date-picker-bar {
+        width: 100%;
+        padding: 6px 10px;
+        gap: 6px;
+        min-height: 44px;
+        flex-wrap: nowrap;
+      }
+
+      .date-label {
+        display: none;
+      }
+
+      .date-input {
+        width: auto;
+        flex: 1 1 0;
+        min-width: 0;
+        height: 36px;
+        padding: 0 8px;
+        font-size: 13.5px;
+      }
+
+      .grid-12 {
+        gap: 12px;
+      }
+
+      .kpi-card {
+        min-height: 134px;
+        padding: 14px 16px;
+        grid-template-rows: 26px 1fr 26px;
+      }
+
+      .kpi-label {
+        font-size: 14px;
+      }
+
+      .kpi-value {
+        font-size: 24px;
+      }
+
+      .kpi-delta-fixed {
+        width: 92px;
+        height: 24px;
+        font-size: 12.5px;
+      }
+
+      .kpi-trend-svg {
+        width: 74px;
+        height: 34px;
+      }
+
+      .kpi-trend-svg svg {
+        width: 74px;
+        height: 34px;
+      }
+
+      .net-cash-breakdown {
+        font-size: 12.5px;
+        gap: 10px;
+      }
+
+      .panel {
+        padding: 16px 14px;
+        gap: 12px;
+      }
+
+      .panel-title {
+        font-size: 17px;
+      }
+
+      .mini-switch {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .mini-switch-btn {
+        width: 100%;
+        height: 36px;
+        font-size: 13.5px;
+      }
+
+      .commodity-select {
+        width: 100%;
+        height: 40px;
+        font-size: 14px;
+      }
+
+      .inline-tab {
+        font-size: 14px;
+        min-height: 36px;
+      }
+
+      .price-summary-strip {
+        padding: 12px;
+        gap: 10px;
+      }
+
+      .pstat-item {
+        flex-direction: row;
+        align-items: baseline;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 4px 10px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid var(--border-soft);
+      }
+
+      .pstat-item:last-child {
+        padding-bottom: 0;
+        border-bottom: none;
+      }
+
+      .pstat-val {
+        font-size: 16.5px;
+      }
+
+      .pstat-date {
+        font-size: 12.5px;
+        width: 100%;
+      }
+
+      .chart-box {
+        height: 250px;
+      }
+
+      .chart-box.tall-donut {
+        height: 270px;
+      }
+
+      .chart-box.compact {
+        height: 230px;
+      }
+
+      .lb-row {
+        grid-template-columns: 34px minmax(0, 1fr) auto;
+        gap: 8px;
+        padding: 10px 2px;
+      }
+
+      .lb-rank {
+        width: 32px;
+        font-size: 14.5px;
+      }
+
+      .lb-rank.rank-1 { font-size: 16.5px; }
+      .lb-rank.rank-2,
+      .lb-rank.rank-3 { font-size: 15.5px; }
+
+      .lb-name {
+        font-size: 14.5px;
+      }
+
+      .lb-qty {
+        font-size: 14.5px;
+      }
+
+      .lb-share {
+        font-size: 12px;
+      }
+
+      .search-input {
+        width: 100%;
+        height: 40px;
+        font-size: 14px;
+      }
+
+      .data-table {
+        font-size: 13.5px;
+      }
+
+      .data-table thead th,
+      .data-table td {
+        padding: 10px 10px;
+      }
+    }
+
+    /* Mobile Landscape: Never cramped, full vertical scrolling, topbar unsticks for max chart room */
+    @media (max-height: 520px) and (orientation: landscape) {
+      html,
+      body {
+        height: auto;
+        min-height: 100%;
+        overflow-y: auto;
+        overflow-x: clip;
+      }
+
+      .topbar {
+        position: static;
+      }
+
+      .topbar-inner {
+        padding: 10px 18px;
+      }
+
+      .brand-mark {
+        width: 36px;
+        height: 36px;
+        font-size: 13px;
       }
 
       .brand-title {
@@ -1014,20 +1266,24 @@
       }
 
       .workspace {
-        padding-top: 12px;
-        gap: 14px;
+        padding: 14px 18px 40px;
+        gap: 16px;
       }
 
       .chart-box {
-        height: 230px;
+        height: 265px;
       }
 
       .chart-box.tall-donut {
-        height: 250px;
+        height: 280px;
       }
 
       .chart-box.compact {
-        height: 210px;
+        height: 245px;
+      }
+
+      .table-scroll-box {
+        max-height: 420px;
       }
     }
 
@@ -1065,7 +1321,7 @@
             <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
           </svg>
         </button>
-        <a href="index.html" class="btn-kasir">Kembali ke Kasir</a>
+        <a href="index.html" class="btn-kasir">Ke Kasir</a>
       </div>
     </div>
   </header>
@@ -1449,17 +1705,18 @@
         const cx = firstArc.x;
         const cy = firstArc.y;
         const outerR = firstArc.outerRadius;
+        const isNarrow = width < 380;
 
         ctx.save();
         // Center Total Porsi (rendered behind tooltip)
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillStyle = "#18181B";
-        ctx.font = `800 25px ${APP_FONT}`;
-        ctx.fillText(fmtNum(total), cx, cy - 8);
+        ctx.font = `800 ${isNarrow ? 20 : 25}px ${APP_FONT}`;
+        ctx.fillText(fmtNum(total), cx, cy - (isNarrow ? 6 : 8));
         ctx.fillStyle = "#71717A";
-        ctx.font = `600 13.5px ${APP_FONT}`;
-        ctx.fillText("porsi", cx, cy + 14);
+        ctx.font = `600 ${isNarrow ? 11.5 : 13.5}px ${APP_FONT}`;
+        ctx.fillText("porsi", cx, cy + (isNarrow ? 11 : 14));
 
         // Build callout items split left & right
         const items = [];
@@ -1471,7 +1728,7 @@
           const sin = Math.sin(midAngle);
           const isRight = cos >= 0;
           const pct = Math.round((val / total) * 100);
-          const radialOut = outerR + 14;
+          const radialOut = outerR + (isNarrow ? 10 : 14);
           items.push({
             color: dataset.backgroundColor[i],
             label: labels[i],
@@ -1485,9 +1742,9 @@
         });
 
         // Anti-overlap pass per side
-        const minGap = 32;
-        const minY = 20;
-        const maxY = height - 20;
+        const minGap = isNarrow ? 26 : 32;
+        const minY = 18;
+        const maxY = height - 18;
 
         [true, false].forEach((sideRight) => {
           const side = items.filter((it) => it.isRight === sideRight).sort((a, b) => a.yLabel - b.yLabel);
@@ -1507,11 +1764,14 @@
         });
 
         // Draw leader lines & crisp labels
+        const sidePad = isNarrow ? 76 : 104;
         items.forEach((it) => {
-          const edgeX = it.isRight ? Math.min(width - 104, cx + outerR + 24) : Math.max(104, cx - outerR - 24);
+          const edgeX = it.isRight
+            ? Math.min(width - sidePad, cx + outerR + (isNarrow ? 16 : 24))
+            : Math.max(sidePad, cx - outerR - (isNarrow ? 16 : 24));
 
           ctx.beginPath();
-          ctx.arc(it.x0, it.y0, 2.8, 0, Math.PI * 2);
+          ctx.arc(it.x0, it.y0, isNarrow ? 2.2 : 2.8, 0, Math.PI * 2);
           ctx.fillStyle = it.color;
           ctx.fill();
 
@@ -1520,19 +1780,19 @@
           ctx.lineTo(it.x1, it.yLabel);
           ctx.lineTo(edgeX, it.yLabel);
           ctx.strokeStyle = it.color;
-          ctx.lineWidth = 1.5;
+          ctx.lineWidth = isNarrow ? 1.25 : 1.5;
           ctx.stroke();
 
-          const textX = it.isRight ? edgeX + 6 : edgeX - 6;
+          const textX = it.isRight ? edgeX + 5 : edgeX - 5;
           ctx.textAlign = it.isRight ? "left" : "right";
           ctx.textBaseline = "middle";
           ctx.fillStyle = "#18181B";
-          ctx.font = `700 13px ${APP_FONT}`;
-          ctx.fillText(it.label, textX, it.yLabel - 7);
+          ctx.font = `700 ${isNarrow ? 11 : 13}px ${APP_FONT}`;
+          ctx.fillText(it.label, textX, it.yLabel - 6);
 
           ctx.fillStyle = "#52525B";
-          ctx.font = `600 12.5px ${APP_FONT}`;
-          ctx.fillText(`${it.pct}%`, textX, it.yLabel + 9);
+          ctx.font = `600 ${isNarrow ? 10.5 : 12.5}px ${APP_FONT}`;
+          ctx.fillText(`${it.pct}%`, textX, it.yLabel + 8);
         });
 
         ctx.restore();
@@ -2279,6 +2539,7 @@
         container.innerHTML = `<canvas id="ayamDonutChart"></canvas>`;
       }
       const ctx = document.getElementById("ayamDonutChart").getContext("2d");
+      const isNarrowDonut = (container.clientWidth || window.innerWidth) < 380;
 
       charts.ayamDonut = new Chart(ctx, {
         type: "doughnut",
@@ -2298,7 +2559,9 @@
           maintainAspectRatio: false,
           cutout: "58%",
           layout: {
-            padding: { top: 28, bottom: 28, left: 108, right: 108 }
+            padding: isNarrowDonut
+              ? { top: 22, bottom: 22, left: 78, right: 78 }
+              : { top: 28, bottom: 28, left: 108, right: 108 }
           },
           plugins: {
             legend: { display: false },
