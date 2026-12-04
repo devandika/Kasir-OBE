@@ -126,7 +126,7 @@ class MainActivity : AppCompatActivity() {
             mediaPlaybackRequiresUserGesture = false
             cacheMode = WebSettings.LOAD_DEFAULT
             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-            userAgentString = "$userAgentString KasirOBE-APK/1.0"
+            userAgentString = "$userAgentString KasirOBE-APK/${BuildConfig.VERSION_NAME}"
         }
 
         webView.webViewClient = object : WebViewClient() {
@@ -155,7 +155,11 @@ class MainActivity : AppCompatActivity() {
 
             override fun onPageFinished(view: WebView, url: String?) {
                 super.onPageFinished(view, url)
-                view.evaluateJavascript("window.__KASIR_APK__ = true;", null)
+                val safeVer = BuildConfig.VERSION_NAME.replace("\"", "")
+                view.evaluateJavascript(
+                    "window.__KASIR_APK__ = true; window.__KASIR_APK_VERSION__ = \"$safeVer\"; if (window.checkApkUpdateIfOnline) window.checkApkUpdateIfOnline();",
+                    null
+                )
             }
         }
 

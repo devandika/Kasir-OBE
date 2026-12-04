@@ -2032,6 +2032,91 @@
       text-align: left;
     }
 
+    /* Notifikasi Update APK Mengambang di Atas */
+    .apk-update-banner {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translate(-50%, 0) scale(1);
+      width: calc(100% - 24px);
+      max-width: 390px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px 10px 14px;
+      border-radius: 16px;
+      background: rgba(24, 24, 27, 0.96);
+      color: #FFFFFF;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.34);
+      z-index: 1070;
+      opacity: 1;
+      transition: opacity 0.24s var(--spring), transform 0.34s var(--spring);
+    }
+
+    .apk-update-banner.hidden {
+      opacity: 0;
+      transform: translate(-50%, -140%) scale(0.95);
+      pointer-events: none;
+    }
+
+    .apk-update-info {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+
+    .apk-update-title {
+      font-size: 13px;
+      font-weight: 800;
+      line-height: 1.25;
+      color: #FFFFFF;
+    }
+
+    .apk-update-sub {
+      font-size: 11px;
+      font-weight: 500;
+      color: #D4D4D8;
+    }
+
+    .apk-update-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .apk-update-btn {
+      border: none;
+      background: var(--accent);
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 7px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    .apk-update-close {
+      border: none;
+      background: rgba(255, 255, 255, 0.14);
+      color: #FFFFFF;
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
     .scan-modal-backdrop {
       position: absolute;
       inset: 0;
@@ -2225,6 +2310,17 @@
     <div id="sheetSyncToast" class="sheet-sync-toast is-success hidden" role="status" aria-live="polite">
       <span id="sheetSyncIcon" class="sheet-sync-icon" aria-hidden="true">✓</span>
       <span id="sheetSyncText" class="sheet-sync-text"></span>
+    </div>
+
+    <div id="apkUpdateBanner" class="apk-update-banner hidden" role="region" aria-label="Notifikasi Update Aplikasi">
+      <div class="apk-update-info">
+        <span id="apkUpdateTitle" class="apk-update-title">Update aplikasi tersedia</span>
+        <span class="apk-update-sub">Ketuk Update untuk unduh versi terbaru</span>
+      </div>
+      <div class="apk-update-actions">
+        <button type="button" id="btnApkUpdateDownload" class="apk-update-btn">Update</button>
+        <button type="button" id="btnApkUpdateClose" class="apk-update-close" aria-label="Tutup">&times;</button>
+      </div>
     </div>
 
     <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display: none;" />
@@ -5730,6 +5826,97 @@
 
     // Penanganan Install PWA & Fallback Download APK Android
     const APK_DOWNLOAD_URL = "https://github.com/devandika/Kasir-OBE/releases/latest/download/Kasir-OBE.apk";
+    const APK_LATEST_RELEASE_API = "https://api.github.com/repos/devandika/Kasir-OBE/releases/latest";
+    let apkUpdateCheckedOnce = false;
+    let apkUpdateDismissedVersion = null;
+    let apkUpdateDownloadTarget = APK_DOWNLOAD_URL;
+
+    function getCurrentApkVersion() {
+      if (window.__KASIR_APK_VERSION__) return String(window.__KASIR_APK_VERSION__).trim();
+      const uaMatch = (navigator.userAgent || "").match(/KasirOBE-APK\/([0-9]+(?:\.[0-9]+)*)/i);
+      return uaMatch ? uaMatch[1] : null;
+    }
+
+    function compareSemver(a, b) {
+      const pa = String(a || "").replace(/^v/i, "").split(".").map(n => parseInt(n, 10) || 0);
+      const pb = String(b || "").replace(/^v/i, "").split(".").map(n => parseInt(n, 10) || 0);
+      const len = Math.max(pa.length, pb.length);
+      for (let i = 0; i < len; i++) {
+        const diff = (pa[i] || 0) - (pb[i] || 0);
+        if (diff !== 0) return diff;
+      }
+      return 0;
+    }
+
+    function showApkUpdateBanner(latestVersion, downloadUrl) {
+      if (apkUpdateDismissedVersion === latestVersion) return;
+      const banner = document.getElementById("apkUpdateBanner");
+      const titleEl = document.getElementById("apkUpdateTitle");
+      if (!banner || !titleEl) return;
+      apkUpdateDownloadTarget = downloadUrl || APK_DOWNLOAD_URL;
+      titleEl.textContent = `Update v${String(latestVersion).replace(/^v/i, "")} tersedia`;
+      banner.classList.remove("hidden");
+    }
+
+    async function checkApkUpdateIfOnline(force = false) {
+      if (!(window.isKasirApkEnv && window.isKasirApkEnv())) return;
+      if (!navigator.onLine) return;
+      if (apkUpdateCheckedOnce && !force) return;
+
+      const currentVersion = getCurrentApkVersion();
+      if (!currentVersion) return;
+      apkUpdateCheckedOnce = true;
+
+      try {
+        const resp = await fetch(APK_LATEST_RELEASE_API, {
+          headers: { "Accept": "application/vnd.github+json" },
+          cache: "no-store"
+        });
+        if (!resp.ok) {
+          apkUpdateCheckedOnce = false;
+          return;
+        }
+        const data = await resp.json();
+        const latestTag = String((data && data.tag_name) || "").trim();
+        if (!latestTag) return;
+
+        if (compareSemver(latestTag, currentVersion) > 0) {
+          const apkAsset = Array.isArray(data.assets)
+            ? data.assets.find(a => a && typeof a.browser_download_url === "string" && a.browser_download_url.toLowerCase().endsWith(".apk"))
+            : null;
+          showApkUpdateBanner(latestTag, (apkAsset && apkAsset.browser_download_url) || APK_DOWNLOAD_URL);
+        }
+      } catch (err) {
+        apkUpdateCheckedOnce = false;
+      }
+    }
+    window.checkApkUpdateIfOnline = checkApkUpdateIfOnline;
+
+    const btnApkUpdateDownload = document.getElementById("btnApkUpdateDownload");
+    if (btnApkUpdateDownload) {
+      btnApkUpdateDownload.onclick = () => {
+        showToast("Membuka unduhan update...");
+        window.location.href = apkUpdateDownloadTarget || APK_DOWNLOAD_URL;
+      };
+    }
+
+    const btnApkUpdateClose = document.getElementById("btnApkUpdateClose");
+    if (btnApkUpdateClose) {
+      btnApkUpdateClose.onclick = () => {
+        const banner = document.getElementById("apkUpdateBanner");
+        const titleEl = document.getElementById("apkUpdateTitle");
+        if (titleEl) {
+          const m = titleEl.textContent.match(/v([0-9]+(?:\.[0-9]+)*)/i);
+          if (m) apkUpdateDismissedVersion = "v" + m[1];
+        }
+        if (banner) banner.classList.add("hidden");
+      };
+    }
+
+    window.addEventListener("online", () => {
+      if (!apkUpdateCheckedOnce) checkApkUpdateIfOnline();
+    });
+    setTimeout(() => checkApkUpdateIfOnline(), 2500);
 
     function isRunningStandalone() {
       return (window.isKasirApkEnv && window.isKasirApkEnv()) ||
