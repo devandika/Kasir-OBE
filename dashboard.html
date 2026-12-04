@@ -2840,7 +2840,7 @@
         return `
           <tr>
             <td class="tbl-item-name">${escapeHtml(item.name)}</td>
-            <td class="num">${item.count}x</td>
+            <td class="num">${fmtNum(item.count)}</td>
             <td class="num">${hasUnit ? `${fmtDec(item.totalQty)} ${escapeHtml(item.unit)}` : "-"}</td>
             <td class="num">${hasUnit ? `${fmtRp(avgUnit)}/${escapeHtml(item.unit)}` : "-"}</td>
             <td class="num tbl-amt">${fmtRp(item.totalSpend)}</td>
