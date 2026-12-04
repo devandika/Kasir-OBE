@@ -266,6 +266,16 @@
       display: none !important;
     }
 
+    .header-dash-btn {
+      text-decoration: none;
+      color: var(--accent);
+      cursor: pointer;
+    }
+
+    .header-dash-btn:active {
+      transform: scale(0.95);
+    }
+
     .cust-count-num {
       font-size: 18px;
       font-weight: 800;
@@ -2345,10 +2355,19 @@
         </div>
       </div>
 
-      <!-- Kotak Angka Total Pelanggan (Khusus Tab Ayam) -->
+      <!-- Kotak Angka Total Pelanggan (Khusus Tab Ayam & Sempol) -->
       <div id="headerCustomerCounter" class="header-cust-box hidden" aria-label="Total Pelanggan">
         <span id="custCountValue" class="cust-count-num">0</span>
       </div>
+
+      <!-- Shortcut Dashboard (Khusus Tab Keuangan) -->
+      <a id="headerDashboardBtn" href="dashboard.html" class="header-cust-box header-dash-btn" aria-label="Buka Dashboard Keuangan" title="Buka Dashboard Keuangan">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 3v18h18"></path>
+          <polyline points="7 15 11 10 15 13 20 7"></polyline>
+          <polyline points="16 7 20 7 20 11"></polyline>
+        </svg>
+      </a>
 
       <div class="header-right">
         <input type="date" id="datePicker" class="date-input" aria-label="Pilih Tanggal Transaksi" />
@@ -6011,6 +6030,14 @@
         custBox.classList.toggle("hidden", isKeuangan);
         if (!isKeuangan) {
           updateCustomerCounterUI();
+        }
+      }
+
+      const dashBtn = document.getElementById("headerDashboardBtn");
+      if (dashBtn) {
+        dashBtn.classList.toggle("hidden", !isKeuangan);
+        if (window.isKasirApkEnv && window.isKasirApkEnv()) {
+          dashBtn.setAttribute("href", "https://aplikasi-kasir-geprek.vercel.app/dashboard.html");
         }
       }
 

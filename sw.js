@@ -1,7 +1,8 @@
-const CACHE_NAME = "kasir-obe-v42";
+const CACHE_NAME = "kasir-obe-v43";
 const CORE_ASSETS = [
   "./",
   "./index.html",
+  "./dashboard.html",
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png"

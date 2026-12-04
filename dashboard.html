@@ -1,0 +1,2988 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#18181B" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <title>Dashboard Kasir OBE</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg-canvas: #F6F4F0;
+      --bg-card: #FFFFFF;
+      --bg-subtle: #EAE6DF;
+      --bg-hover: #F2EFE9;
+      --text-main: #18181B;
+      --text-muted: #52525B;
+      --text-tertiary: #71717A;
+      --accent: #C2410C;
+      --accent-soft: #FFEDD5;
+      --sempol: #0369A1;
+      --sempol-soft: #E0F2FE;
+      --amber: #D97706;
+      --inc-strong: #15803D;
+      --exp-text: #7F1D1D;
+      --exp-strong: #B91C1C;
+      --footer-bg: #18181B;
+      --footer-muted: #A1A1AA;
+      --border: #DFDBD2;
+      --border-soft: #ECE8DF;
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+      --font: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      width: 100%;
+      overflow-x: clip;
+      font-family: var(--font);
+      background: var(--bg-canvas);
+      color: var(--text-main);
+      font-size: 16px;
+      line-height: 1.48;
+      font-variant-numeric: tabular-nums;
+      caret-color: var(--accent);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    ::selection {
+      background: var(--accent-soft);
+      color: var(--text-main);
+    }
+
+    button,
+    input,
+    select,
+    a {
+      font-family: inherit;
+      transition-property: transform, background-color, border-color, color, opacity;
+      transition-duration: 160ms;
+      transition-timing-function: var(--ease-out);
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    a:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Sticky Topbar (Single Translucent Layer) */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      width: 100%;
+      padding: 14px clamp(16px, 2.2vw, 32px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 44px;
+      height: 44px;
+      border-radius: 11px;
+      background: var(--accent);
+      color: #FFFFFF;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 15px;
+      letter-spacing: -0.02em;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+      color: var(--text-main);
+      text-wrap: balance;
+    }
+
+    .brand-status {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-top: 2px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--amber);
+      flex-shrink: 0;
+    }
+
+    .status-dot.live { background: #16A34A; }
+    .status-dot.error { background: #DC2626; }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .btn-refresh {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-main);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .btn-refresh:hover {
+        background: var(--bg-subtle);
+      }
+    }
+
+    .btn-refresh.spinning svg {
+      animation: spinDash 0.8s linear infinite;
+    }
+
+    @keyframes spinDash {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .sync-alert {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: 1px solid #FCA5A5;
+      background: #FEE2E2;
+      color: #7F1D1D;
+      font-size: 14px;
+      font-weight: 600;
+      flex-wrap: wrap;
+    }
+
+    .sync-alert.show {
+      display: flex;
+    }
+
+    .btn-retry {
+      border: 1px solid #B91C1C;
+      background: #B91C1C;
+      color: #FFFFFF;
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-kasir {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 164px;
+      height: 44px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-main);
+      text-decoration: none;
+      font-size: 15px;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .btn-kasir:hover {
+        background: var(--bg-subtle);
+      }
+    }
+
+    /* Full-Width 16:9 Workspace */
+    .workspace {
+      width: 100%;
+      padding: 20px clamp(16px, 2.2vw, 32px) 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Filter Toolbar (Fixed-Size Segmented Buttons + Always-Open Date Inputs) */
+    .filter-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .period-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      background: var(--bg-subtle);
+      border-radius: 12px;
+      overflow-x: auto;
+      max-width: 100%;
+      scrollbar-width: none;
+    }
+
+    .period-group::-webkit-scrollbar {
+      display: none;
+    }
+
+    .period-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      width: 92px;
+      height: 40px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .period-btn:hover:not(.active) {
+        color: var(--text-main);
+        background: rgba(255, 255, 255, 0.55);
+      }
+    }
+
+    .period-btn.active {
+      background: var(--bg-card);
+      color: var(--text-main);
+      box-shadow: 0 1px 3px rgba(24, 24, 27, 0.1);
+    }
+
+    .date-picker-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 4px 14px;
+      min-height: 48px;
+      flex-wrap: wrap;
+    }
+
+    .date-label {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-tertiary);
+      white-space: nowrap;
+    }
+
+    .date-input {
+      border: 1px solid transparent;
+      background: var(--bg-canvas);
+      color: var(--text-main);
+      width: 158px;
+      height: 38px;
+      padding: 0 10px;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .date-input:hover {
+      border-color: var(--border);
+    }
+
+    .date-sep {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-tertiary);
+    }
+
+    /* 12-Column Responsive Grid */
+    .grid-12 {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    /* Row 2: 4 Pixel-Aligned Finance Hero KPI Cards */
+    .kpi-card {
+      grid-column: span 12;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 20px;
+      min-height: 152px;
+      display: grid;
+      grid-template-rows: 28px 1fr 30px;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      box-shadow: 0 1px 2px rgba(24, 24, 27, 0.04);
+    }
+
+    .kpi-card.primary-dark {
+      background: var(--footer-bg);
+      border-color: var(--footer-bg);
+      color: #FFFFFF;
+      box-shadow: 0 6px 18px rgba(24, 24, 27, 0.14);
+    }
+
+    @media (min-width: 640px) {
+      .kpi-card { grid-column: span 6; }
+    }
+
+    @media (min-width: 1180px) {
+      .kpi-card { grid-column: span 3; }
+    }
+
+    .kpi-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      height: 28px;
+    }
+
+    .kpi-label {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .kpi-card.primary-dark .kpi-label {
+      color: #D4D4D8;
+    }
+
+    /* Dead-Center Middle Row: Value on Left, Optional Slanted Trend SVG on Right */
+    .kpi-mid-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .kpi-value {
+      font-size: clamp(25px, 2.05vw, 31px);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+      color: var(--text-main);
+      white-space: nowrap;
+    }
+
+    .kpi-card.primary-dark .kpi-value {
+      color: #FFFFFF;
+    }
+
+    .kpi-value.expense {
+      color: var(--exp-text);
+    }
+
+    .kpi-delta-fixed {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 104px;
+      height: 26px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+      background: var(--bg-subtle);
+      color: var(--text-main);
+    }
+
+    .kpi-delta-fixed.up {
+      background: #DCFCE7;
+      color: #14532D;
+    }
+
+    .kpi-delta-fixed.down {
+      background: #FEE2E2;
+      color: #7F1D1D;
+    }
+
+    .kpi-card.primary-dark .kpi-delta-fixed.up {
+      background: rgba(34, 197, 94, 0.2);
+      color: #86EFAC;
+    }
+
+    .kpi-card.primary-dark .kpi-delta-fixed.down {
+      background: rgba(239, 68, 68, 0.22);
+      color: #FCA5A5;
+    }
+
+    .kpi-trend-svg {
+      width: 92px;
+      height: 40px;
+      flex-shrink: 0;
+      display: block;
+    }
+
+    .kpi-bottom-slot {
+      height: 30px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+    }
+
+    .net-cash-breakdown {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 14px;
+      font-size: 13.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .net-in {
+      color: #4ADE80;
+    }
+
+    .net-out {
+      color: #FCA5A5;
+    }
+
+    /* Stacked Proportion Visual Bar (Ayam vs Sempol) */
+    .split-bar-block {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .split-bar-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      overflow: hidden;
+      display: flex;
+    }
+
+    .split-seg-ayam {
+      background: var(--accent);
+      height: 100%;
+      transition: width 260ms var(--ease-out);
+    }
+
+    .split-seg-sempol {
+      background: var(--sempol);
+      height: 100%;
+      transition: width 260ms var(--ease-out);
+    }
+
+    .split-bar-labels {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      gap: 8px;
+    }
+
+    .dot-inline {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    /* Panels */
+    .panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .span-12,
+    .span-8,
+    .span-7,
+    .span-6,
+    .span-5,
+    .span-4 {
+      grid-column: span 12;
+    }
+
+    @media (min-width: 1024px) {
+      .span-8 { grid-column: span 8; }
+      .span-7 { grid-column: span 7; }
+      .span-6 { grid-column: span 6; }
+      .span-5 { grid-column: span 5; }
+      .span-4 { grid-column: span 4; }
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .panel-title {
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-main);
+      text-wrap: balance;
+    }
+
+    .inline-legend-pair {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    /* Fixed-Size Segment Switch */
+    .mini-switch {
+      display: inline-flex;
+      padding: 4px;
+      background: var(--bg-subtle);
+      border-radius: 10px;
+      gap: 4px;
+    }
+
+    .mini-switch-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      width: 148px;
+      height: 36px;
+      border-radius: 7px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    .mini-switch-btn.active {
+      background: var(--bg-card);
+      color: var(--text-main);
+      box-shadow: 0 1px 2px rgba(24, 24, 27, 0.08);
+    }
+
+    /* Underline Tabs */
+    .inline-tabs {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      border-bottom: 1px solid var(--border-soft);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .inline-tabs::-webkit-scrollbar {
+      display: none;
+    }
+
+    .inline-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-tertiary);
+      font-size: 15px;
+      font-weight: 600;
+      padding: 6px 2px 10px;
+      border-bottom: 2px solid transparent;
+      cursor: pointer;
+      white-space: nowrap;
+      min-height: 40px;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .inline-tab:hover:not(.active) {
+        color: var(--text-main);
+      }
+    }
+
+    .inline-tab.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+      font-weight: 700;
+    }
+
+    /* Chart Boxes */
+    .chart-box {
+      position: relative;
+      width: 100%;
+      height: 310px;
+    }
+
+    .chart-box.tall-donut {
+      height: 320px;
+    }
+
+    .chart-box.compact {
+      height: 255px;
+    }
+
+    /* Raw Material Controls & Min/Max Strip */
+    .commodity-select {
+      width: 240px;
+      max-width: 100%;
+      height: 42px;
+      padding: 0 28px 0 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background-color: var(--bg-canvas);
+      color: var(--text-main);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .commodity-select option {
+      color: #18181B;
+      font-weight: 600;
+    }
+
+    .commodity-select option:disabled {
+      color: #A1A1AA;
+      font-weight: 500;
+    }
+
+    .inline-tab:disabled {
+      color: #A1A1AA;
+      cursor: not-allowed;
+      opacity: 0.65;
+    }
+
+    .price-summary-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      padding: 14px 16px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+    }
+
+    @media (max-width: 600px) {
+      .price-summary-strip {
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+    }
+
+    .pstat-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .pstat-label {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-tertiary);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .pstat-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+
+    .pstat-val {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-main);
+    }
+
+    .pstat-val.low { color: var(--inc-strong); }
+    .pstat-val.high { color: var(--exp-strong); }
+
+    .pstat-date {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    /* Leaderboard */
+    .leaderboard {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .lb-row {
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 12px;
+      padding: 13px 4px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .lb-row:last-child {
+      border-bottom: none;
+    }
+
+    .lb-rank {
+      width: 40px;
+      height: 32px;
+      display: inline-grid;
+      place-items: center;
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text-tertiary);
+      flex-shrink: 0;
+    }
+
+    .lb-rank.rank-1 { color: var(--accent); font-size: 19px; }
+    .lb-rank.rank-2 { color: var(--text-main); font-size: 18px; }
+    .lb-rank.rank-3 { color: var(--amber); font-size: 18px; }
+
+    .lb-main {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .lb-name {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .lb-bar-track {
+      width: 100%;
+      height: 7px;
+      background: var(--bg-subtle);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .lb-bar-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 240ms var(--ease-out);
+    }
+
+    .lb-bar-fill.muted { background: #A8A29E; }
+    .lb-bar-fill.addon { background: var(--amber); }
+
+    .lb-metrics {
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .lb-qty {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .lb-share {
+      font-size: 13.5px;
+      color: var(--text-muted);
+    }
+
+    /* Scrollable Full Raw Material Table with Sticky Header */
+    .table-tools {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .search-input {
+      width: 240px;
+      max-width: 100%;
+      height: 42px;
+      padding: 0 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-canvas);
+      color: var(--text-main);
+      font-size: 15px;
+      font-weight: 500;
+    }
+
+    .table-scroll-box {
+      width: 100%;
+      max-height: 540px;
+      overflow: auto;
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      scrollbar-width: thin;
+      scrollbar-color: #CFCAC0 transparent;
+    }
+
+    .table-scroll-box::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    .table-scroll-box::-webkit-scrollbar-thumb {
+      background: #CFCAC0;
+      border-radius: 999px;
+    }
+
+    .table-scroll-box::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 15px;
+    }
+
+    .data-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: var(--bg-canvas);
+      text-align: left;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-muted);
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    .data-table th.num,
+    .data-table td.num {
+      text-align: right;
+    }
+
+    .data-table td {
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border-soft);
+      vertical-align: middle;
+      color: var(--text-main);
+      background: var(--bg-card);
+    }
+
+    .data-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .data-table tbody tr:hover td {
+        background: var(--bg-hover);
+      }
+    }
+
+    .tbl-item-name {
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .tbl-amt {
+      font-weight: 800;
+      color: var(--exp-text);
+      white-space: nowrap;
+    }
+
+    .tbl-link {
+      color: var(--accent);
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+      padding: 6px 10px;
+      border-radius: 6px;
+      display: inline-block;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .tbl-link:hover {
+        background: var(--accent-soft);
+      }
+    }
+
+    /* Empty State (antislop R-27) */
+    .empty-state {
+      padding: 36px 20px;
+      text-align: center;
+      color: var(--text-muted);
+      background: var(--bg-canvas);
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      font-size: 15px;
+    }
+
+    .empty-state strong {
+      display: block;
+      color: var(--text-main);
+      font-size: 16px;
+      margin-bottom: 4px;
+    }
+
+    .page-footer {
+      text-align: center;
+      font-size: 14px;
+      color: var(--text-tertiary);
+      padding-top: 6px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Sticky Topbar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">OBE</div>
+        <div>
+          <h1 class="brand-title">Dashboard Kasir OBE</h1>
+          <div class="brand-status">
+            <span class="status-dot" id="syncDot" aria-hidden="true"></span>
+            <span id="syncStatusText">Memuat data Google Sheets...</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" id="btnRefresh" class="btn-refresh" aria-label="Muat ulang data" title="Muat ulang data">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <polyline points="1 20 1 14 7 14"></polyline>
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+          </svg>
+        </button>
+        <a href="index.html" class="btn-kasir">Kembali ke Kasir</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <div id="syncAlert" class="sync-alert" role="alert">
+      <span id="syncAlertMsg">Gagal mengambil data terbaru dari Google Sheets.</span>
+      <button type="button" id="btnRetrySync" class="btn-retry">Coba Lagi</button>
+    </div>
+    <!-- Row 1: Fixed-Width Period Buttons & Always-Open Date Inputs -->
+    <section class="filter-toolbar" aria-label="Filter Periode Laporan">
+      <div class="period-group" role="tablist" aria-label="Pilihan Periode Cepat">
+        <button class="period-btn" role="tab" data-period="today">Hari Ini</button>
+        <button class="period-btn" role="tab" data-period="7d">7 Hari</button>
+        <button class="period-btn active" role="tab" data-period="30d">30 Hari</button>
+        <button class="period-btn" role="tab" data-period="last_month">Bulan Lalu</button>
+        <button class="period-btn" role="tab" data-period="6m">6 Bulan</button>
+        <button class="period-btn" role="tab" data-period="1y">1 Tahun</button>
+        <button class="period-btn" role="tab" data-period="all">Semua</button>
+        <button class="period-btn" role="tab" data-period="custom">Custom</button>
+      </div>
+
+      <div class="date-picker-bar">
+        <span class="date-label">Tanggal:</span>
+        <input type="date" id="dateStart" class="date-input" aria-label="Tanggal mulai" />
+        <span class="date-sep">s/d</span>
+        <input type="date" id="dateEnd" class="date-input" aria-label="Tanggal selesai" />
+      </div>
+    </section>
+
+    <!-- Row 2: 4 Pixel-Aligned Finance Hero KPI Cards -->
+    <section class="grid-12" aria-label="Ringkasan Keuangan Utama">
+      <article class="kpi-card primary-dark">
+        <div class="kpi-top-row">
+          <span class="kpi-label">Kas Bersih</span>
+          <span class="kpi-delta-fixed up" id="kpiNetDelta">+0%</span>
+        </div>
+        <div class="kpi-mid-row">
+          <div class="kpi-value" id="kpiNet">Rp 0</div>
+          <div class="kpi-trend-svg" id="trendNetSlot" aria-hidden="true"></div>
+        </div>
+        <div class="kpi-bottom-slot">
+          <div class="net-cash-breakdown">
+            <span class="net-in" id="kpiNetIn">Rp 0</span>
+            <span class="net-out" id="kpiNetOut">Rp 0</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="kpi-card">
+        <div class="kpi-top-row">
+          <span class="kpi-label">Total Penjualan</span>
+          <span class="kpi-delta-fixed up" id="kpiRevDelta">+0%</span>
+        </div>
+        <div class="kpi-mid-row">
+          <div class="kpi-value" id="kpiRevenue">Rp 0</div>
+        </div>
+        <div class="kpi-bottom-slot">
+          <div class="split-bar-block">
+            <div class="split-bar-track">
+              <div class="split-seg-ayam" id="barRevAyam" style="width:75%"></div>
+              <div class="split-seg-sempol" id="barRevSempol" style="width:25%"></div>
+            </div>
+            <div class="split-bar-labels">
+              <span><span class="dot-inline" style="background:var(--accent)"></span><span id="lblRevAyam">Ayam 0%</span></span>
+              <span><span class="dot-inline" style="background:var(--sempol)"></span><span id="lblRevSempol">Sempol 0%</span></span>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="kpi-card">
+        <div class="kpi-top-row">
+          <span class="kpi-label">Total Belanja Bahan</span>
+          <span class="kpi-delta-fixed" id="kpiCostRatio">0% omzet</span>
+        </div>
+        <div class="kpi-mid-row">
+          <div class="kpi-value expense" id="kpiExpense">Rp 0</div>
+          <div class="kpi-trend-svg" id="trendExpSlot" aria-hidden="true"></div>
+        </div>
+        <div class="kpi-bottom-slot"></div>
+      </article>
+
+      <article class="kpi-card">
+        <div class="kpi-top-row">
+          <span class="kpi-label">Total Pelanggan</span>
+        </div>
+        <div class="kpi-mid-row">
+          <div class="kpi-value" id="kpiCustomers">0</div>
+        </div>
+        <div class="kpi-bottom-slot">
+          <div class="split-bar-block">
+            <div class="split-bar-track">
+              <div class="split-seg-ayam" id="barCustAyam" style="width:70%"></div>
+              <div class="split-seg-sempol" id="barCustSempol" style="width:30%"></div>
+            </div>
+            <div class="split-bar-labels">
+              <span><span class="dot-inline" style="background:var(--accent)"></span><span id="lblCustAyam">Ayam 0</span></span>
+              <span><span class="dot-inline" style="background:var(--sempol)"></span><span id="lblCustSempol">Sempol 0</span></span>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Row 3: Tren Ayam vs Sempol + Crosshair (8) | Donut Menu Ayam + Leader Lines (4) -->
+    <section class="grid-12">
+      <article class="panel span-8">
+        <div class="panel-header">
+          <h2 class="panel-title">Tren Pembelian: Ayam vs Sempol</h2>
+          <div class="mini-switch" role="tablist" aria-label="Mode Grafik Tren">
+            <button class="mini-switch-btn active" data-trend-mode="customers">Pelanggan (Org)</button>
+            <button class="mini-switch-btn" data-trend-mode="revenue">Penjualan (Rp)</button>
+          </div>
+        </div>
+        <div class="chart-box" id="customerChartContainer">
+          <canvas id="customerTrendChart"></canvas>
+        </div>
+      </article>
+
+      <article class="panel span-4">
+        <div class="panel-header">
+          <h2 class="panel-title">Komposisi Menu Ayam</h2>
+        </div>
+        <div class="chart-box tall-donut" id="ayamDonutContainer">
+          <canvas id="ayamDonutChart"></canvas>
+        </div>
+      </article>
+    </section>
+
+    <!-- Row 4: Fluktuasi Harga Bahan Baku per Satuan (7) | Peringkat Menu Leaderboard (5) -->
+    <section class="grid-12">
+      <article class="panel span-7">
+        <div class="panel-header">
+          <h2 class="panel-title">Harga Bahan Baku per Satuan</h2>
+          <select id="commoditySelect" class="commodity-select" aria-label="Pilih bahan baku"></select>
+        </div>
+
+        <div class="inline-tabs" id="commodityQuickTabs" role="tablist" aria-label="Bahan Baku Utama"></div>
+
+        <div class="price-summary-strip">
+          <div class="pstat-item">
+            <span class="pstat-label"><span class="pstat-dot" style="background:#15803D"></span>Termurah</span>
+            <span class="pstat-val low" id="priceMinVal">-</span>
+            <span class="pstat-date" id="priceMinDate">-</span>
+          </div>
+          <div class="pstat-item">
+            <span class="pstat-label"><span class="pstat-dot" style="background:#B91C1C"></span>Termahal</span>
+            <span class="pstat-val high" id="priceMaxVal">-</span>
+            <span class="pstat-date" id="priceMaxDate">-</span>
+          </div>
+          <div class="pstat-item">
+            <span class="pstat-label"><span class="pstat-dot" style="background:#C2410C"></span>Rata-rata</span>
+            <span class="pstat-val" id="priceAvgVal">-</span>
+            <span class="pstat-date" id="priceTotalQty">-</span>
+          </div>
+        </div>
+
+        <div class="chart-box compact" id="materialChartContainer">
+          <canvas id="materialPriceChart"></canvas>
+        </div>
+      </article>
+
+      <article class="panel span-5">
+        <div class="panel-header">
+          <h2 class="panel-title">Peringkat Menu Terlaris</h2>
+        </div>
+
+        <div class="inline-tabs" role="tablist" aria-label="Kategori Peringkat Menu">
+          <button class="inline-tab active" data-lb-tab="main">Menu Utama Ayam</button>
+          <button class="inline-tab" data-lb-tab="addon">Add-on</button>
+        </div>
+
+        <div class="leaderboard" id="menuLeaderboard"></div>
+      </article>
+    </section>
+
+    <!-- Row 5: Stacked 2-Color Jam Ramai (4) | Stacked 2-Color Hari Ramai (4) | Distribusi Belanja (4) -->
+    <section class="grid-12">
+      <article class="panel span-4">
+        <div class="panel-header">
+          <h2 class="panel-title">Jam Ramai (WIB)</h2>
+          <div class="inline-legend-pair">
+            <span><span class="dot-inline" style="background:var(--accent)"></span>Ayam</span>
+            <span><span class="dot-inline" style="background:var(--sempol)"></span>Sempol</span>
+          </div>
+        </div>
+        <div class="chart-box compact" id="peakChartContainer">
+          <canvas id="peakHourChart"></canvas>
+        </div>
+      </article>
+
+      <article class="panel span-4">
+        <div class="panel-header">
+          <h2 class="panel-title">Rata-rata per Hari</h2>
+          <div class="inline-legend-pair">
+            <span><span class="dot-inline" style="background:var(--accent)"></span>Ayam</span>
+            <span><span class="dot-inline" style="background:var(--sempol)"></span>Sempol</span>
+          </div>
+        </div>
+        <div class="chart-box compact" id="dayOfWeekContainer">
+          <canvas id="dayOfWeekChart"></canvas>
+        </div>
+      </article>
+
+      <article class="panel span-4">
+        <div class="panel-header">
+          <h2 class="panel-title">Distribusi Belanja Bahan</h2>
+        </div>
+        <div class="chart-box compact" id="spendBarContainer">
+          <canvas id="spendBarChart"></canvas>
+        </div>
+      </article>
+    </section>
+
+    <!-- Row 6: Full Scrollable Raw Material Purchase Table -->
+    <section class="grid-12">
+      <article class="panel span-12">
+        <div class="panel-header">
+          <h2 class="panel-title">Rekap Pembelian Bahan Baku</h2>
+          <div class="table-tools">
+            <input type="search" id="materialSearch" class="search-input" placeholder="Cari bahan..." aria-label="Cari nama bahan baku" />
+          </div>
+        </div>
+        <div class="table-scroll-box">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Nama Bahan</th>
+                <th class="num">Frekuensi</th>
+                <th class="num">Total Volume</th>
+                <th class="num">Harga Rata-rata</th>
+                <th class="num">Total Belanja</th>
+                <th class="num">Porsi Biaya</th>
+                <th class="num">Bukti</th>
+              </tr>
+            </thead>
+            <tbody id="expenseTableBody"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <footer class="page-footer">
+      Dashboard Kasir OBE · Tersinkronisasi langsung dengan Google Sheets
+    </footer>
+  </main>
+
+  <script>
+    // Apply Plus Jakarta Sans globally + Mobile Touch Scrubbing
+    // Disable ONLY initial geometry build animations (rising bars/lines & spinning donut)
+    // while preserving 100% native smooth tooltip gliding & hover transitions!
+    const APP_FONT = '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    Chart.defaults.font.family = APP_FONT;
+    Chart.defaults.font.size = 13.5;
+    Chart.defaults.events = ["mousemove", "mouseout", "click", "touchstart", "touchmove"];
+    Chart.defaults.animations = {
+      ...Chart.defaults.animations,
+      x: { duration: 0 },
+      y: { duration: 0 },
+      circumference: { duration: 0 },
+      rotation: { duration: 0 }
+    };
+    Chart.defaults.transitions.active = { animation: { duration: 220 } };
+
+    // Custom Plugin: Crisp Glowing Bright-Green Outline on Peak Segment Only (Ayam & Sempol Independent)
+    const peakSegmentOutlinePlugin = {
+      id: "peakSegmentOutline",
+      afterDatasetsDraw(chart) {
+        const opts = chart.options.plugins?.peakSegmentOutline;
+        if (!opts || !opts.enabled) return;
+
+        const { ctx } = chart;
+        chart.data.datasets.forEach((ds, dsIndex) => {
+          const meta = chart.getDatasetMeta(dsIndex);
+          if (!meta || meta.hidden || !meta.data.length) return;
+          const nums = ds.data.map((v) => Number(v) || 0);
+          const maxVal = Math.max(...nums, 0);
+          if (maxVal <= 0) return;
+
+          meta.data.forEach((bar, i) => {
+            if (nums[i] !== maxVal) return;
+            const props = bar.getProps(["x", "y", "base", "width"], true);
+            const left = props.x - props.width / 2;
+            const top = Math.min(props.y, props.base);
+            const height = Math.abs(props.base - props.y);
+            if (height <= 0) return;
+
+            ctx.save();
+            ctx.shadowColor = "rgba(34, 197, 94, 0.75)";
+            ctx.shadowBlur = 10;
+            ctx.strokeStyle = "#22C55E";
+            ctx.lineWidth = 4;
+            ctx.lineJoin = "round";
+            ctx.strokeRect(left + 1, top + 1, props.width - 2, Math.max(2, height - 2));
+            ctx.restore();
+          });
+        });
+      }
+    };
+
+    // ---------- Formatters ----------
+    const fmtRp = (n) => "Rp " + Math.round(n || 0).toLocaleString("id-ID");
+    const fmtNum = (n) => Math.round(n || 0).toLocaleString("id-ID");
+    const fmtDec = (n, d = 1) => Number(n || 0).toLocaleString("id-ID", { minimumFractionDigits: d, maximumFractionDigits: d });
+
+    const MONTHS_ID = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+    const DAYS_ID = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+
+    function toIsoDate(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    function parseIsoDate(str) {
+      const [y, m, d] = str.split("-").map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function fmtShortDate(iso) {
+      const d = parseIsoDate(iso);
+      return `${d.getDate()} ${MONTHS_ID[d.getMonth()]}`;
+    }
+
+    function fmtFullDate(iso) {
+      const d = parseIsoDate(iso);
+      return `${d.getDate()} ${MONTHS_ID[d.getMonth()]} ${d.getFullYear()}`;
+    }
+
+    // ---------- Custom Chart.js Plugins ----------
+    // 1. Vertical Crosshair Line Following Cursor
+    const verticalCrosshairPlugin = {
+      id: "verticalCrosshair",
+      afterDatasetsDraw(chart) {
+        const { ctx, tooltip, chartArea } = chart;
+        if (!tooltip || !tooltip._active || !tooltip._active.length) return;
+        const activePoint = tooltip._active[0];
+        if (!activePoint || !activePoint.element) return;
+        const x = activePoint.element.x;
+        if (x < chartArea.left || x > chartArea.right) return;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = "rgba(24, 24, 27, 0.35)";
+        ctx.moveTo(x, chartArea.top);
+        ctx.lineTo(x, chartArea.bottom);
+        ctx.stroke();
+        ctx.restore();
+      }
+    };
+
+    // 2. Donut Callout Leader Lines + Center Total Porsi
+    // Drawn in afterDatasetsDraw (BEFORE tooltip) so tooltip always renders cleanly ON TOP!
+    const donutCalloutPlugin = {
+      id: "donutCallout",
+      afterDatasetsDraw(chart) {
+        const opts = chart.options.plugins?.donutCallout;
+        if (!opts || !opts.enabled) return;
+
+        const { ctx, width, height } = chart;
+        const meta = chart.getDatasetMeta(0);
+        if (!meta || !meta.data || !meta.data.length) return;
+
+        const dataset = chart.data.datasets[0];
+        const labels = opts.shortLabels || chart.data.labels || [];
+        const total = dataset.data.reduce((s, v) => s + (Number(v) || 0), 0);
+        if (total <= 0) return;
+
+        const firstArc = meta.data[0];
+        const cx = firstArc.x;
+        const cy = firstArc.y;
+        const outerR = firstArc.outerRadius;
+
+        ctx.save();
+        // Center Total Porsi (rendered behind tooltip)
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#18181B";
+        ctx.font = `800 25px ${APP_FONT}`;
+        ctx.fillText(fmtNum(total), cx, cy - 8);
+        ctx.fillStyle = "#71717A";
+        ctx.font = `600 13.5px ${APP_FONT}`;
+        ctx.fillText("porsi", cx, cy + 14);
+
+        // Build callout items split left & right
+        const items = [];
+        meta.data.forEach((arc, i) => {
+          const val = Number(dataset.data[i]) || 0;
+          if (val <= 0) return;
+          const midAngle = (arc.startAngle + arc.endAngle) / 2;
+          const cos = Math.cos(midAngle);
+          const sin = Math.sin(midAngle);
+          const isRight = cos >= 0;
+          const pct = Math.round((val / total) * 100);
+          const radialOut = outerR + 14;
+          items.push({
+            color: dataset.backgroundColor[i],
+            label: labels[i],
+            pct,
+            isRight,
+            x0: cx + cos * (outerR + 2),
+            y0: cy + sin * (outerR + 2),
+            x1: cx + cos * radialOut,
+            yLabel: cy + sin * radialOut
+          });
+        });
+
+        // Anti-overlap pass per side
+        const minGap = 32;
+        const minY = 20;
+        const maxY = height - 20;
+
+        [true, false].forEach((sideRight) => {
+          const side = items.filter((it) => it.isRight === sideRight).sort((a, b) => a.yLabel - b.yLabel);
+          for (let i = 1; i < side.length; i++) {
+            if (side[i].yLabel - side[i - 1].yLabel < minGap) {
+              side[i].yLabel = side[i - 1].yLabel + minGap;
+            }
+          }
+          if (side.length && side[side.length - 1].yLabel > maxY) {
+            side[side.length - 1].yLabel = maxY;
+            for (let i = side.length - 2; i >= 0; i--) {
+              if (side[i + 1].yLabel - side[i].yLabel < minGap) {
+                side[i].yLabel = Math.max(minY, side[i + 1].yLabel - minGap);
+              }
+            }
+          }
+        });
+
+        // Draw leader lines & crisp labels
+        items.forEach((it) => {
+          const edgeX = it.isRight ? Math.min(width - 104, cx + outerR + 24) : Math.max(104, cx - outerR - 24);
+
+          ctx.beginPath();
+          ctx.arc(it.x0, it.y0, 2.8, 0, Math.PI * 2);
+          ctx.fillStyle = it.color;
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.moveTo(it.x0, it.y0);
+          ctx.lineTo(it.x1, it.yLabel);
+          ctx.lineTo(edgeX, it.yLabel);
+          ctx.strokeStyle = it.color;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          const textX = it.isRight ? edgeX + 6 : edgeX - 6;
+          ctx.textAlign = it.isRight ? "left" : "right";
+          ctx.textBaseline = "middle";
+          ctx.fillStyle = "#18181B";
+          ctx.font = `700 13px ${APP_FONT}`;
+          ctx.fillText(it.label, textX, it.yLabel - 7);
+
+          ctx.fillStyle = "#52525B";
+          ctx.font = `600 12.5px ${APP_FONT}`;
+          ctx.fillText(`${it.pct}%`, textX, it.yLabel + 9);
+        });
+
+        ctx.restore();
+      }
+    };
+
+    // ---------- Live Google Sheets Connection & Data Normalizer ----------
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbz1AGbrU3uZ95xPDVbaWW2PV_OwkEk_1n2lLOerPcVITSNAuMwdlmE2MHiW-eqoxZkZ/exec";
+    const APP_TOKEN = "obe_sec_8f92a1c4e7b3d605";
+    const CACHE_KEY = "kasir_obe_dashboard_cache_v1";
+
+    function escapeHtml(str) {
+      return String(str || "").replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+      })[m]);
+    }
+
+    function getTodayWIBDate() {
+      try {
+        const parts = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Asia/Jakarta",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit"
+        }).formatToParts(new Date());
+        const y = Number(parts.find((p) => p.type === "year").value);
+        const m = Number(parts.find((p) => p.type === "month").value);
+        const d = Number(parts.find((p) => p.type === "day").value);
+        return new Date(y, m - 1, d);
+      } catch (e) {
+        const now = new Date();
+        return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      }
+    }
+
+    function getNowTimeWIB() {
+      try {
+        return new Intl.DateTimeFormat("id-ID", {
+          timeZone: "Asia/Jakarta",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false
+        }).format(new Date()).replace(".", ":");
+      } catch (e) {
+        return "";
+      }
+    }
+
+    function normalizeDateYMD(raw) {
+      const s = String(raw || "").trim();
+      if (!s) return "";
+      const mIso = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+      if (mIso) {
+        return `${mIso[1]}-${mIso[2].padStart(2, "0")}-${mIso[3].padStart(2, "0")}`;
+      }
+      const mId = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+      if (mId) {
+        return `${mId[3]}-${mId[2].padStart(2, "0")}-${mId[1].padStart(2, "0")}`;
+      }
+      return "";
+    }
+
+    // Operating hours: Sesi Pagi (05:00-11:00) & Sesi Sore-Malam (15:00-21:00)
+    const ACTIVE_HOURS = [5, 6, 7, 8, 9, 10, 11, 15, 16, 17, 18, 19, 20, 21];
+
+    function extractHourSlot(timeStr) {
+      const s = String(timeStr || "").replace(/^'+/, "").trim();
+      const m = s.match(/(\d{1,2})[:.](\d{2})/);
+      if (!m) return -1;
+      const h = parseInt(m[1], 10);
+      if (isNaN(h)) return -1;
+      return ACTIVE_HOURS.indexOf(h);
+    }
+
+    function parseWeightAndUnit(weightStr, descStr) {
+      const unitPattern = "(kg|kilo|kilogram|gr|gram|g|ons|liter|ltr|l|ml|tabung|pak|pack|ikat|bungkus|bks|dus|sak)";
+      const fracRegex = new RegExp("(\\d+)\\s*\\/\\s*(\\d+)\\s*" + unitPattern + "\\b", "i");
+      const wordRegex = new RegExp("\\b(setengah|seperempat)\\s*" + unitPattern + "\\b", "i");
+      const numRegex = new RegExp("(\\d+(?:[.,]\\d+)?)\\s*" + unitPattern + "\\b", "i");
+
+      function convertUnit(val, rawUnit) {
+        if (!val || val <= 0) return { qty: 0, unit: "" };
+        const u = rawUnit.toLowerCase();
+        if (u === "kg" || u === "kilo" || u === "kilogram") return { qty: val, unit: "kg" };
+        if (u === "gr" || u === "gram" || u === "g") return { qty: val / 1000, unit: "kg" };
+        if (u === "ons") return { qty: val / 10, unit: "kg" };
+        if (u === "liter" || u === "ltr" || u === "l") return { qty: val, unit: "L" };
+        if (u === "ml") return { qty: val / 1000, unit: "L" };
+        if (u === "pack") return { qty: val, unit: "pak" };
+        if (u === "bks") return { qty: val, unit: "bungkus" };
+        return { qty: val, unit: u };
+      }
+
+      function tryParse(text) {
+        const s = String(text || "").trim();
+        if (!s) return null;
+        const mFrac = s.match(fracRegex);
+        if (mFrac) {
+          const num = parseFloat(mFrac[1]);
+          const den = parseFloat(mFrac[2]);
+          if (den > 0) return convertUnit(num / den, mFrac[3]);
+        }
+        const mWord = s.match(wordRegex);
+        if (mWord) {
+          const v = mWord[1].toLowerCase() === "setengah" ? 0.5 : 0.25;
+          return convertUnit(v, mWord[2]);
+        }
+        const mNum = s.match(numRegex);
+        if (mNum) {
+          return convertUnit(parseFloat(mNum[1].replace(",", ".")), mNum[2]);
+        }
+        return null;
+      }
+
+      return tryParse(weightStr) || tryParse(descStr) || { qty: 0, unit: "" };
+    }
+
+    function normalizeMaterialName(desc) {
+      let s = String(desc || "").trim();
+      // Remove common action prefixes
+      s = s.replace(/^(beli|belanja|bayar|pembelian)\s+/i, "");
+      // Remove embedded weight/quantity tokens & trailing price shorthand
+      s = s.replace(/\b\d+(?:[.,]\d+)?\s*(kg|kilo|kilogram|gr|gram|g|ons|liter|ltr|l|ml|tabung|pak|pack|ikat|bungkus|bks|dus|sak)\b/gi, "");
+      s = s.replace(/\b\d+(?:[.,]\d+)?\s*(rb|ribu|k|jt)\b/gi, "");
+      s = s.replace(/[()]/g, " ").replace(/\s+/g, " ").trim();
+      if (!s) s = String(desc || "Lainnya").trim();
+
+      const lower = s.toLowerCase();
+
+      // Smart alias canonicalizer for warung raw materials (keeps distinct varieties separated!)
+      // 1. Beras -> semua jadi satu
+      if (/\bberas\b/.test(lower)) return "Beras";
+
+      // 2. Tepung Lencana Merah (LM)
+      if (/\blm\b/.test(lower) || /\blencana\s*merah\b/.test(lower)) return "Tepung Lencana Merah";
+
+      // 3. Cabai Putih (cabai putih, cabe putih, caput, cb putih, cabi putih)
+      if (/\bcaput\b/.test(lower) || /\b(cabai|cabe|cabi|cb|lombok)\s*(rawit\s*)?putih\b/.test(lower)) return "Cabai Putih";
+
+      // 4. Cabai Rawit (rawit, cawit, cabe rawit, cabai rawit)
+      if (/\bcawit\b/.test(lower) || /\b(cabai|cabe|cabi|cb)?\s*rawit\b/.test(lower)) return "Cabai Rawit";
+
+      // 5. Cabai Merah (camer, cabe merah, cabai merah, cb merah)
+      if (/\bcamer\b/.test(lower) || /\b(cabai|cabe|cabi|cb|lombok)\s*(keriting\s*)?merah\b/.test(lower) || /\b(cabai|cabe|cabi|cb)\s*merah\b/.test(lower)) return "Cabai Merah";
+
+      // 6. Bawang Putih & Bawang Merah (tetap terpisah)
+      if (/\bbaput\b/.test(lower) || /\b(bawang|bwg|b\.)\s*putih\b/.test(lower)) return "Bawang Putih";
+      if (/\bbamer\b/.test(lower) || /\b(bawang|bwg|b\.)\s*merah\b/.test(lower)) return "Bawang Merah";
+
+      // 7. Kulit & Usus (dipisah dari Ayam Potong)
+      if (/\bkulit\b/.test(lower)) return "Kulit Ayam";
+      if (/\busus\b/.test(lower)) return "Usus Ayam";
+
+      // 8. Ayam Potong (kecuali bumbu/penyedap/royco/masako/saori)
+      if (/\bayam\b/.test(lower) && !/\b(royco|masako|kaldu|bumbu|tepung|sajiku|saori|mie|telur)\b/.test(lower)) return "Ayam Potong";
+
+      // 9. Minyak Goreng
+      if (/\b(minyak|migor|minyakita|bimoli|sunco|sania|filma)\b/.test(lower) && !/\b(wijen|ikan|tiram|kayu)\b/.test(lower)) return "Minyak Goreng";
+
+      // 10. Gas LPG
+      if (/\b(gas|lpg|elpiji)\b/.test(lower)) return "Gas LPG";
+
+      // Fallback: Clean Title Case for all other recorded materials
+      return s
+        .split(" ")
+        .filter(Boolean)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+        .join(" ");
+    }
+
+    const AYAM_MENU_META = [
+      { key: "nasi_krispy", name: "Nasi Ayam Krispy", short: "Nasi Krispy", price: 10000, color: "#C2410C" },
+      { key: "nasi_bawang", name: "Nasi Ayam Bawang", short: "Nasi Bawang", price: 10000, color: "#EA580C" },
+      { key: "ayam_krispy_geprek", name: "Ayam Krispy Geprek", short: "Krispy Geprek", price: 8000, color: "#D97706" },
+      { key: "ayam_bawang_geprek", name: "Ayam Bawang Geprek", short: "Bawang Geprek", price: 8000, color: "#0369A1" },
+      { key: "ayam_krispy_utuh", name: "Ayam Krispy Utuh", short: "Krispy Utuh", price: 7000, color: "#52525B" },
+      { key: "ayam_bawang_utuh", name: "Ayam Bawang Utuh", short: "Bawang Utuh", price: 7000, color: "#A1A1AA" }
+    ];
+
+    const ADDON_META = [
+      { key: "menu_kulit", name: "+ Kulit", price: 1000 },
+      { key: "menu_usus", name: "+ Usus", price: 1000 },
+      { key: "extra_sambel", name: "+ Sambel", price: 1000 },
+      { key: "nasi_putih", name: "+ Nasi Putih", price: 3000 }
+    ];
+
+    let DATASET = { dailySales: [], materialLogs: [] };
+
+    function buildDatasetFromSheets(raw) {
+      const dayMap = new Map();
+      const materialLogs = [];
+
+      function ensureDay(iso) {
+        if (!dayMap.has(iso)) {
+          const dt = parseIsoDate(iso);
+          dayMap.set(iso, {
+            date: iso,
+            dow: dt.getDay(),
+            ayamCustomers: 0,
+            sempolCustomers: 0,
+            totalCustomers: 0,
+            ayamPorsi: 0,
+            sempolSticks: 0,
+            ayamRev: 0,
+            sempolRev: 0,
+            manualIncome: 0,
+            totalRev: 0,
+            menus: {
+              nasi_krispy: 0,
+              nasi_bawang: 0,
+              ayam_krispy_geprek: 0,
+              ayam_bawang_geprek: 0,
+              ayam_krispy_utuh: 0,
+              ayam_bawang_utuh: 0
+            },
+            addons: {
+              menu_kulit: 0,
+              menu_usus: 0,
+              extra_sambel: 0,
+              nasi_putih: 0
+            },
+            hoursAyam: Array(ACTIVE_HOURS.length).fill(0),
+            hoursSempol: Array(ACTIVE_HOURS.length).fill(0)
+          });
+        }
+        return dayMap.get(iso);
+      }
+
+      // 1. Process Sheet "Ayam" (orders)
+      const orders = Array.isArray(raw && raw.orders) ? raw.orders : [];
+      orders.forEach((o) => {
+        if (!o) return;
+        const summaryUpper = String(o.summary || "").trim().toUpperCase();
+        if (summaryUpper.startsWith("TOTAL") || summaryUpper.startsWith("REKAP")) return;
+        const iso = normalizeDateYMD(o.date);
+        if (!iso) return;
+
+        const day = ensureDay(iso);
+        day.ayamCustomers += 1;
+        day.totalCustomers += 1;
+
+        let price = Number(o.totalPrice) || 0;
+        let porsi = Number(o.totalPorsi) || 0;
+        if (price === 0 && porsi > 1000) {
+          price = porsi;
+          porsi = 1;
+        }
+        day.ayamRev += price;
+
+        const mNk = Number(o.nasi_krispy) || 0;
+        const mNb = Number(o.nasi_bawang) || 0;
+        const mAkg = Number(o.ayam_krispy_aja_geprek) || 0;
+        const mAbg = Number(o.ayam_bawang_aja_geprek) || 0;
+        const mAku = Number(o.ayam_krispy_aja_utuh) || 0;
+        const mAbu = Number(o.ayam_bawang_aja_utuh) || 0;
+
+        day.menus.nasi_krispy += mNk;
+        day.menus.nasi_bawang += mNb;
+        day.menus.ayam_krispy_geprek += mAkg;
+        day.menus.ayam_bawang_geprek += mAbg;
+        day.menus.ayam_krispy_utuh += mAku;
+        day.menus.ayam_bawang_utuh += mAbu;
+
+        day.addons.menu_kulit += Number(o.menu_kulit) || 0;
+        day.addons.menu_usus += Number(o.menu_usus) || 0;
+        day.addons.extra_sambel += Number(o.extra_sambel) || 0;
+        day.addons.nasi_putih += Number(o.nasi_putih) || 0;
+
+        const menuSum = mNk + mNb + mAkg + mAbg + mAku + mAbu;
+        day.ayamPorsi += menuSum > 0 ? menuSum : porsi;
+
+        const hSlot = extractHourSlot(o.time);
+        if (hSlot >= 0) day.hoursAyam[hSlot] += 1;
+      });
+
+      // 2. Process Sheet "Sempol"
+      const sempolList = Array.isArray(raw && raw.sempol) ? raw.sempol : [];
+      sempolList.forEach((s) => {
+        if (!s) return;
+        const iso = normalizeDateYMD(s.date);
+        if (!iso) return;
+
+        const day = ensureDay(iso);
+        const qty = Number(s.qty || s.totalSempol) || 0;
+        const price = Number(s.totalPrice) || (qty * 1000);
+        if (qty <= 0 && price <= 0) return;
+
+        day.sempolCustomers += 1;
+        day.totalCustomers += 1;
+        day.sempolSticks += qty;
+        day.sempolRev += price;
+
+        const hSlot = extractHourSlot(s.time);
+        if (hSlot >= 0) day.hoursSempol[hSlot] += 1;
+      });
+
+      // 3. Process Sheet "Log_Transaksi" (items)
+      const items = Array.isArray(raw && raw.items) ? raw.items : [];
+      items.forEach((it) => {
+        if (!it) return;
+        const type = String(it.type || "KELUAR").trim().toUpperCase();
+        const descUpper = String(it.desc || "").trim().toUpperCase();
+        if (type === "REKAP" || descUpper.startsWith("TOTAL PENGELUARAN")) return;
+
+        const iso = normalizeDateYMD(it.date);
+        const amount = Number(it.amount) || 0;
+        if (!iso || amount <= 0) return;
+
+        const day = ensureDay(iso);
+        if (type === "MASUK") {
+          day.manualIncome += amount;
+          return;
+        }
+
+        const parsed = parseWeightAndUnit(it.weight, it.desc);
+        const cleanName = normalizeMaterialName(it.desc);
+        const unitPrice = parsed.qty > 0 ? Math.round(amount / parsed.qty) : 0;
+        const rawNota = String(it.nota || "").trim();
+        const validNota = /^https?:\/\//i.test(rawNota) ? rawNota : "";
+
+        materialLogs.push({
+          date: iso,
+          desc: cleanName,
+          rawDesc: String(it.desc || "").trim(),
+          qty: parsed.qty,
+          unit: parsed.unit,
+          unitPrice,
+          amount,
+          nota: validNota
+        });
+      });
+
+      const dailySales = Array.from(dayMap.values())
+        .map((d) => {
+          d.totalRev = d.ayamRev + d.sempolRev + d.manualIncome;
+          return d;
+        })
+        .sort((a, b) => a.date.localeCompare(b.date));
+
+      materialLogs.sort((a, b) => a.date.localeCompare(b.date));
+      return { dailySales, materialLogs };
+    }
+
+    // ---------- App State ----------
+    const state = {
+      period: "30d",
+      startDate: "",
+      endDate: "",
+      trendMode: "customers",
+      selectedCommodity: "",
+      lbTab: "main",
+      materialQuery: "",
+      isLoading: false
+    };
+
+    const charts = {
+      customer: null,
+      ayamDonut: null,
+      materialPrice: null,
+      peakHour: null,
+      dayOfWeek: null,
+      spendBar: null
+    };
+
+    // ---------- Period & Date Sync (Dynamic WIB) ----------
+    function computePeriodRange(period) {
+      const today = getTodayWIBDate();
+      const end = new Date(today);
+      let start = new Date(today);
+
+      if (period === "today") {
+        start = new Date(today);
+      } else if (period === "7d") {
+        start.setDate(end.getDate() - 6);
+      } else if (period === "30d") {
+        start.setDate(end.getDate() - 29);
+      } else if (period === "last_month") {
+        start = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+        end.setFullYear(today.getFullYear(), today.getMonth(), 0);
+      } else if (period === "6m") {
+        start.setMonth(start.getMonth() - 6);
+        start.setDate(start.getDate() + 1);
+      } else if (period === "1y") {
+        start.setFullYear(start.getFullYear() - 1);
+        start.setDate(start.getDate() + 1);
+      } else if (period === "all") {
+        const allDates = [
+          ...DATASET.dailySales.map((d) => d.date),
+          ...DATASET.materialLogs.map((l) => l.date)
+        ].filter(Boolean).sort();
+        if (allDates.length) {
+          return { start: allDates[0], end: allDates[allDates.length - 1] };
+        }
+        start.setFullYear(start.getFullYear() - 1);
+      }
+
+      return { start: toIsoDate(start), end: toIsoDate(end) };
+    }
+
+    function setPeriod(period) {
+      state.period = period;
+      document.querySelectorAll(".period-btn").forEach((btn) => {
+        const isActive = btn.dataset.period === period;
+        btn.classList.toggle("active", isActive);
+        btn.setAttribute("aria-selected", String(isActive));
+      });
+
+      if (period !== "custom") {
+        const range = computePeriodRange(period);
+        state.startDate = range.start;
+        state.endDate = range.end;
+        document.getElementById("dateStart").value = range.start;
+        document.getElementById("dateEnd").value = range.end;
+      }
+      renderAll();
+    }
+
+    function getPreviousRange(startIso, endIso) {
+      const s = parseIsoDate(startIso);
+      const e = parseIsoDate(endIso);
+      const diffDays = Math.max(1, Math.round((e - s) / 86400000) + 1);
+      const prevEnd = new Date(s);
+      prevEnd.setDate(prevEnd.getDate() - 1);
+      const prevStart = new Date(prevEnd);
+      prevStart.setDate(prevStart.getDate() - (diffDays - 1));
+      return { start: toIsoDate(prevStart), end: toIsoDate(prevEnd) };
+    }
+
+    function filterRange(arr, startIso, endIso) {
+      return arr.filter((r) => r.date >= startIso && r.date <= endIso);
+    }
+
+    function calcDeltaPct(curr, prev) {
+      if (!prev || prev === 0) return null;
+      return ((curr - prev) / Math.abs(prev)) * 100;
+    }
+
+    // ---------- 2-State Iconic Slanted Trend SVG (Up / Down) ----------
+    function buildTrendSvg(direction, isDark) {
+      const uid = `tg_${direction}_${isDark ? "d" : "l"}`;
+      if (direction === "up") {
+        const stroke = isDark ? "#4ADE80" : "#16A34A";
+        const stopTop = isDark ? "rgba(74, 222, 128, 0.30)" : "rgba(22, 163, 74, 0.22)";
+        return `
+          <svg viewBox="0 0 92 40" width="92" height="40" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="${uid}" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="${stopTop}" />
+                <stop offset="100%" stop-color="rgba(22, 163, 74, 0)" />
+              </linearGradient>
+            </defs>
+            <path d="M4 34 L22 27 L36 30 L56 17 L70 19 L88 6 L88 38 L4 38 Z" fill="url(#${uid})" />
+            <path d="M4 34 L22 27 L36 30 L56 17 L70 19 L88 6" stroke="${stroke}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="88" cy="6" r="3" fill="${stroke}" />
+          </svg>
+        `;
+      }
+      const stroke = isDark ? "#F87171" : "#DC2626";
+      const stopTop = isDark ? "rgba(248, 113, 113, 0.28)" : "rgba(220, 38, 38, 0.20)";
+      return `
+        <svg viewBox="0 0 92 40" width="92" height="40" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="${uid}" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="${stopTop}" />
+              <stop offset="100%" stop-color="rgba(220, 38, 38, 0)" />
+            </linearGradient>
+          </defs>
+          <path d="M4 7 L22 14 L36 11 L56 23 L70 21 L88 34 L88 38 L4 38 Z" fill="url(#${uid})" />
+          <path d="M4 7 L22 14 L36 11 L56 23 L70 21 L88 34" stroke="${stroke}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="88" cy="34" r="3" fill="${stroke}" />
+        </svg>
+      `;
+    }
+
+    // ---------- Main Render ----------
+    function renderAll() {
+      const sales = filterRange(DATASET.dailySales, state.startDate, state.endDate);
+      const logs = filterRange(DATASET.materialLogs, state.startDate, state.endDate);
+
+      const prevRange = getPreviousRange(state.startDate, state.endDate);
+      const prevSales = filterRange(DATASET.dailySales, prevRange.start, prevRange.end);
+      const prevLogs = filterRange(DATASET.materialLogs, prevRange.start, prevRange.end);
+
+      renderKpis(sales, logs, prevSales, prevLogs);
+      renderCustomerTrend(sales);
+      renderAyamDonut(sales);
+      renderCommoditySelectorAndChart(logs);
+      renderLeaderboard(sales);
+      renderPeakHours(sales);
+      renderDayOfWeek(sales);
+      renderSpendBar(logs);
+      renderExpenseTable(logs);
+    }
+
+    function renderKpis(sales, logs, prevSales, prevLogs) {
+      const ayamRev = sales.reduce((s, d) => s + d.ayamRev, 0);
+      const sempolRev = sales.reduce((s, d) => s + d.sempolRev, 0);
+      const manualInc = sales.reduce((s, d) => s + (d.manualIncome || 0), 0);
+      const totalRev = ayamRev + sempolRev + manualInc;
+      const posRev = ayamRev + sempolRev;
+      const totalExp = logs.reduce((s, l) => s + l.amount, 0);
+      const net = totalRev - totalExp;
+      const costRatio = totalRev > 0 ? (totalExp / totalRev) * 100 : 0;
+
+      const ayamCust = sales.reduce((s, d) => s + d.ayamCustomers, 0);
+      const sempolCust = sales.reduce((s, d) => s + d.sempolCustomers, 0);
+      const totalCust = ayamCust + sempolCust;
+
+      const prevRev = prevSales.reduce((s, d) => s + d.totalRev, 0);
+      const prevExp = prevLogs.reduce((s, l) => s + l.amount, 0);
+      const prevNet = prevRev - prevExp;
+
+      let netDelta = calcDeltaPct(net, prevNet);
+      let revDelta = calcDeltaPct(totalRev, prevRev);
+      let expDelta = calcDeltaPct(totalExp, prevExp);
+      let isInternalSplitCompare = false;
+
+      // Jika belum ada data di periode pembanding sebelumnya (misal 6 Bulan / 1 Tahun / Semua saat data baru 1-2 bulan),
+      // bandingkan paruh kedua vs paruh pertama dari data yang tersedia agar persentase tren tetap tampil akurat.
+      if ((netDelta === null || revDelta === null) && sales.length >= 2) {
+        const mid = Math.floor(sales.length / 2);
+        const firstHalfSales = sales.slice(0, mid);
+        const secondHalfSales = sales.slice(mid);
+        const splitDate = secondHalfSales[0].date;
+
+        const firstRev = firstHalfSales.reduce((s, d) => s + d.totalRev, 0);
+        const secondRev = secondHalfSales.reduce((s, d) => s + d.totalRev, 0);
+        const firstExp = logs.filter((l) => l.date < splitDate).reduce((s, l) => s + l.amount, 0);
+        const secondExp = logs.filter((l) => l.date >= splitDate).reduce((s, l) => s + l.amount, 0);
+        const firstNet = firstRev - firstExp;
+        const secondNet = secondRev - secondExp;
+
+        if (netDelta === null) netDelta = calcDeltaPct(secondNet, firstNet);
+        if (revDelta === null) revDelta = calcDeltaPct(secondRev, firstRev);
+        if (expDelta === null) expDelta = calcDeltaPct(secondExp, firstExp);
+        isInternalSplitCompare = true;
+      }
+
+      // KPI 1: Kas Bersih + Pemasukan (Hijau) & Pengeluaran (Merah) + 2-State Slanted Trend SVG
+      document.getElementById("kpiNet").textContent = fmtRp(net);
+      document.getElementById("kpiNetIn").textContent = fmtRp(totalRev);
+      document.getElementById("kpiNetOut").textContent = fmtRp(totalExp);
+      const netDeltaEl = document.getElementById("kpiNetDelta");
+      if (netDelta === null) {
+        const marginPct = totalRev > 0 ? (net / totalRev) * 100 : 0;
+        netDeltaEl.textContent = `${fmtDec(marginPct)}%`;
+        netDeltaEl.className = `kpi-delta-fixed ${marginPct >= 0 ? "up" : "down"}`;
+        netDeltaEl.title = "Persentase margin kas bersih";
+      } else {
+        netDeltaEl.textContent = `${netDelta >= 0 ? "+" : ""}${fmtDec(netDelta)}%`;
+        netDeltaEl.className = `kpi-delta-fixed ${netDelta >= 0 ? "up" : "down"}`;
+        netDeltaEl.title = isInternalSplitCompare
+          ? "Perbandingan paruh akhir vs paruh awal data pada rentang ini"
+          : "Perbandingan terhadap periode sebelumnya";
+      }
+      const netDir = (netDelta === null ? net >= 0 : netDelta >= 0) ? "up" : "down";
+      document.getElementById("trendNetSlot").innerHTML = buildTrendSvg(netDir, true);
+
+      // KPI 2: Total Penjualan + Proportion Bar Ayam vs Sempol
+      document.getElementById("kpiRevenue").textContent = fmtRp(totalRev);
+      const revDeltaEl = document.getElementById("kpiRevDelta");
+      if (revDelta === null) {
+        revDeltaEl.textContent = "0,0%";
+        revDeltaEl.className = "kpi-delta-fixed";
+        revDeltaEl.title = "Belum ada periode pembanding";
+      } else {
+        revDeltaEl.textContent = `${revDelta >= 0 ? "+" : ""}${fmtDec(revDelta)}%`;
+        revDeltaEl.className = `kpi-delta-fixed ${revDelta >= 0 ? "up" : "down"}`;
+        revDeltaEl.title = isInternalSplitCompare
+          ? "Perbandingan paruh akhir vs paruh awal data pada rentang ini"
+          : "Perbandingan terhadap periode sebelumnya";
+      }
+      const ayamRevPct = posRev > 0 ? Math.round((ayamRev / posRev) * 100) : 0;
+      const sempolRevPct = posRev > 0 ? 100 - ayamRevPct : 0;
+      document.getElementById("barRevAyam").style.width = `${ayamRevPct}%`;
+      document.getElementById("barRevSempol").style.width = `${sempolRevPct}%`;
+      document.getElementById("lblRevAyam").textContent = `Ayam ${ayamRevPct}%`;
+      document.getElementById("lblRevSempol").textContent = `Sempol ${sempolRevPct}%`;
+
+      // KPI 3: Total Belanja + Top-Right Omzet Badge + 2-State Slanted Trend SVG
+      document.getElementById("kpiExpense").textContent = fmtRp(totalExp);
+      document.getElementById("kpiCostRatio").textContent = `${fmtDec(costRatio)}% omzet`;
+      const expDir = (expDelta !== null && expDelta < 0) ? "up" : "down";
+      document.getElementById("trendExpSlot").innerHTML = buildTrendSvg(expDir, false);
+
+      // KPI 4: Total Pelanggan (Angka murni tanpa kata "org") + Proportion Bar Ayam vs Sempol
+      document.getElementById("kpiCustomers").textContent = fmtNum(totalCust);
+      const ayamCustPct = totalCust > 0 ? Math.round((ayamCust / totalCust) * 100) : 0;
+      const sempolCustPct = totalCust > 0 ? 100 - ayamCustPct : 0;
+      document.getElementById("barCustAyam").style.width = `${ayamCustPct}%`;
+      document.getElementById("barCustSempol").style.width = `${sempolCustPct}%`;
+      document.getElementById("lblCustAyam").textContent = `Ayam ${fmtNum(ayamCust)}`;
+      document.getElementById("lblCustSempol").textContent = `Sempol ${fmtNum(sempolCust)}`;
+    }
+
+    function renderCustomerTrend(sales) {
+      const container = document.getElementById("customerChartContainer");
+      if (charts.customer) {
+        charts.customer.destroy();
+        charts.customer = null;
+      }
+
+      if (!sales.length) {
+        container.innerHTML = `<div class="empty-state"><strong>Belum ada data penjualan</strong>Tidak ditemukan transaksi pada rentang tanggal ini.</div>`;
+        return;
+      }
+
+      if (!document.getElementById("customerTrendChart")) {
+        container.innerHTML = `<canvas id="customerTrendChart"></canvas>`;
+      }
+      const ctx = document.getElementById("customerTrendChart").getContext("2d");
+
+      const labels = sales.map((d) => sales.length <= 10 ? `${DAYS_ID[d.dow]}, ${fmtShortDate(d.date)}` : fmtShortDate(d.date));
+
+      const gradAyam = ctx.createLinearGradient(0, 0, 0, 310);
+      gradAyam.addColorStop(0, "rgba(194, 65, 12, 0.22)");
+      gradAyam.addColorStop(1, "rgba(194, 65, 12, 0.01)");
+
+      const gradSempol = ctx.createLinearGradient(0, 0, 0, 310);
+      gradSempol.addColorStop(0, "rgba(3, 105, 161, 0.22)");
+      gradSempol.addColorStop(1, "rgba(3, 105, 161, 0.01)");
+
+      const isCust = state.trendMode === "customers";
+
+      charts.customer = new Chart(ctx, {
+        type: "line",
+        plugins: [verticalCrosshairPlugin],
+        data: {
+          labels,
+          datasets: [
+            {
+              label: isCust ? "Pelanggan Ayam" : "Penjualan Ayam (Rp)",
+              data: sales.map((d) => isCust ? d.ayamCustomers : d.ayamRev),
+              borderColor: "#C2410C",
+              backgroundColor: gradAyam,
+              borderWidth: 2.6,
+              fill: true,
+              tension: 0.32,
+              pointRadius: sales.length <= 14 ? 4 : 2.5,
+              pointBackgroundColor: "#FFFFFF",
+              pointBorderColor: "#C2410C",
+              pointBorderWidth: 2,
+              pointHoverRadius: 6
+            },
+            {
+              label: isCust ? "Pelanggan Sempol" : "Penjualan Sempol (Rp)",
+              data: sales.map((d) => isCust ? d.sempolCustomers : d.sempolRev),
+              borderColor: "#0369A1",
+              backgroundColor: gradSempol,
+              borderWidth: 2.6,
+              fill: true,
+              tension: 0.32,
+              pointRadius: sales.length <= 14 ? 4 : 2.5,
+              pointBackgroundColor: "#FFFFFF",
+              pointBorderColor: "#0369A1",
+              pointBorderWidth: 2,
+              pointHoverRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: {
+            legend: {
+              position: "top",
+              align: "end",
+              labels: {
+                boxWidth: 10,
+                usePointStyle: true,
+                pointStyle: "circle",
+                color: "#18181B",
+                font: { size: 14, weight: "700" }
+              }
+            },
+            tooltip: {
+              backgroundColor: "rgba(24, 24, 27, 0.94)",
+              padding: 13,
+              cornerRadius: 8,
+              titleFont: { size: 14, weight: "700" },
+              bodyFont: { size: 14 },
+              footerFont: { size: 13.5, weight: "700" },
+              callbacks: {
+                title: (items) => fmtFullDate(sales[items[0].dataIndex].date),
+                label: (c) => {
+                  const row = sales[c.dataIndex];
+                  if (isCust) {
+                    const extra = c.datasetIndex === 0 ? `${fmtNum(row.ayamPorsi)} porsi` : `${fmtNum(row.sempolSticks)} tusuk`;
+                    return ` ${c.dataset.label}: ${fmtNum(c.raw)} org (${extra})`;
+                  }
+                  return ` ${c.dataset.label}: ${fmtRp(c.raw)}`;
+                },
+                footer: (items) => {
+                  const row = sales[items[0].dataIndex];
+                  return isCust
+                    ? (row.ayamCustomers >= row.sempolCustomers ? "Terbanyak: Ayam" : "Terbanyak: Sempol")
+                    : (row.ayamRev >= row.sempolRev ? "Terbanyak: Ayam" : "Terbanyak: Sempol");
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { color: "#52525B", font: { size: 13.5, weight: "600" }, maxTicksLimit: 10 }
+            },
+            y: {
+              beginAtZero: true,
+              border: { display: false },
+              grid: { color: "#EAE6DF" },
+              ticks: {
+                color: "#52525B",
+                font: { size: 13.5, weight: "600" },
+                maxTicksLimit: 6,
+                callback: (v) => isCust ? `${fmtNum(v)} org` : (v >= 1000000 ? `${fmtDec(v / 1000000)}jt` : `${Math.round(v / 1000)}rb`)
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function renderAyamDonut(sales) {
+      const container = document.getElementById("ayamDonutContainer");
+      if (charts.ayamDonut) {
+        charts.ayamDonut.destroy();
+        charts.ayamDonut = null;
+      }
+
+      const totals = AYAM_MENU_META.map((m) => ({
+        ...m,
+        qty: sales.reduce((s, d) => s + (d.menus[m.key] || 0), 0)
+      })).sort((a, b) => b.qty - a.qty);
+
+      const grandTotal = totals.reduce((s, t) => s + t.qty, 0);
+
+      if (grandTotal === 0) {
+        container.innerHTML = `<div class="empty-state"><strong>Belum ada pesanan ayam</strong>Tidak ada data pada rentang tanggal ini.</div>`;
+        return;
+      }
+
+      if (!document.getElementById("ayamDonutChart")) {
+        container.innerHTML = `<canvas id="ayamDonutChart"></canvas>`;
+      }
+      const ctx = document.getElementById("ayamDonutChart").getContext("2d");
+
+      charts.ayamDonut = new Chart(ctx, {
+        type: "doughnut",
+        plugins: [donutCalloutPlugin],
+        data: {
+          labels: totals.map((t) => t.name),
+          datasets: [{
+            data: totals.map((t) => t.qty),
+            backgroundColor: totals.map((t) => t.color),
+            borderColor: "#FFFFFF",
+            borderWidth: 2,
+            hoverOffset: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "58%",
+          layout: {
+            padding: { top: 28, bottom: 28, left: 108, right: 108 }
+          },
+          plugins: {
+            legend: { display: false },
+            donutCallout: {
+              enabled: true,
+              shortLabels: totals.map((t) => t.short)
+            },
+            tooltip: {
+              backgroundColor: "rgba(24, 24, 27, 0.96)",
+              padding: 12,
+              cornerRadius: 8,
+              titleFont: { size: 14, weight: "700" },
+              bodyFont: { size: 14 },
+              callbacks: {
+                label: (c) => {
+                  const pct = ((c.raw / grandTotal) * 100).toFixed(1).replace(".", ",");
+                  return ` ${fmtNum(c.raw)} porsi (${pct}%)`;
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function renderCommoditySelectorAndChart(logs) {
+      // Only commodities that have recorded unit weight/volume (qty > 0) can be charted per unit
+      const allMap = new Map();
+      DATASET.materialLogs.forEach((l) => {
+        if (l.qty > 0 && l.unit && !allMap.has(l.desc)) {
+          allMap.set(l.desc, { name: l.desc, unit: l.unit, totalSpend: 0, inRangeCount: 0 });
+        }
+      });
+      logs.forEach((l) => {
+        if (l.qty > 0 && l.unit) {
+          const entry = allMap.get(l.desc);
+          if (entry) {
+            entry.totalSpend += l.amount;
+            entry.inRangeCount += 1;
+          }
+        }
+      });
+
+      // Sort: items available in the active date range FIRST (by spend), then unavailable items (grayed out)
+      const commodities = Array.from(allMap.values()).sort((a, b) => {
+        const aAvail = a.inRangeCount > 0 ? 1 : 0;
+        const bAvail = b.inRangeCount > 0 ? 1 : 0;
+        if (bAvail !== aAvail) return bAvail - aAvail;
+        return b.totalSpend - a.totalSpend || a.name.localeCompare(b.name);
+      });
+
+      const selectEl = document.getElementById("commoditySelect");
+      const tabsEl = document.getElementById("commodityQuickTabs");
+      const container = document.getElementById("materialChartContainer");
+
+      if (!commodities.length) {
+        selectEl.innerHTML = `<option value="" disabled selected style="color:#A1A1AA">Belum ada data berat</option>`;
+        tabsEl.innerHTML = "";
+        if (charts.materialPrice) {
+          charts.materialPrice.destroy();
+          charts.materialPrice = null;
+        }
+        document.getElementById("priceMinVal").textContent = "-";
+        document.getElementById("priceMinDate").textContent = "Kosong";
+        document.getElementById("priceMaxVal").textContent = "-";
+        document.getElementById("priceMaxDate").textContent = "Kosong";
+        document.getElementById("priceAvgVal").textContent = "-";
+        document.getElementById("priceTotalQty").textContent = "0 pembelian";
+        container.innerHTML = `<div class="empty-state"><strong>Belum ada catatan berat bahan baku</strong>Catat berat (misal 8kg / 2L) pada Tab Keuangan agar grafik harga per satuan tampil otomatis.</div>`;
+        return;
+      }
+
+      const availableCommodities = commodities.filter((c) => c.inRangeCount > 0);
+      const currentObj = commodities.find((c) => c.name === state.selectedCommodity);
+      if (!currentObj || (currentObj.inRangeCount === 0 && availableCommodities.length > 0)) {
+        state.selectedCommodity = availableCommodities.length ? availableCommodities[0].name : commodities[0].name;
+      }
+
+      selectEl.innerHTML = commodities.map((c) => {
+        const isAvail = c.inRangeCount > 0;
+        const isSelected = c.name === state.selectedCommodity;
+        const disabledAttr = isAvail ? "" : "disabled";
+        const colorStyle = isAvail ? "color:#18181B" : "color:#A1A1AA";
+        return `<option value="${escapeHtml(c.name)}" ${isSelected ? "selected" : ""} ${disabledAttr} style="${colorStyle}">${escapeHtml(c.name)} (Rp/${escapeHtml(c.unit)})</option>`;
+      }).join("");
+
+      const quickList = commodities.slice(0, 6);
+      if (!quickList.some((c) => c.name === state.selectedCommodity)) {
+        const activeObj = commodities.find((c) => c.name === state.selectedCommodity);
+        if (activeObj) quickList[quickList.length - 1] = activeObj;
+      }
+
+      tabsEl.innerHTML = quickList.map((c) => {
+        const isAvail = c.inRangeCount > 0;
+        return `
+          <button class="inline-tab ${c.name === state.selectedCommodity && isAvail ? "active" : ""}" data-commodity="${escapeHtml(c.name)}" ${isAvail ? "" : "disabled"}>
+            ${escapeHtml(c.name)}
+          </button>
+        `;
+      }).join("");
+
+      tabsEl.querySelectorAll(".inline-tab:not(:disabled)").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.selectedCommodity = btn.dataset.commodity;
+          renderCommoditySelectorAndChart(logs);
+        });
+      });
+
+      const itemLogs = logs
+        .filter((l) => l.desc === state.selectedCommodity && l.qty > 0)
+        .sort((a, b) => a.date.localeCompare(b.date));
+
+      if (charts.materialPrice) {
+        charts.materialPrice.destroy();
+        charts.materialPrice = null;
+      }
+
+      if (!itemLogs.length) {
+        document.getElementById("priceMinVal").textContent = "-";
+        document.getElementById("priceMinDate").textContent = "Kosong";
+        document.getElementById("priceMaxVal").textContent = "-";
+        document.getElementById("priceMaxDate").textContent = "Kosong";
+        document.getElementById("priceAvgVal").textContent = "-";
+        document.getElementById("priceTotalQty").textContent = "0 pembelian";
+        container.innerHTML = `<div class="empty-state"><strong>Belum ada catatan ${escapeHtml(state.selectedCommodity)}</strong>Tidak ditemukan pembelian dengan berat pada periode ini.</div>`;
+        return;
+      }
+
+      const unit = itemLogs[0].unit;
+      let minEntry = itemLogs[0];
+      let maxEntry = itemLogs[0];
+      let sumSpend = 0;
+      let sumQty = 0;
+
+      itemLogs.forEach((entry) => {
+        if (entry.unitPrice < minEntry.unitPrice) minEntry = entry;
+        if (entry.unitPrice > maxEntry.unitPrice) maxEntry = entry;
+        sumSpend += entry.amount;
+        sumQty += entry.qty;
+      });
+
+      const avgPrice = sumQty > 0 ? sumSpend / sumQty : 0;
+
+      document.getElementById("priceMinVal").textContent = `${fmtRp(minEntry.unitPrice)}/${unit}`;
+      document.getElementById("priceMinDate").textContent = fmtFullDate(minEntry.date);
+
+      document.getElementById("priceMaxVal").textContent = `${fmtRp(maxEntry.unitPrice)}/${unit}`;
+      document.getElementById("priceMaxDate").textContent = fmtFullDate(maxEntry.date);
+
+      document.getElementById("priceAvgVal").textContent = `${fmtRp(avgPrice)}/${unit}`;
+      document.getElementById("priceTotalQty").textContent = `${fmtDec(sumQty)} ${unit} (${itemLogs.length}x)`;
+
+      if (!document.getElementById("materialPriceChart")) {
+        container.innerHTML = `<canvas id="materialPriceChart"></canvas>`;
+      }
+      const ctx = document.getElementById("materialPriceChart").getContext("2d");
+
+      const grad = ctx.createLinearGradient(0, 0, 0, 255);
+      grad.addColorStop(0, "rgba(194, 65, 12, 0.20)");
+      grad.addColorStop(1, "rgba(194, 65, 12, 0.01)");
+
+      const pointColors = itemLogs.map((e) => e === minEntry ? "#15803D" : e === maxEntry ? "#B91C1C" : "#FFFFFF");
+      const pointBorders = itemLogs.map((e) => e === minEntry ? "#15803D" : e === maxEntry ? "#B91C1C" : "#C2410C");
+      const pointRadii = itemLogs.map((e) => (e === minEntry || e === maxEntry) ? 6.5 : 3.5);
+
+      charts.materialPrice = new Chart(ctx, {
+        type: "line",
+        plugins: [verticalCrosshairPlugin],
+        data: {
+          labels: itemLogs.map((e) => fmtShortDate(e.date)),
+          datasets: [
+            {
+              label: `${state.selectedCommodity} (Rp/${unit})`,
+              data: itemLogs.map((e) => e.unitPrice),
+              borderColor: "#C2410C",
+              backgroundColor: grad,
+              borderWidth: 2.6,
+              fill: true,
+              tension: 0.25,
+              pointRadius: pointRadii,
+              pointHoverRadius: 7,
+              pointBackgroundColor: pointColors,
+              pointBorderColor: pointBorders,
+              pointBorderWidth: 2
+            },
+            {
+              label: "Rata-rata",
+              data: itemLogs.map(() => Math.round(avgPrice)),
+              borderColor: "#71717A",
+              borderWidth: 1.5,
+              borderDash: [6, 5],
+              pointRadius: 0,
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: "rgba(24, 24, 27, 0.94)",
+              padding: 13,
+              cornerRadius: 8,
+              titleFont: { size: 14, weight: "700" },
+              bodyFont: { size: 14 },
+              callbacks: {
+                title: (items) => fmtFullDate(itemLogs[items[0].dataIndex].date),
+                label: (c) => {
+                  if (c.datasetIndex === 1) return ` Rata-rata: ${fmtRp(c.raw)}/${unit}`;
+                  const e = itemLogs[c.dataIndex];
+                  const tag = e === minEntry ? " (Termurah)" : e === maxEntry ? " (Termahal)" : "";
+                  return ` ${fmtRp(e.unitPrice)}/${unit}${tag}`;
+                },
+                afterLabel: (c) => {
+                  if (c.datasetIndex !== 0) return "";
+                  const e = itemLogs[c.dataIndex];
+                  return ` Beli ${fmtDec(e.qty)} ${unit} · ${fmtRp(e.amount)}`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { color: "#52525B", font: { size: 13.5, weight: "600" }, maxTicksLimit: 10 }
+            },
+            y: {
+              border: { display: false },
+              grid: { color: "#EAE6DF" },
+              ticks: {
+                color: "#52525B",
+                font: { size: 13.5, weight: "600" },
+                maxTicksLimit: 5,
+                callback: (v) => fmtRp(v)
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function renderLeaderboard(sales) {
+      const isMain = state.lbTab === "main";
+      const listEl = document.getElementById("menuLeaderboard");
+
+      const rows = isMain
+        ? AYAM_MENU_META.map((m) => ({
+            name: m.name,
+            qty: sales.reduce((s, d) => s + (d.menus[m.key] || 0), 0),
+            rev: sales.reduce((s, d) => s + (d.menus[m.key] || 0) * m.price, 0),
+            unit: "porsi"
+          }))
+        : ADDON_META.map((a) => ({
+            name: a.name,
+            qty: sales.reduce((s, d) => s + (d.addons[a.key] || 0), 0),
+            rev: sales.reduce((s, d) => s + (d.addons[a.key] || 0) * a.price, 0),
+            unit: "x"
+          }));
+
+      rows.sort((a, b) => b.qty - a.qty);
+      const totalQty = rows.reduce((s, r) => s + r.qty, 0);
+      const maxQty = Math.max(...rows.map((r) => r.qty), 1);
+
+      if (totalQty === 0) {
+        listEl.innerHTML = `<div class="empty-state"><strong>Belum ada data menu</strong>Tidak ada transaksi pada periode ini.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = rows.map((r, idx) => {
+        const rank = idx + 1;
+        const pct = ((r.qty / totalQty) * 100).toFixed(1).replace(".", ",");
+        const barW = Math.round((r.qty / maxQty) * 100);
+        const rankCls = rank <= 3 ? `rank-${rank}` : "";
+        const fillCls = !isMain ? "addon" : (rank > 3 ? "muted" : "");
+
+        return `
+          <div class="lb-row">
+            <div class="lb-rank ${rankCls}">#${rank}</div>
+            <div class="lb-main">
+              <span class="lb-name">${r.name}</span>
+              <div class="lb-bar-track">
+                <div class="lb-bar-fill ${fillCls}" style="width:${barW}%"></div>
+              </div>
+            </div>
+            <div class="lb-metrics">
+              <div class="lb-qty">${fmtNum(r.qty)} ${r.unit}</div>
+              <div class="lb-share">${pct}% · ${fmtRp(r.rev)}</div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // Stacked 2-Color Bar: Jam Ramai (Ayam vs Sempol)
+    function renderPeakHours(sales) {
+      const container = document.getElementById("peakChartContainer");
+      if (charts.peakHour) {
+        charts.peakHour.destroy();
+        charts.peakHour = null;
+      }
+
+      const hourLabels = ACTIVE_HOURS.map((h) => String(h).padStart(2, "0"));
+      const ayamSums = Array(ACTIVE_HOURS.length).fill(0);
+      const sempolSums = Array(ACTIVE_HOURS.length).fill(0);
+
+      sales.forEach((d) => {
+        d.hoursAyam.forEach((v, i) => { ayamSums[i] += v; });
+        d.hoursSempol.forEach((v, i) => { sempolSums[i] += v; });
+      });
+
+      const totals = ayamSums.map((v, i) => v + sempolSums[i]);
+      if (Math.max(...totals, 0) === 0) {
+        container.innerHTML = `<div class="empty-state"><strong>Data jam kosong</strong></div>`;
+        return;
+      }
+
+      if (!document.getElementById("peakHourChart")) {
+        container.innerHTML = `<canvas id="peakHourChart"></canvas>`;
+      }
+      const ctx = document.getElementById("peakHourChart").getContext("2d");
+      charts.peakHour = new Chart(ctx, {
+        type: "bar",
+        plugins: [peakSegmentOutlinePlugin],
+        data: {
+          labels: hourLabels.map((h) => `${h}:00`),
+          datasets: [
+            {
+              label: "Ayam",
+              data: ayamSums,
+              backgroundColor: "#C2410C",
+              borderRadius: { bottomLeft: 4, bottomRight: 4 },
+              maxBarThickness: 24
+            },
+            {
+              label: "Sempol",
+              data: sempolSums,
+              backgroundColor: "#0369A1",
+              borderRadius: { topLeft: 5, topRight: 5 },
+              maxBarThickness: 24
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: {
+            legend: { display: false },
+            peakSegmentOutline: { enabled: true },
+            tooltip: {
+              backgroundColor: "rgba(24, 24, 27, 0.94)",
+              padding: 12,
+              cornerRadius: 8,
+              titleFont: { size: 14, weight: "700" },
+              bodyFont: { size: 13.5 },
+              footerFont: { size: 13.5, weight: "700" },
+              callbacks: {
+                label: (c) => ` ${c.dataset.label}: ${fmtNum(c.raw)} org`,
+                footer: (items) => {
+                  const sum = items.reduce((s, it) => s + (Number(it.raw) || 0), 0);
+                  return `Total: ${fmtNum(sum)} org`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: { stacked: true, grid: { display: false }, ticks: { color: "#52525B", font: { size: 12.5, weight: "600" } } },
+            y: { stacked: true, border: { display: false }, grid: { color: "#EAE6DF" }, ticks: { color: "#52525B", font: { size: 13, weight: "600" }, maxTicksLimit: 5 } }
+          }
+        }
+      });
+    }
+
+    // Stacked 2-Color Bar: Rata-rata per Hari (Ayam vs Sempol)
+    function renderDayOfWeek(sales) {
+      const container = document.getElementById("dayOfWeekContainer");
+      if (charts.dayOfWeek) {
+        charts.dayOfWeek.destroy();
+        charts.dayOfWeek = null;
+      }
+
+      const order = [1, 2, 3, 4, 5, 6, 0];
+      const ayamSums = Array(7).fill(0);
+      const sempolSums = Array(7).fill(0);
+      const counts = Array(7).fill(0);
+
+      sales.forEach((d) => {
+        const pos = order.indexOf(d.dow);
+        if (pos >= 0) {
+          ayamSums[pos] += d.ayamCustomers;
+          sempolSums[pos] += d.sempolCustomers;
+          counts[pos] += 1;
+        }
+      });
+
+      const ayamAvgs = ayamSums.map((s, i) => counts[i] > 0 ? Math.round(s / counts[i]) : 0);
+      const sempolAvgs = sempolSums.map((s, i) => counts[i] > 0 ? Math.round(s / counts[i]) : 0);
+      const totals = ayamAvgs.map((v, i) => v + sempolAvgs[i]);
+
+      if (Math.max(...totals, 0) === 0) {
+        container.innerHTML = `<div class="empty-state"><strong>Data harian kosong</strong></div>`;
+        return;
+      }
+
+      const labels = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
+
+      if (!document.getElementById("dayOfWeekChart")) {
+        container.innerHTML = `<canvas id="dayOfWeekChart"></canvas>`;
+      }
+      const ctx = document.getElementById("dayOfWeekChart").getContext("2d");
+      charts.dayOfWeek = new Chart(ctx, {
+        type: "bar",
+        plugins: [peakSegmentOutlinePlugin],
+        data: {
+          labels,
+          datasets: [
+            {
+              label: "Ayam",
+              data: ayamAvgs,
+              backgroundColor: "#C2410C",
+              borderRadius: { bottomLeft: 4, bottomRight: 4 },
+              maxBarThickness: 32
+            },
+            {
+              label: "Sempol",
+              data: sempolAvgs,
+              backgroundColor: "#0369A1",
+              borderRadius: { topLeft: 5, topRight: 5 },
+              maxBarThickness: 32
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: {
+            legend: { display: false },
+            peakSegmentOutline: { enabled: true },
+            tooltip: {
+              backgroundColor: "rgba(24, 24, 27, 0.94)",
+              padding: 12,
+              cornerRadius: 8,
+              titleFont: { size: 14, weight: "700" },
+              bodyFont: { size: 13.5 },
+              footerFont: { size: 13.5, weight: "700" },
+              callbacks: {
+                label: (c) => ` ${c.dataset.label}: ${fmtNum(c.raw)} org/hari`,
+                footer: (items) => {
+                  const sum = items.reduce((s, it) => s + (Number(it.raw) || 0), 0);
+                  return `Total: ${fmtNum(sum)} org/hari`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: { stacked: true, grid: { display: false }, ticks: { color: "#52525B", font: { size: 13.5, weight: "600" } } },
+            y: { stacked: true, border: { display: false }, grid: { color: "#EAE6DF" }, ticks: { color: "#52525B", font: { size: 13, weight: "600" }, maxTicksLimit: 5 } }
+          }
+        }
+      });
+    }
+
+    function renderSpendBar(logs) {
+      const container = document.getElementById("spendBarContainer");
+      if (charts.spendBar) {
+        charts.spendBar.destroy();
+        charts.spendBar = null;
+      }
+
+      if (!logs.length) {
+        container.innerHTML = `<div class="empty-state"><strong>Belum ada belanja</strong></div>`;
+        return;
+      }
+
+      const map = new Map();
+      let grand = 0;
+      logs.forEach((l) => {
+        map.set(l.desc, (map.get(l.desc) || 0) + l.amount);
+        grand += l.amount;
+      });
+
+      const sorted = Array.from(map.entries()).sort((a, b) => b[1] - a[1]);
+      const top6 = sorted.slice(0, 6);
+
+      if (!document.getElementById("spendBarChart")) {
+        container.innerHTML = `<canvas id="spendBarChart"></canvas>`;
+      }
+      const ctx = document.getElementById("spendBarChart").getContext("2d");
+      charts.spendBar = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: top6.map((r) => r[0]),
+          datasets: [{
+            data: top6.map((r) => r[1]),
+            backgroundColor: top6.map((_, i) => i === 0 ? "#C2410C" : i === 1 ? "#EA580C" : "#A8A29E"),
+            borderRadius: 6,
+            maxBarThickness: 22
+          }]
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: "rgba(24, 24, 27, 0.94)",
+              padding: 12,
+              cornerRadius: 8,
+              titleFont: { size: 14, weight: "700" },
+              bodyFont: { size: 13.5 },
+              callbacks: {
+                label: (c) => ` ${fmtRp(c.raw)} (${((c.raw / grand) * 100).toFixed(1).replace(".", ",")}%)`
+              }
+            }
+          },
+          scales: {
+            x: {
+              border: { display: false },
+              grid: { color: "#EAE6DF" },
+              ticks: {
+                color: "#52525B",
+                font: { size: 12.5, weight: "600" },
+                maxTicksLimit: 4,
+                callback: (v) => v >= 1000000 ? `${fmtDec(v / 1000000)}jt` : `${Math.round(v / 1000)}rb`
+              }
+            },
+            y: {
+              grid: { display: false },
+              ticks: { color: "#18181B", font: { size: 13, weight: "700" } }
+            }
+          }
+        }
+      });
+    }
+
+    function renderExpenseTable(logs) {
+      const tbody = document.getElementById("expenseTableBody");
+      const totalSpend = logs.reduce((s, l) => s + l.amount, 0);
+
+      const grouped = new Map();
+      logs.forEach((l) => {
+        if (!grouped.has(l.desc)) {
+          grouped.set(l.desc, { name: l.desc, unit: l.unit, totalQty: 0, weightedSpend: 0, totalSpend: 0, count: 0, latestNota: "" });
+        }
+        const g = grouped.get(l.desc);
+        if (l.qty > 0 && (!g.unit || g.unit === l.unit)) {
+          g.unit = l.unit;
+          g.totalQty += l.qty;
+          g.weightedSpend += l.amount;
+        }
+        g.totalSpend += l.amount;
+        g.count += 1;
+        if (l.nota) g.latestNota = l.nota;
+      });
+
+      const q = state.materialQuery.trim().toLowerCase();
+      const sorted = Array.from(grouped.values())
+        .filter((it) => !q || it.name.toLowerCase().includes(q))
+        .sort((a, b) => b.totalSpend - a.totalSpend);
+
+      if (!sorted.length) {
+        tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state"><strong>Bahan tidak ditemukan</strong>Ubah kata kunci pencarian atau pilih rentang tanggal lain.</div></td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = sorted.map((item) => {
+        const hasUnit = item.totalQty > 0 && item.unit;
+        const avgUnit = hasUnit ? item.weightedSpend / item.totalQty : 0;
+        const share = totalSpend > 0 ? ((item.totalSpend / totalSpend) * 100).toFixed(1).replace(".", ",") : "0";
+        const notaCell = item.latestNota
+          ? `<a href="${escapeHtml(item.latestNota)}" target="_blank" rel="noopener noreferrer" class="tbl-link">Lihat Nota</a>`
+          : `<span style="color:var(--text-tertiary)">-</span>`;
+
+        return `
+          <tr>
+            <td class="tbl-item-name">${escapeHtml(item.name)}</td>
+            <td class="num">${item.count}x</td>
+            <td class="num">${hasUnit ? `${fmtDec(item.totalQty)} ${escapeHtml(item.unit)}` : "-"}</td>
+            <td class="num">${hasUnit ? `${fmtRp(avgUnit)}/${escapeHtml(item.unit)}` : "-"}</td>
+            <td class="num tbl-amt">${fmtRp(item.totalSpend)}</td>
+            <td class="num">${share}%</td>
+            <td class="num">${notaCell}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    // ---------- Sync Controller (Cache-First + Live Fetch) ----------
+    function setSyncStatus(mode, text) {
+      const dot = document.getElementById("syncDot");
+      const lbl = document.getElementById("syncStatusText");
+      const btn = document.getElementById("btnRefresh");
+      if (dot) {
+        dot.className = "status-dot" + (mode === "live" ? " live" : mode === "error" ? " error" : "");
+      }
+      if (lbl) lbl.textContent = text;
+      if (btn) btn.classList.toggle("spinning", mode === "loading");
+    }
+
+    function showSyncAlert(show, msg) {
+      const el = document.getElementById("syncAlert");
+      const msgEl = document.getElementById("syncAlertMsg");
+      if (msgEl && msg) msgEl.textContent = msg;
+      if (el) el.classList.toggle("show", Boolean(show));
+    }
+
+    function hydrateFromCache() {
+      try {
+        const rawStr = localStorage.getItem(CACHE_KEY);
+        if (!rawStr) return false;
+        const parsed = JSON.parse(rawStr);
+        if (!parsed || !parsed.raw) return false;
+        DATASET = buildDatasetFromSheets(parsed.raw);
+        renderAll();
+        return parsed.syncedAt || true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function fetchLiveData() {
+      if (state.isLoading) return;
+      state.isLoading = true;
+      showSyncAlert(false);
+      setSyncStatus("loading", "Menyinkronkan data Google Sheets...");
+
+      try {
+        const res = await fetch(`${GAS_URL}?action=list&token=${encodeURIComponent(APP_TOKEN)}&t=${Date.now()}`, {
+          method: "GET",
+          redirect: "follow"
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!data || (data.status && data.status !== "OK")) {
+          throw new Error((data && data.message) || "Respon server tidak valid");
+        }
+
+        DATASET = buildDatasetFromSheets(data);
+        const nowStr = getNowTimeWIB();
+        try {
+          localStorage.setItem(CACHE_KEY, JSON.stringify({ syncedAt: nowStr, raw: data }));
+        } catch (storageErr) { }
+
+        if (state.period === "all") {
+          setPeriod("all");
+        } else {
+          renderAll();
+        }
+        setSyncStatus("live", nowStr ? `Terhubung · Sinkron ${nowStr} WIB` : "Terhubung · Data Terbaru");
+      } catch (err) {
+        const hasData = DATASET.dailySales.length > 0 || DATASET.materialLogs.length > 0;
+        setSyncStatus("error", hasData ? "Offline · Menampilkan cache terakhir" : "Gagal terhubung ke Google Sheets");
+        showSyncAlert(true, `Gagal mengambil data terbaru (${err.message || "periksa koneksi internet"}).`);
+      } finally {
+        state.isLoading = false;
+      }
+    }
+
+    document.getElementById("btnRefresh").addEventListener("click", fetchLiveData);
+    document.getElementById("btnRetrySync").addEventListener("click", fetchLiveData);
+
+    // ---------- Event Listeners ----------
+    document.querySelectorAll(".period-btn").forEach((btn) => {
+      btn.addEventListener("click", () => setPeriod(btn.dataset.period));
+    });
+
+    function onManualDateChange() {
+      const s = document.getElementById("dateStart").value;
+      const e = document.getElementById("dateEnd").value;
+      if (!s || !e) return;
+      state.startDate = s <= e ? s : e;
+      state.endDate = s <= e ? e : s;
+      if (s > e) {
+        document.getElementById("dateStart").value = state.startDate;
+        document.getElementById("dateEnd").value = state.endDate;
+      }
+      setPeriod("custom");
+    }
+
+    document.getElementById("dateStart").addEventListener("change", onManualDateChange);
+    document.getElementById("dateEnd").addEventListener("change", onManualDateChange);
+
+    document.querySelectorAll(".mini-switch-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".mini-switch-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.trendMode = btn.dataset.trendMode;
+        const sales = filterRange(DATASET.dailySales, state.startDate, state.endDate);
+        renderCustomerTrend(sales);
+      });
+    });
+
+    document.getElementById("commoditySelect").addEventListener("change", (ev) => {
+      state.selectedCommodity = ev.target.value;
+      const logs = filterRange(DATASET.materialLogs, state.startDate, state.endDate);
+      renderCommoditySelectorAndChart(logs);
+    });
+
+    document.querySelectorAll("[data-lb-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-lb-tab]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.lbTab = btn.dataset.lbTab;
+        const sales = filterRange(DATASET.dailySales, state.startDate, state.endDate);
+        renderLeaderboard(sales);
+      });
+    });
+
+    document.getElementById("materialSearch").addEventListener("input", (ev) => {
+      state.materialQuery = ev.target.value;
+      const logs = filterRange(DATASET.materialLogs, state.startDate, state.endDate);
+      renderExpenseTable(logs);
+    });
+
+    // Boot: Set default 30-day WIB range, hydrate cache immediately, then fetch live Google Sheets data
+    setPeriod("30d");
+    hydrateFromCache();
+    fetchLiveData();
+  </script>
+</body>
+
+</html>
