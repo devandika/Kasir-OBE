@@ -616,10 +616,10 @@
       border: none;
       background: transparent;
       color: var(--text-muted);
-      width: 148px;
+      width: 112px;
       height: 36px;
       border-radius: 7px;
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 700;
       cursor: pointer;
       white-space: nowrap;
@@ -1151,7 +1151,7 @@
       .mini-switch {
         width: 100%;
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(3, 1fr);
       }
 
       .mini-switch-btn {
@@ -1438,6 +1438,7 @@
       <article class="kpi-card">
         <div class="kpi-top-row">
           <span class="kpi-label">Total Pelanggan</span>
+          <span class="kpi-delta-fixed up" id="kpiCustDelta">+0%</span>
         </div>
         <div class="kpi-mid-row">
           <div class="kpi-value" id="kpiCustomers">0</div>
@@ -1461,10 +1462,11 @@
     <section class="grid-12">
       <article class="panel span-8">
         <div class="panel-header">
-          <h2 class="panel-title">Tren Pembelian: Ayam vs Sempol</h2>
+          <h2 class="panel-title" id="trendPanelTitle">Tren Pembelian: Ayam vs Sempol</h2>
           <div class="mini-switch" role="tablist" aria-label="Mode Grafik Tren">
-            <button class="mini-switch-btn active" data-trend-mode="customers">Pelanggan (Org)</button>
-            <button class="mini-switch-btn" data-trend-mode="revenue">Penjualan (Rp)</button>
+            <button class="mini-switch-btn active" data-trend-mode="customers">Pelanggan</button>
+            <button class="mini-switch-btn" data-trend-mode="revenue">Penjualan</button>
+            <button class="mini-switch-btn" data-trend-mode="net">Kas Bersih</button>
           </div>
         </div>
         <div class="chart-box" id="customerChartContainer">
@@ -2307,7 +2309,7 @@
       const prevLogs = filterRange(DATASET.materialLogs, prevRange.start, prevRange.end);
 
       renderKpis(sales, logs, prevSales, prevLogs);
-      renderCustomerTrend(sales);
+      renderCustomerTrend(sales, logs);
       renderAyamDonut(sales);
       renderCommoditySelectorAndChart(logs);
       renderLeaderboard(sales);
@@ -2334,15 +2336,17 @@
       const prevRev = prevSales.reduce((s, d) => s + d.totalRev, 0);
       const prevExp = prevLogs.reduce((s, l) => s + l.amount, 0);
       const prevNet = prevRev - prevExp;
+      const prevCust = prevSales.reduce((s, d) => s + d.totalCustomers, 0);
 
       let netDelta = calcDeltaPct(net, prevNet);
       let revDelta = calcDeltaPct(totalRev, prevRev);
       let expDelta = calcDeltaPct(totalExp, prevExp);
+      let custDelta = calcDeltaPct(totalCust, prevCust);
       let isInternalSplitCompare = false;
 
       // Jika belum ada data di periode pembanding sebelumnya (misal 6 Bulan / 1 Tahun / Semua saat data baru 1-2 bulan),
       // bandingkan paruh kedua vs paruh pertama dari data yang tersedia agar persentase tren tetap tampil akurat.
-      if ((netDelta === null || revDelta === null) && sales.length >= 2) {
+      if ((netDelta === null || revDelta === null || custDelta === null) && sales.length >= 2) {
         const mid = Math.floor(sales.length / 2);
         const firstHalfSales = sales.slice(0, mid);
         const secondHalfSales = sales.slice(mid);
@@ -2354,10 +2358,13 @@
         const secondExp = logs.filter((l) => l.date >= splitDate).reduce((s, l) => s + l.amount, 0);
         const firstNet = firstRev - firstExp;
         const secondNet = secondRev - secondExp;
+        const firstCust = firstHalfSales.reduce((s, d) => s + d.totalCustomers, 0);
+        const secondCust = secondHalfSales.reduce((s, d) => s + d.totalCustomers, 0);
 
         if (netDelta === null) netDelta = calcDeltaPct(secondNet, firstNet);
         if (revDelta === null) revDelta = calcDeltaPct(secondRev, firstRev);
         if (expDelta === null) expDelta = calcDeltaPct(secondExp, firstExp);
+        if (custDelta === null) custDelta = calcDeltaPct(secondCust, firstCust);
         isInternalSplitCompare = true;
       }
 
@@ -2408,8 +2415,22 @@
       const expDir = (expDelta !== null && expDelta < 0) ? "up" : "down";
       document.getElementById("trendExpSlot").innerHTML = buildTrendSvg(expDir, false);
 
-      // KPI 4: Total Pelanggan (Angka murni tanpa kata "org") + Proportion Bar Ayam vs Sempol
+      // KPI 4: Total Pelanggan + Badge Pertumbuhan +% + Proportion Bar Ayam vs Sempol
       document.getElementById("kpiCustomers").textContent = fmtNum(totalCust);
+      const custDeltaEl = document.getElementById("kpiCustDelta");
+      if (custDeltaEl) {
+        if (custDelta === null) {
+          custDeltaEl.textContent = "0,0%";
+          custDeltaEl.className = "kpi-delta-fixed";
+          custDeltaEl.title = "Belum ada periode pembanding";
+        } else {
+          custDeltaEl.textContent = `${custDelta >= 0 ? "+" : ""}${fmtDec(custDelta)}%`;
+          custDeltaEl.className = `kpi-delta-fixed ${custDelta >= 0 ? "up" : "down"}`;
+          custDeltaEl.title = isInternalSplitCompare
+            ? "Perbandingan paruh akhir vs paruh awal data pada rentang ini"
+            : "Perbandingan terhadap periode sebelumnya";
+        }
+      }
       const ayamCustPct = totalCust > 0 ? Math.round((ayamCust / totalCust) * 100) : 0;
       const sempolCustPct = totalCust > 0 ? 100 - ayamCustPct : 0;
       document.getElementById("barCustAyam").style.width = `${ayamCustPct}%`;
@@ -2418,15 +2439,122 @@
       document.getElementById("lblCustSempol").textContent = `Sempol ${fmtNum(sempolCust)}`;
     }
 
-    function renderCustomerTrend(sales) {
+    // Auto Time-Bucketing: Harian (<=45 hari aktual), Mingguan (46-150 hari), Bulanan (>150 hari)
+    function getMondayIso(iso) {
+      const d = parseIsoDate(iso);
+      const day = d.getDay();
+      const diff = day === 0 ? -6 : 1 - day;
+      d.setDate(d.getDate() + diff);
+      return toIsoDate(d);
+    }
+
+    function aggregateTrendBuckets(sales, logs) {
+      const expByDate = new Map();
+      (logs || []).forEach((l) => {
+        expByDate.set(l.date, (expByDate.get(l.date) || 0) + l.amount);
+      });
+
+      const allDates = Array.from(new Set([
+        ...sales.map((d) => d.date),
+        ...(logs || []).map((l) => l.date)
+      ])).sort();
+
+      if (!allDates.length) return { granularity: "day", buckets: [] };
+
+      const firstDt = parseIsoDate(allDates[0]);
+      const lastDt = parseIsoDate(allDates[allDates.length - 1]);
+      const actualSpanDays = Math.max(1, Math.round((lastDt - firstDt) / 86400000) + 1);
+      const granularity = actualSpanDays <= 45 ? "day" : actualSpanDays <= 150 ? "week" : "month";
+
+      const salesByDate = new Map();
+      sales.forEach((d) => salesByDate.set(d.date, d));
+
+      const bucketMap = new Map();
+      allDates.forEach((iso) => {
+        const s = salesByDate.get(iso);
+        const exp = expByDate.get(iso) || 0;
+        let key = iso;
+        if (granularity === "week") {
+          key = getMondayIso(iso);
+        } else if (granularity === "month") {
+          key = iso.slice(0, 7);
+        }
+
+        if (!bucketMap.has(key)) {
+          bucketMap.set(key, {
+            key,
+            startDate: iso,
+            endDate: iso,
+            ayamCustomers: 0,
+            sempolCustomers: 0,
+            ayamPorsi: 0,
+            sempolSticks: 0,
+            ayamRev: 0,
+            sempolRev: 0,
+            totalRev: 0,
+            expense: 0,
+            net: 0
+          });
+        }
+        const b = bucketMap.get(key);
+        if (iso < b.startDate) b.startDate = iso;
+        if (iso > b.endDate) b.endDate = iso;
+        if (s) {
+          b.ayamCustomers += s.ayamCustomers;
+          b.sempolCustomers += s.sempolCustomers;
+          b.ayamPorsi += s.ayamPorsi;
+          b.sempolSticks += s.sempolSticks;
+          b.ayamRev += s.ayamRev;
+          b.sempolRev += s.sempolRev;
+          b.totalRev += s.totalRev;
+        }
+        b.expense += exp;
+        b.net = b.totalRev - b.expense;
+      });
+
+      const buckets = Array.from(bucketMap.values())
+        .sort((a, b) => a.key.localeCompare(b.key))
+        .map((b) => {
+          if (granularity === "day") {
+            const dt = parseIsoDate(b.key);
+            b.label = bucketMap.size <= 10 ? `${DAYS_ID[dt.getDay()]}, ${fmtShortDate(b.key)}` : fmtShortDate(b.key);
+            b.tooltipTitle = fmtFullDate(b.key);
+          } else if (granularity === "week") {
+            const mon = parseIsoDate(b.key);
+            const sun = new Date(mon);
+            sun.setDate(sun.getDate() + 6);
+            b.label = fmtShortDate(b.key);
+            b.tooltipTitle = `Minggu ${fmtShortDate(b.key)} - ${fmtFullDate(toIsoDate(sun))}`;
+          } else {
+            const [y, m] = b.key.split("-").map(Number);
+            b.label = `${MONTHS_ID[m - 1]} ${y}`;
+            b.tooltipTitle = `${MONTHS_ID[m - 1]} ${y}`;
+          }
+          return b;
+        });
+
+      return { granularity, buckets };
+    }
+
+    function renderCustomerTrend(sales, logs) {
       const container = document.getElementById("customerChartContainer");
+      const titleEl = document.getElementById("trendPanelTitle");
       if (charts.customer) {
         charts.customer.destroy();
         charts.customer = null;
       }
 
-      if (!sales.length) {
-        container.innerHTML = `<div class="empty-state"><strong>Belum ada data penjualan</strong>Tidak ditemukan transaksi pada rentang tanggal ini.</div>`;
+      const { granularity, buckets } = aggregateTrendBuckets(sales, logs);
+      const scaleTag = granularity === "week" ? " (Per Minggu)" : granularity === "month" ? " (Per Bulan)" : "";
+
+      if (titleEl) {
+        titleEl.textContent = state.trendMode === "net"
+          ? `Tren Kas Bersih${scaleTag}`
+          : `Tren Pembelian: Ayam vs Sempol${scaleTag}`;
+      }
+
+      if (!buckets.length) {
+        container.innerHTML = `<div class="empty-state"><strong>Belum ada data transaksi</strong>Tidak ditemukan data pada rentang tanggal ini.</div>`;
         return;
       }
 
@@ -2435,60 +2563,97 @@
       }
       const ctx = document.getElementById("customerTrendChart").getContext("2d");
 
-      const labels = sales.map((d) => sales.length <= 10 ? `${DAYS_ID[d.dow]}, ${fmtShortDate(d.date)}` : fmtShortDate(d.date));
-
-      const gradAyam = ctx.createLinearGradient(0, 0, 0, 310);
-      gradAyam.addColorStop(0, "rgba(194, 65, 12, 0.22)");
-      gradAyam.addColorStop(1, "rgba(194, 65, 12, 0.01)");
-
-      const gradSempol = ctx.createLinearGradient(0, 0, 0, 310);
-      gradSempol.addColorStop(0, "rgba(3, 105, 161, 0.22)");
-      gradSempol.addColorStop(1, "rgba(3, 105, 161, 0.01)");
-
+      const labels = buckets.map((b) => b.label);
       const isCust = state.trendMode === "customers";
+      const isNet = state.trendMode === "net";
+
+      let datasets = [];
+      if (isNet) {
+        const gradNet = ctx.createLinearGradient(0, 0, 0, 310);
+        gradNet.addColorStop(0, "rgba(21, 128, 61, 0.26)");
+        gradNet.addColorStop(1, "rgba(21, 128, 61, 0.01)");
+        const hasNegative = buckets.some((b) => b.net < 0);
+
+        datasets = [
+          {
+            label: "Kas Bersih (Rp)",
+            data: buckets.map((b) => b.net),
+            borderColor: "#15803D",
+            backgroundColor: gradNet,
+            borderWidth: 2.8,
+            fill: true,
+            tension: 0.3,
+            pointRadius: buckets.length <= 16 ? 4.5 : 2.8,
+            pointBackgroundColor: buckets.map((b) => b.net < 0 ? "#DC2626" : "#FFFFFF"),
+            pointBorderColor: buckets.map((b) => b.net < 0 ? "#DC2626" : "#15803D"),
+            pointBorderWidth: 2,
+            pointHoverRadius: 6.5
+          }
+        ];
+
+        if (hasNegative) {
+          datasets.push({
+            label: "Batas Rp 0",
+            data: buckets.map(() => 0),
+            borderColor: "rgba(185, 28, 28, 0.45)",
+            borderWidth: 1.4,
+            borderDash: [5, 5],
+            pointRadius: 0,
+            fill: false
+          });
+        }
+      } else {
+        const gradAyam = ctx.createLinearGradient(0, 0, 0, 310);
+        gradAyam.addColorStop(0, "rgba(194, 65, 12, 0.22)");
+        gradAyam.addColorStop(1, "rgba(194, 65, 12, 0.01)");
+
+        const gradSempol = ctx.createLinearGradient(0, 0, 0, 310);
+        gradSempol.addColorStop(0, "rgba(3, 105, 161, 0.22)");
+        gradSempol.addColorStop(1, "rgba(3, 105, 161, 0.01)");
+
+        datasets = [
+          {
+            label: isCust ? "Pelanggan Ayam" : "Penjualan Ayam (Rp)",
+            data: buckets.map((b) => isCust ? b.ayamCustomers : b.ayamRev),
+            borderColor: "#C2410C",
+            backgroundColor: gradAyam,
+            borderWidth: 2.6,
+            fill: true,
+            tension: 0.32,
+            pointRadius: buckets.length <= 14 ? 4 : 2.5,
+            pointBackgroundColor: "#FFFFFF",
+            pointBorderColor: "#C2410C",
+            pointBorderWidth: 2,
+            pointHoverRadius: 6
+          },
+          {
+            label: isCust ? "Pelanggan Sempol" : "Penjualan Sempol (Rp)",
+            data: buckets.map((b) => isCust ? b.sempolCustomers : b.sempolRev),
+            borderColor: "#0369A1",
+            backgroundColor: gradSempol,
+            borderWidth: 2.6,
+            fill: true,
+            tension: 0.32,
+            pointRadius: buckets.length <= 14 ? 4 : 2.5,
+            pointBackgroundColor: "#FFFFFF",
+            pointBorderColor: "#0369A1",
+            pointBorderWidth: 2,
+            pointHoverRadius: 6
+          }
+        ];
+      }
 
       charts.customer = new Chart(ctx, {
         type: "line",
         plugins: [verticalCrosshairPlugin],
-        data: {
-          labels,
-          datasets: [
-            {
-              label: isCust ? "Pelanggan Ayam" : "Penjualan Ayam (Rp)",
-              data: sales.map((d) => isCust ? d.ayamCustomers : d.ayamRev),
-              borderColor: "#C2410C",
-              backgroundColor: gradAyam,
-              borderWidth: 2.6,
-              fill: true,
-              tension: 0.32,
-              pointRadius: sales.length <= 14 ? 4 : 2.5,
-              pointBackgroundColor: "#FFFFFF",
-              pointBorderColor: "#C2410C",
-              pointBorderWidth: 2,
-              pointHoverRadius: 6
-            },
-            {
-              label: isCust ? "Pelanggan Sempol" : "Penjualan Sempol (Rp)",
-              data: sales.map((d) => isCust ? d.sempolCustomers : d.sempolRev),
-              borderColor: "#0369A1",
-              backgroundColor: gradSempol,
-              borderWidth: 2.6,
-              fill: true,
-              tension: 0.32,
-              pointRadius: sales.length <= 14 ? 4 : 2.5,
-              pointBackgroundColor: "#FFFFFF",
-              pointBorderColor: "#0369A1",
-              pointBorderWidth: 2,
-              pointHoverRadius: 6
-            }
-          ]
-        },
+        data: { labels, datasets },
         options: {
           responsive: true,
           maintainAspectRatio: false,
           interaction: { mode: "index", intersect: false },
           plugins: {
             legend: {
+              display: !isNet,
               position: "top",
               align: "end",
               labels: {
@@ -2507,9 +2672,18 @@
               bodyFont: { size: 14 },
               footerFont: { size: 13.5, weight: "700" },
               callbacks: {
-                title: (items) => fmtFullDate(sales[items[0].dataIndex].date),
+                title: (items) => buckets[items[0].dataIndex].tooltipTitle,
                 label: (c) => {
-                  const row = sales[c.dataIndex];
+                  const row = buckets[c.dataIndex];
+                  if (isNet) {
+                    if (c.datasetIndex === 1) return null;
+                    const margin = row.totalRev > 0 ? (row.net / row.totalRev) * 100 : 0;
+                    return [
+                      ` Kas Bersih: ${fmtRp(row.net)} (${fmtDec(margin)}%)`,
+                      ` Penjualan: ${fmtRp(row.totalRev)}`,
+                      ` Belanja: ${fmtRp(row.expense)}`
+                    ];
+                  }
                   if (isCust) {
                     const extra = c.datasetIndex === 0 ? `${fmtNum(row.ayamPorsi)} porsi` : `${fmtNum(row.sempolSticks)} tusuk`;
                     return ` ${c.dataset.label}: ${fmtNum(c.raw)} org (${extra})`;
@@ -2517,7 +2691,8 @@
                   return ` ${c.dataset.label}: ${fmtRp(c.raw)}`;
                 },
                 footer: (items) => {
-                  const row = sales[items[0].dataIndex];
+                  if (isNet) return "";
+                  const row = buckets[items[0].dataIndex];
                   return isCust
                     ? (row.ayamCustomers >= row.sempolCustomers ? "Terbanyak: Ayam" : "Terbanyak: Sempol")
                     : (row.ayamRev >= row.sempolRev ? "Terbanyak: Ayam" : "Terbanyak: Sempol");
@@ -2531,14 +2706,19 @@
               ticks: { color: "#52525B", font: { size: 13.5, weight: "600" }, maxTicksLimit: 10 }
             },
             y: {
-              beginAtZero: true,
+              beginAtZero: !isNet,
               border: { display: false },
               grid: { color: "#EAE6DF" },
               ticks: {
                 color: "#52525B",
                 font: { size: 13.5, weight: "600" },
                 maxTicksLimit: 6,
-                callback: (v) => isCust ? `${fmtNum(v)} org` : (v >= 1000000 ? `${fmtDec(v / 1000000)}jt` : `${Math.round(v / 1000)}rb`)
+                callback: (v) => {
+                  if (isCust) return `${fmtNum(v)} org`;
+                  const abs = Math.abs(v);
+                  const sign = v < 0 ? "-" : "";
+                  return abs >= 1000000 ? `${sign}${fmtDec(abs / 1000000)}jt` : `${sign}${Math.round(abs / 1000)}rb`;
+                }
               }
             }
           }
@@ -3285,7 +3465,8 @@
         btn.classList.add("active");
         state.trendMode = btn.dataset.trendMode;
         const sales = filterRange(DATASET.dailySales, state.startDate, state.endDate);
-        renderCustomerTrend(sales);
+        const logs = filterRange(DATASET.materialLogs, state.startDate, state.endDate);
+        renderCustomerTrend(sales, logs);
       });
     });
 
