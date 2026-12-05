@@ -2569,19 +2569,33 @@
 
       let datasets = [];
       if (isNet) {
-        const gradNet = ctx.createLinearGradient(0, 0, 0, 310);
-        gradNet.addColorStop(0, "rgba(21, 128, 61, 0.26)");
-        gradNet.addColorStop(1, "rgba(21, 128, 61, 0.01)");
         const hasNegative = buckets.some((b) => b.net < 0);
 
         datasets = [
           {
             label: "Kas Bersih (Rp)",
             data: buckets.map((b) => b.net),
-            borderColor: "#15803D",
-            backgroundColor: gradNet,
+            borderColor: (context) => {
+              const { chart } = context;
+              const { ctx: c, chartArea, scales } = chart;
+              if (!chartArea || !scales.y) return "#15803D";
+              const zeroY = scales.y.getPixelForValue(0);
+              const span = chartArea.bottom - chartArea.top;
+              if (span <= 0) return "#15803D";
+              const ratio = Math.max(0, Math.min(1, (zeroY - chartArea.top) / span));
+              const grad = c.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+              grad.addColorStop(0, "#15803D");
+              grad.addColorStop(ratio, "#15803D");
+              grad.addColorStop(ratio, "#DC2626");
+              grad.addColorStop(1, "#DC2626");
+              return grad;
+            },
             borderWidth: 2.8,
-            fill: true,
+            fill: {
+              target: "origin",
+              above: "rgba(21, 128, 61, 0.22)",
+              below: "rgba(220, 38, 38, 0.24)"
+            },
             tension: 0.3,
             pointRadius: buckets.length <= 16 ? 4.5 : 2.8,
             pointBackgroundColor: buckets.map((b) => b.net < 0 ? "#DC2626" : "#FFFFFF"),
