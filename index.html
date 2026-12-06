@@ -92,7 +92,7 @@
       inset: 0;
       overscroll-behavior: none;
       font-family: var(--font);
-      background: #D6D3CD;
+      background: #18181B;
       color: var(--text-main);
       display: flex;
       justify-content: center;
@@ -184,6 +184,11 @@
     }
 
     @media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+      html,
+      body {
+        background: #D6D3CD;
+      }
+
       .app-frame {
         max-width: 430px;
         height: min(92dvh, 840px);
@@ -2885,10 +2890,9 @@
     function lockFullPhoneHeight() {
       const innerH = window.innerHeight || document.documentElement.clientHeight;
       const vvH = window.visualViewport ? window.visualViewport.height : innerH;
-      // Saat keyboard virtual tidak terbuka, selalu pakai tinggi penuh agar tidak menyisakan celah bawah
+      // Saat keyboard virtual tidak terbuka, gunakan 100% agar bebas celah sub-pixel di tepi bawah
       const isKeyboardOpen = vvH < innerH - 120;
-      const targetH = isKeyboardOpen ? vvH : Math.max(innerH, vvH);
-      document.documentElement.style.setProperty("--app-height", Math.round(targetH) + "px");
+      document.documentElement.style.setProperty("--app-height", isKeyboardOpen ? Math.ceil(vvH) + "px" : "100%");
     }
     if (window.isKasirApkEnv && window.isKasirApkEnv()) {
       document.documentElement.classList.add("is-apk");
