@@ -1313,6 +1313,95 @@ function simpanKeSheetPesanan(ord) {
     return { status: "ORDER_SAVED", id: orderId, row: newRowIdx, verified: !orderId || verifiedNoteNew === orderId };
 }
 
+function findOrderRowIndex(orderSheet, target) {
+    const lr = orderSheet.getLastRow();
+    if (lr <= 1) return -1;
+
+    const targetId = String(target.id || target.orderId || "").trim();
+    const targetDate = normalizeDateStr(target.date);
+    const targetTime = String(target.time || "").replace(/^'+/, "").replace(/\./g, ":").trim();
+    const targetSummary = String(target.summary || "").trim().toLowerCase();
+    const targetPrice = Number(target.totalPrice || 0);
+
+    const readCols = Math.max(orderSheet.getLastColumn(), ORDER_HEADERS.length);
+    const rawVals = orderSheet.getRange(2, 1, lr - 1, readCols).getValues();
+    const dispVals = orderSheet.getRange(2, 1, lr - 1, readCols).getDisplayValues();
+    const notes = orderSheet.getRange(2, 2, lr - 1, 1).getNotes();
+
+    // Pass 1: Cari berdasarkan ID unik (ORD-...) dari baris paling bawah
+    if (targetId) {
+        for (let i = rawVals.length - 1; i >= 0; i--) {
+            if (isOrderSummaryRow(rawVals[i], dispVals[i])) continue;
+            const rowId = (notes[i] && notes[i][0]) ? String(notes[i][0]).trim() : "";
+            if (rowId && targetId === rowId) {
+                return i + 2;
+            }
+        }
+    }
+
+    // Pass 2: Cari berdasarkan Tanggal + Waktu + Ringkasan/Nominal dari baris paling bawah
+    for (let i = rawVals.length - 1; i >= 0; i--) {
+        if (isOrderSummaryRow(rawVals[i], dispVals[i])) continue;
+        const rDate = normalizeDateStr(rawVals[i][0] || dispVals[i][0]);
+        const rTime = String(dispVals[i][1] || "").replace(/^'+/, "").replace(/\./g, ":").trim();
+        const rSummary = String(dispVals[i][2] || "").trim().toLowerCase();
+        const rPrice = Number(String(dispVals[i][14] || "").replace(/\D/g, "")) || 0;
+        const dateMatch = (!targetDate || rDate === targetDate);
+        const timeMatch = (!targetTime || !rTime || rTime === targetTime || rTime.slice(0, 5) === targetTime.slice(0, 5));
+        const priceMatch = (targetPrice === 0 || rPrice === targetPrice);
+        const summaryMatch = (!targetSummary || rSummary === targetSummary);
+
+        if (dateMatch && timeMatch && (priceMatch || summaryMatch)) {
+            return i + 2;
+        }
+    }
+
+    return -1;
+}
+
+function hapusTransaksiPesanan(target) {
+    if (!target) return { status: "NOT_FOUND" };
+    const orderSheet = getOrInitOrderSheet();
+    const rowIdx = findOrderRowIndex(orderSheet, target);
+    if (rowIdx <= 1) return { status: "NOT_FOUND" };
+
+    const targetId = String(target.id || target.orderId || "").trim();
+    const rowId = String(orderSheet.getRange(rowIdx, 2).getNote() || "").trim();
+    const cache = CacheService.getScriptCache();
+
+    safeDeleteSingleRow(orderSheet, rowIdx, ORDER_HEADERS.length);
+    if (cache && rowId) cache.remove("ORD_" + rowId);
+    if (cache && targetId) cache.remove("ORD_" + targetId);
+    rapikanJedaHarianPesanan(orderSheet, true);
+    SpreadsheetApp.flush();
+    return { status: "DELETED", row: rowIdx, id: targetId || rowId };
+}
+
+function ubahMetodeBayarPesanan(target) {
+    if (!target) return { status: "NOT_FOUND" };
+    const orderSheet = getOrInitOrderSheet();
+    const rowIdx = findOrderRowIndex(orderSheet, target);
+    if (rowIdx <= 1) return { status: "NOT_FOUND" };
+
+    const nextMethod = normalizePaymentMethod(target.paymentMethod || target.metodeBayar);
+    const payCell = orderSheet.getRange(rowIdx, ORDER_HEADERS.length);
+    payCell.setValue(nextMethod);
+    payCell.setHorizontalAlignment("center");
+    payCell.setNumberFormat("@");
+    if (nextMethod === "QRIS") {
+        payCell.setBackground("#E0F2FE").setFontWeight("bold").setFontColor("#0369A1");
+    } else {
+        payCell.setBackground("#FFFFFF").setFontWeight("normal").setFontColor("#71717A");
+    }
+    SpreadsheetApp.flush();
+    return {
+        status: "UPDATED",
+        row: rowIdx,
+        id: String(target.id || target.orderId || "").trim(),
+        paymentMethod: nextMethod
+    };
+}
+
 // =======================================================
 // 3. SHEET SEMPOL (PENJUALAN SEMPOL RP 1.000 / TUSUK)
 // =======================================================
@@ -1973,6 +2062,44 @@ function doGet(e) {
             return jsonResponse(res || { status: "SEMPOL_SAVED" });
         }
 
+        if (e && e.parameter && e.parameter.action === "delete_order" && e.parameter.data) {
+            const lock = LockService.getScriptLock();
+            const hasLock = lock.tryLock(15000);
+            if (!hasLock) {
+                return jsonResponse({ status: "BUSY", message: "Server sedang sibuk memproses transaksi lain, silakan coba sesaat lagi" });
+            }
+            let res = null;
+            try {
+                const ord = JSON.parse(e.parameter.data);
+                res = hapusTransaksiPesanan(ord);
+            } finally {
+                lock.releaseLock();
+            }
+            if (res && res.status === "DELETED") {
+                notifyAppOnSheetChange();
+            }
+            return jsonResponse(res || { status: "NOT_FOUND" });
+        }
+
+        if (e && e.parameter && e.parameter.action === "update_order_payment" && e.parameter.data) {
+            const lock = LockService.getScriptLock();
+            const hasLock = lock.tryLock(15000);
+            if (!hasLock) {
+                return jsonResponse({ status: "BUSY", message: "Server sedang sibuk memproses transaksi lain, silakan coba sesaat lagi" });
+            }
+            let res = null;
+            try {
+                const ord = JSON.parse(e.parameter.data);
+                res = ubahMetodeBayarPesanan(ord);
+            } finally {
+                lock.releaseLock();
+            }
+            if (res && res.status === "UPDATED") {
+                notifyAppOnSheetChange();
+            }
+            return jsonResponse(res || { status: "NOT_FOUND" });
+        }
+
         if (e && e.parameter && e.parameter.action === "delete_sempol" && e.parameter.data) {
             const lock = LockService.getScriptLock();
             const hasLock = lock.tryLock(15000);
@@ -2251,6 +2378,18 @@ function doPost(e) {
             const res = hapusTransaksiSempol(payload.sempol || payload.sempolData || payload.item);
             responseObj = res || { status: "NOT_FOUND" };
             shouldNotify = (responseObj.status === "DELETED");
+        }
+        // 1b. Hapus / Undo Pesanan Ayam Terakhir -> Sheet "Ayam"
+        else if (action === "delete_order" && (payload.order || payload.orderData || payload.item)) {
+            const res = hapusTransaksiPesanan(payload.order || payload.orderData || payload.item);
+            responseObj = res || { status: "NOT_FOUND" };
+            shouldNotify = (responseObj.status === "DELETED");
+        }
+        // 1c. Ubah Metode Bayar Pesanan Ayam (Tunai <-> QRIS) -> Sheet "Ayam"
+        else if (action === "update_order_payment" && (payload.order || payload.orderData || payload.item)) {
+            const res = ubahMetodeBayarPesanan(payload.order || payload.orderData || payload.item);
+            responseObj = res || { status: "NOT_FOUND" };
+            shouldNotify = (responseObj.status === "UPDATED");
         }
         // 2. Simpan Penjualan Sempol -> Sheet "Sempol"
         else if (action === "save_sempol" || payload.sheetName === "Sempol" || payload.sempol || payload.sempolData) {

@@ -286,6 +286,187 @@
       background: var(--bg-card);
       box-shadow: 0 2px 8px rgba(194, 65, 12, 0.12);
       flex-shrink: 0;
+      gap: 4px;
+      transition-property: transform, background-color, border-color;
+      transition-duration: 150ms;
+      transition-timing-function: ease-out;
+    }
+
+    .header-cust-box.is-clickable {
+      cursor: pointer;
+    }
+
+    .header-cust-box.is-clickable:active {
+      transform: scale(0.95);
+    }
+
+    .header-cust-chevron {
+      display: none;
+      color: var(--accent);
+      transition-property: transform;
+      transition-duration: 180ms;
+      transition-timing-function: ease-out;
+    }
+
+    .header-cust-box.is-clickable .header-cust-chevron {
+      display: inline-flex;
+    }
+
+    .header-cust-box.is-open .header-cust-chevron {
+      transform: rotate(180deg);
+    }
+
+    .order-last-dropdown {
+      position: absolute;
+      top: 56px;
+      left: 12px;
+      right: 12px;
+      z-index: 48;
+      background: var(--bg-card);
+      border: 1.5px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 14px;
+      box-shadow: 0 16px 36px rgba(24, 24, 27, 0.16);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      opacity: 0;
+      transform: translateY(-10px) scale(0.98);
+      visibility: hidden;
+      pointer-events: none;
+      transition-property: opacity, transform, visibility;
+      transition-duration: 200ms;
+      transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .order-last-dropdown.is-open {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    .order-last-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .order-last-title {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .order-last-badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .order-last-time {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .order-last-pay-pill {
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #F4F4F5;
+      color: #52525B;
+    }
+
+    .order-last-pay-pill.is-qris {
+      background: #E0F2FE;
+      color: #0369A1;
+    }
+
+    .order-last-body {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .order-last-summary {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-bright);
+      line-height: 1.35;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .order-last-price {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .order-last-actions {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+    }
+
+    .btn-order-last-pay {
+      min-height: 42px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1.5px solid #38BDF8;
+      background: #F0F9FF;
+      color: #0369A1;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      transition-property: background-color, border-color, transform;
+      transition-duration: 150ms;
+      transition-timing-function: ease-out;
+    }
+
+    .btn-order-last-pay.to-tunai {
+      border-color: #D4D4D8;
+      background: #F4F4F5;
+      color: #27272A;
+    }
+
+    .btn-order-last-pay:active {
+      transform: scale(0.97);
+    }
+
+    .btn-order-last-del {
+      min-height: 42px;
+      padding: 0 16px;
+      border-radius: 10px;
+      border: 1.5px solid #FECACA;
+      background: #FEF2F2;
+      color: #DC2626;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      transition-property: background-color, transform;
+      transition-duration: 150ms;
+      transition-timing-function: ease-out;
+    }
+
+    .btn-order-last-del:active {
+      transform: scale(0.97);
+    }
+
+    .order-last-empty {
+      font-size: 13px;
+      color: var(--text-muted);
+      text-align: center;
+      padding: 8px 4px;
     }
 
     .header-cust-box.hidden {
@@ -2587,88 +2768,12 @@
       cursor: pointer;
       width: 100%;
     }
-    /* Initial App Open Skeleton Shimmer (Setelah 1 Detik Logo Splash) */
-    @keyframes appSkelShimmer {
-      0% { background-position: 200% 0; }
-      100% { background-position: -200% 0; }
-    }
-
-    .app-frame.is-boot-loading #pulseNetValue,
-    .app-frame.is-boot-loading .pulse-sub {
-      color: transparent !important;
-      border-radius: 7px;
-      background: linear-gradient(90deg, #27272A 25%, #3F3F46 50%, #27272A 75%) !important;
-      background-size: 200% 100% !important;
-      animation: appSkelShimmer 1.3s ease-in-out infinite;
-      min-width: 110px;
-      user-select: none;
-    }
-
-    .app-frame.is-boot-loading .pulse-sub {
-      min-width: 78px;
-      min-height: 15px;
-    }
-
-    .boot-skel-wrap {
-      display: none;
-      flex: 1;
-      padding: 8px 12px 16px;
-      flex-direction: column;
-      gap: 10px;
-      overflow: hidden;
-    }
-
-    .app-frame.is-boot-loading .boot-skel-wrap {
-      display: flex;
-    }
-
-    .app-frame.is-boot-loading #viewKeuangan {
-      display: none !important;
-    }
-
-    .boot-skel-card {
-      background: #FFFFFF;
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .boot-skel-col {
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-      flex: 1;
-    }
-
-    .boot-skel-bar {
-      height: 14px;
-      border-radius: 6px;
-      background: linear-gradient(90deg, #EAE6DF 25%, #F5F2EC 50%, #EAE6DF 75%);
-      background-size: 200% 100%;
-      animation: appSkelShimmer 1.3s ease-in-out infinite;
-    }
-
-    .boot-skel-bar.w60 { width: 62%; height: 15px; }
-    .boot-skel-bar.w35 { width: 36%; height: 11px; }
-    .boot-skel-bar.amt { width: 82px; height: 18px; flex-shrink: 0; }
-
-    @media (prefers-reduced-motion: reduce) {
-      .app-frame.is-boot-loading #pulseNetValue,
-      .app-frame.is-boot-loading .pulse-sub,
-      .boot-skel-bar {
-        animation: none !important;
-      }
-    }
   </style>
 </head>
 
 <body>
 
-  <div class="app-frame is-boot-loading" id="appFrame" role="application" aria-label="Aplikasi Kasir OBE">
+  <div class="app-frame" id="appFrame" role="application" aria-label="Aplikasi Kasir OBE">
 
     <div id="toastBox" class="toast-box hidden" role="status" aria-live="polite"></div>
 
@@ -2711,8 +2816,14 @@
       </div>
 
       <!-- Kotak Angka Total Pelanggan (Khusus Tab Ayam & Sempol) -->
-      <div id="headerCustomerCounter" class="header-cust-box hidden" aria-label="Total Pelanggan">
+      <div id="headerCustomerCounter" class="header-cust-box hidden" aria-label="Total Pelanggan" role="button" tabindex="0">
         <span id="custCountValue" class="cust-count-num">0</span>
+        <span class="header-cust-chevron" aria-hidden="true">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"
+            stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </span>
       </div>
 
       <!-- Shortcut Dashboard (Khusus Tab Keuangan) -->
@@ -2730,6 +2841,11 @@
       </div>
     </header>
 
+    <!-- Dropdown Transaksi Ayam Terakhir (Turun Smooth dari Kotak Angka Pelanggan) -->
+    <div id="orderLastDropdown" class="order-last-dropdown" role="region" aria-label="Transaksi Ayam Terakhir">
+      <div id="orderLastDropdownContent"></div>
+    </div>
+
     <!-- =======================================================
          BAGIAN A: TAB KEUANGAN
          ======================================================= -->
@@ -2743,25 +2859,6 @@
         <span id="pulseOutValue" class="pill-out">-Rp 0</span>
       </div>
     </section>
-
-    <div id="bootSkeletonList" class="boot-skel-wrap" aria-hidden="true">
-      <div class="boot-skel-card">
-        <div class="boot-skel-col"><div class="boot-skel-bar w60"></div><div class="boot-skel-bar w35"></div></div>
-        <div class="boot-skel-bar amt"></div>
-      </div>
-      <div class="boot-skel-card">
-        <div class="boot-skel-col"><div class="boot-skel-bar w60"></div><div class="boot-skel-bar w35"></div></div>
-        <div class="boot-skel-bar amt"></div>
-      </div>
-      <div class="boot-skel-card">
-        <div class="boot-skel-col"><div class="boot-skel-bar w60"></div><div class="boot-skel-bar w35"></div></div>
-        <div class="boot-skel-bar amt"></div>
-      </div>
-      <div class="boot-skel-card">
-        <div class="boot-skel-col"><div class="boot-skel-bar w60"></div><div class="boot-skel-bar w35"></div></div>
-        <div class="boot-skel-bar amt"></div>
-      </div>
-    </div>
 
     <main id="viewKeuangan" class="stream-area">
       <div id="emptyState" class="empty-card">
@@ -3201,6 +3298,25 @@
 
 
 
+    <!-- MODAL 3B: Konfirmasi Hapus / Ganti Metode Bayar Transaksi Ayam Terakhir -->
+    <div id="confirmOrderActionModal" class="backdrop center-dialog-backdrop hidden" role="alertdialog" aria-modal="true"
+      aria-labelledby="confirmOrderActionTitle">
+      <div class="confirm-popup-card">
+        <div class="sheet-head" style="border-bottom: none; padding-bottom: 0;">
+          <h2 id="confirmOrderActionTitle" class="sheet-title" style="font-size: 16px;">Konfirmasi Transaksi Ayam</h2>
+        </div>
+        <p style="font-size: 13.5px; line-height: 1.5; margin: 0; color: var(--text-normal);">
+          <span id="confirmOrderActionLead">Yakin ingin memproses transaksi terakhir:</span>
+          <strong id="confirmOrderActionDetail" style="display: block; margin-top: 6px; color: var(--text-bright); font-size: 14px;">-</strong>
+          <span id="confirmOrderActionNote" style="display: block; margin-top: 6px; font-size: 12.5px; color: var(--text-muted);">Perubahan akan disinkronkan ke aplikasi dan Google Sheets.</span>
+        </p>
+        <div class="sheet-footer" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px;">
+          <button type="button" class="btn-Cancel" style="width: 100%; height: 42px; border-radius: 12px; font-weight: 700;" onclick="closeConfirmOrderAction()">Batal</button>
+          <button type="button" id="btnConfirmOrderActionYes" class="btn-primary" style="width: 100%; height: 42px; border-radius: 12px; font-weight: 700;" onclick="executeConfirmedOrderAction()">Ya, Lanjut</button>
+        </div>
+      </div>
+    </div>
+
     <!-- MODAL 3: Konfirmasi Hapus Transaksi Sempol Terakhir -->
     <div id="confirmDeleteSempolModal" class="backdrop center-dialog-backdrop hidden" role="alertdialog" aria-modal="true"
       aria-labelledby="confirmDeleteSempolTitle">
@@ -3490,11 +3606,20 @@
       if (el) {
         if (activeTab === "sempol") {
           el.textContent = getDailySempolCustomerCount(activeDate);
-          if (box) box.setAttribute("title", "Total Pelanggan Sempol Hari Ini");
+          if (box) {
+            box.setAttribute("title", "Total Pelanggan Sempol Hari Ini");
+            box.classList.remove("is-clickable", "is-open");
+          }
         } else {
           el.textContent = getDailyCustomerCount(activeDate);
-          if (box) box.setAttribute("title", "Total Pelanggan Ayam Hari Ini");
+          if (box) {
+            box.setAttribute("title", "Ketuk untuk lihat / koreksi transaksi ayam terakhir");
+            box.classList.toggle("is-clickable", activeTab === "pesanan");
+          }
         }
+      }
+      if (typeof renderOrderLastDropdown === "function" && isOrderLastDropdownOpen) {
+        renderOrderLastDropdown();
       }
       if (typeof updateSempolStatsUI === "function") {
         updateSempolStatsUI();
@@ -3549,17 +3674,26 @@
       try {
         const list = getOfflinePendingDeletes();
         const itemId = item.id || (item.date + "_" + (item.time || "") + "_" + (item.desc || item.summary || ""));
-        if (!list.some(d => (d.item && d.item.id && d.item.id === item.id) || d._key === itemId)) {
+        const existingIdx = list.findIndex(d => d.type === type && ((d.item && d.item.id && item.id && d.item.id === item.id) || d._key === itemId));
+        if (existingIdx >= 0) {
+          list[existingIdx] = { type, item, _key: itemId, timestamp: Date.now() };
+          localStorage.setItem("geprek_offline_pending_deletes", JSON.stringify(list));
+        } else {
           list.push({ type, item, _key: itemId, timestamp: Date.now() });
           localStorage.setItem("geprek_offline_pending_deletes", JSON.stringify(list));
         }
       } catch (e) { }
     }
 
-    function removeOfflinePendingDelete(key) {
+    function removeOfflinePendingDelete(key, type = null) {
       if (!key) return;
       try {
-        const list = getOfflinePendingDeletes().filter(d => d._key !== key && (!d.item || d.item.id !== key));
+        const list = getOfflinePendingDeletes().filter(d => {
+          const matchesKey = d._key === key || (d.item && d.item.id === key);
+          if (!matchesKey) return true;
+          if (type && d.type !== type) return true;
+          return false;
+        });
         localStorage.setItem("geprek_offline_pending_deletes", JSON.stringify(list));
       } catch (e) { }
     }
@@ -4174,6 +4308,23 @@
         const totalMasuk = totalOmzetPesanan + totalOmzetSempol + manualMasuk; // Pemasukan Riil = Omzet Ayam + Omzet Sempol + Input Masuk Manual
         const keluar = validTx.filter(t => t.type === "KELUAR").reduce((a, b) => a + (Number(b.amount) || 0), 0);
 
+        let qrisMasuk = 0;
+        let qrisCount = 0;
+        validOrders.forEach(o => {
+          if (normalizePaymentMethod(o.paymentMethod) !== "QRIS") return;
+          let price = Number(o.totalPrice) || 0;
+          if (price === 0 && Number(o.totalPorsi) > 1000) price = Number(o.totalPorsi);
+          qrisMasuk += price;
+          qrisCount += 1;
+        });
+        validSempol.forEach(s => {
+          if (normalizePaymentMethod(s.paymentMethod) !== "QRIS") return;
+          qrisMasuk += getSempolItemPrice(s);
+          qrisCount += 1;
+        });
+        const tunaiMasuk = totalMasuk - qrisMasuk;
+        const kasTunaiLaci = tunaiMasuk - keluar;
+
         rekapBubbles.push({
           date: datePicker.value,
           isOrderRekap: false,
@@ -4186,6 +4337,10 @@
           manualMasuk,
           keluar,
           bersih: totalMasuk - keluar,
+          qrisMasuk,
+          qrisCount,
+          tunaiMasuk,
+          kasTunaiLaci,
           totalTransaksi: totalTransaksiPesanan,
           totalTransaksiSempol
         });
@@ -4413,12 +4568,27 @@
               const detailMasuk = parts.length > 0
                 ? `<div style="font-size:10px; color:var(--text-muted); text-align:right; margin-top:-4px;">(${parts.join(" + ")})</div>`
                 : "";
+              const qrisMasukVal = Number(rk.qrisMasuk) || 0;
+              const qrisCountVal = Number(rk.qrisCount) || 0;
+              const kasTunaiVal = (typeof rk.kasTunaiLaci === "number")
+                ? rk.kasTunaiLaci
+                : ((Number(rk.masuk) || 0) - qrisMasukVal - (Number(rk.keluar) || 0));
               div.innerHTML = `
               <div class="rekap-header">Rekap Keuangan (${rk.label})</div>
-              <div class="rekap-line"><span>Total Pemasukan</span><span style="color:var(--inc-text)">+${formatRp(rk.masuk)}</span></div>
+              <div class="rekap-line"><span>Total Pemasukan</span><span style="color:var(--inc-text); font-variant-numeric:tabular-nums;">+${formatRp(rk.masuk)}</span></div>
               ${detailMasuk}
-              <div class="rekap-line"><span>Total Pengeluaran</span><span style="color:var(--exp-text)">-${formatRp(rk.keluar)}</span></div>
+              <div class="rekap-line"><span>Total Pengeluaran</span><span style="color:var(--exp-text); font-variant-numeric:tabular-nums;">-${formatRp(rk.keluar)}</span></div>
               <div class="rekap-net"><span>Laba Bersih</span><span style="color:${rk.bersih >= 0 ? "var(--inc-text)" : "var(--exp-text)"}">${formatRp(rk.bersih)}</span></div>
+              <div style="border-top:1px dashed var(--border); padding-top:6px; margin-top:2px; display:flex; flex-direction:column; gap:4px;">
+                <div class="rekap-line" style="font-size:11.5px;">
+                  <span style="color:var(--text-muted);">Saldo QRIS (${qrisCountVal} org)</span>
+                  <span style="color:#0284C7; font-weight:700; font-variant-numeric:tabular-nums;">${formatRp(qrisMasukVal)}</span>
+                </div>
+                <div class="rekap-line" style="font-size:11.5px;">
+                  <span style="color:var(--text-muted);">Kas Tunai (Laci)</span>
+                  <span style="color:${kasTunaiVal >= 0 ? "var(--text-bright)" : "var(--exp-text)"}; font-weight:700; font-variant-numeric:tabular-nums;">${formatRp(kasTunaiVal)}</span>
+                </div>
+              </div>
             `;
             }
             frag.appendChild(div);
@@ -4506,6 +4676,7 @@
       if (!item || !item.id) return;
       if (notifiedSyncedIds.has(item.id)) return;
       if (kind === "sempol" && (item._cancelledByUser || pendingDeleteSempolIds.has(item.id))) return;
+      if (kind === "order" && (item._cancelledByUser || pendingDeleteOrderIds.has(item.id))) return;
 
       notifiedSyncedIds.add(item.id);
       pendingUserNotifyMap.delete(item.id);
@@ -4574,6 +4745,16 @@
           transactions = [...remoteItems, ...remainingLocalDrafts];
 
           if (Array.isArray(data.orders)) {
+            const offlineOrderDeleteIds = new Set(
+              getOfflinePendingDeletes()
+                .filter(d => d.type === "order" && d.item && d.item.id)
+                .map(d => d.item.id)
+            );
+            const offlineOrderPayMap = new Map();
+            getOfflinePendingDeletes()
+              .filter(d => d.type === "order_payment" && d.item && d.item.id)
+              .forEach(d => offlineOrderPayMap.set(d.item.id, normalizePaymentMethod(d.item.paymentMethod)));
+
             const localOrderPayMap = new Map();
             ordersHistory.forEach(lo => {
               if (lo && lo.id && normalizePaymentMethod(lo.paymentMethod) === "QRIS") {
@@ -4581,7 +4762,7 @@
               }
             });
             const remoteOrders = data.orders
-              .filter(o => o && !isOrderSummary(o))
+              .filter(o => o && !isOrderSummary(o) && !(o.id && (pendingDeleteOrderIds.has(o.id) || offlineOrderDeleteIds.has(o.id))))
               .map(o => {
                 let price = Number(o.totalPrice) || 0;
                 let porsi = Number(o.totalPorsi) || 0;
@@ -4590,9 +4771,11 @@
                   porsi = 1;
                 }
                 if (o.id) confirmedSyncedIds.add(o.id);
-                const serverPay = (o.paymentMethod || o.metodeBayar)
-                  ? normalizePaymentMethod(o.paymentMethod || o.metodeBayar)
-                  : (o.id && localOrderPayMap.has(o.id) ? localOrderPayMap.get(o.id) : "TUNAI");
+                const serverPay = (o.id && offlineOrderPayMap.has(o.id))
+                  ? offlineOrderPayMap.get(o.id)
+                  : ((o.paymentMethod || o.metodeBayar)
+                    ? normalizePaymentMethod(o.paymentMethod || o.metodeBayar)
+                    : (o.id && localOrderPayMap.has(o.id) ? localOrderPayMap.get(o.id) : "TUNAI"));
                 return {
                   ...o,
                   id: o.id || "",
@@ -4614,7 +4797,8 @@
             });
             // Pertahankan pesanan lokal yang belum tersinkron, atau baru saja terkonfirmasi setelah snapshot GET ini dimulai
             const preservedLocalOrders = ordersHistory.filter(u => {
-              if (!u) return false;
+              if (!u || u._cancelledByUser) return false;
+              if (u.id && (pendingDeleteOrderIds.has(u.id) || offlineOrderDeleteIds.has(u.id))) return false;
               if (u.id && remoteOrderIds.has(u.id)) return false;
               if (!u.synced) return true;
               if (hasNewerLocalChange && u.id && confirmedSyncedIds.has(u.id)) return true;
@@ -4739,7 +4923,6 @@
         if (!silent) showToast("Gagal menarik data dari Spreadsheet, periksa koneksi internet");
       } finally {
         if (btnSync) btnSync.classList.remove("spinning");
-        finishInitialAppBoot();
       }
     }
 
@@ -5484,6 +5667,7 @@
       if (text.includes("BUSY")) return { status: "BUSY", row: null, verified: false };
       if (text.includes("UNKNOWN_ACTION")) return { status: "UNKNOWN_ACTION", row: null, verified: false };
       if (text.includes("DELETED")) return { status: "DELETED", row: null, verified: false };
+      if (text.includes("UPDATED")) return { status: "UPDATED", row: null, verified: false };
       if (text.includes("NOT_FOUND")) return { status: "NOT_FOUND", row: null, verified: false };
       return { status: "", row: null, verified: false };
     }
@@ -5492,9 +5676,29 @@
       return parseServerResponseMeta(text).status;
     }
 
+    function getPersistentPendingOrderDeletes() {
+      try {
+        const raw = JSON.parse(localStorage.getItem("geprek_pending_delete_order_ids_v1") || "[]");
+        return new Set(Array.isArray(raw) ? raw.filter(Boolean) : []);
+      } catch (e) {
+        return new Set();
+      }
+    }
+
+    const pendingDeleteOrderIds = getPersistentPendingOrderDeletes();
+
+    function addPersistentPendingOrderDelete(id) {
+      if (!id) return;
+      pendingDeleteOrderIds.add(id);
+      try {
+        const arr = Array.from(pendingDeleteOrderIds).slice(-300);
+        localStorage.setItem("geprek_pending_delete_order_ids_v1", JSON.stringify(arr));
+      } catch (e) { }
+    }
+
     function getPendingSyncCount() {
       const pendingOrders = Array.isArray(ordersHistory)
-        ? ordersHistory.filter(o => o && !o.synced && !(o.id && confirmedSyncedIds.has(o.id))).length
+        ? ordersHistory.filter(o => o && !o.synced && !o._cancelledByUser && !(o.id && (confirmedSyncedIds.has(o.id) || pendingDeleteOrderIds.has(o.id)))).length
         : 0;
       const pendingSempol = Array.isArray(sempolHistory)
         ? sempolHistory.filter(s => s && !s.synced && !s._cancelledByUser && !(s.id && (confirmedSyncedIds.has(s.id) || pendingDeleteSempolIds.has(s.id)))).length
@@ -5505,6 +5709,11 @@
 
     // Kirim Pesanan Ayam HANYA ke Sheet "Ayam" (Dengan timeout aman, retry BUSY, & fallback GET idempotent)
     async function sendOrderToSpreadsheet(ord, attempt = 1) {
+      if (ord._cancelledByUser || (ord.id && pendingDeleteOrderIds.has(ord.id))) {
+        return { ok: false, status: "CANCELLED_BY_USER" };
+      }
+
+      ord._everAttempted = true;
       const cleanPayload = {
         id: ord.id,
         date: ord.date,
@@ -5526,6 +5735,7 @@
       };
 
       const controller = new AbortController();
+      ord._abortController = controller;
       let timedOut = false;
       const timeoutId = setTimeout(() => {
         timedOut = true;
@@ -5559,11 +5769,15 @@
         throw new Error("Respon server pesanan ayam tidak valid: " + text);
       } catch (postErr) {
         clearTimeout(timeoutId);
+        if (ord._cancelledByUser || (ord.id && pendingDeleteOrderIds.has(ord.id))) {
+          return { ok: false, status: "CANCELLED_BY_USER" };
+        }
         if (timedOut || (postErr && postErr.name === "AbortError")) {
           throw new Error("TIMEOUT_ORDER");
         }
         // Fallback via GET parameter jika POST terhambat redirect/CORS di browser Android (tetap idempotent via ID)
         const getController = new AbortController();
+        ord._abortController = getController;
         let getTimedOut = false;
         const getTimeoutId = setTimeout(() => {
           getTimedOut = true;
@@ -5584,9 +5798,427 @@
           }
         } catch (getErr) {
           clearTimeout(getTimeoutId);
+          if (ord._cancelledByUser || (ord.id && pendingDeleteOrderIds.has(ord.id))) {
+            return { ok: false, status: "CANCELLED_BY_USER" };
+          }
           if (getTimedOut) throw new Error("TIMEOUT_ORDER_GET");
         }
         throw postErr;
+      }
+    }
+
+    async function deleteOrderFromSpreadsheet(ord, attempt = 1) {
+      const cleanPayload = {
+        id: ord.id || "",
+        date: ord.date || "",
+        time: ord.time || "",
+        summary: ord.summary || "",
+        totalPrice: Number(ord.totalPrice || 0)
+      };
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 20000);
+      try {
+        const res = await fetch(GAS_URL, {
+          method: "POST",
+          redirect: "follow",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            action: "delete_order",
+            appToken: APP_TOKEN,
+            sheetName: "Ayam",
+            order: cleanPayload
+          })
+        });
+        clearTimeout(timeoutId);
+        const text = await res.text();
+        const status = parseServerResponseStatus(text);
+        if (status === "BUSY" && attempt < 3) {
+          await new Promise(r => setTimeout(r, 1400 * attempt));
+          return deleteOrderFromSpreadsheet(ord, attempt + 1);
+        }
+        if (status === "DELETED" || status === "NOT_FOUND") {
+          return "DELETED";
+        }
+      } catch (e) {
+        clearTimeout(timeoutId);
+      }
+
+      const getUrl = GAS_URL + "?action=delete_order&token=" + APP_TOKEN + "&data=" + encodeURIComponent(JSON.stringify(cleanPayload)) + "&t=" + Date.now();
+      const getRes = await fetch(getUrl, { method: "GET", redirect: "follow" });
+      const getText = await getRes.text();
+      const getStatus = parseServerResponseStatus(getText);
+      if (getStatus === "BUSY" && attempt < 3) {
+        await new Promise(r => setTimeout(r, 1400 * attempt));
+        return deleteOrderFromSpreadsheet(ord, attempt + 1);
+      }
+      if (getStatus === "DELETED" || getStatus === "NOT_FOUND") {
+        return "DELETED";
+      }
+      throw new Error("Gagal hapus pesanan ayam: " + getText);
+    }
+
+    async function updateOrderPaymentInSpreadsheet(ord, attempt = 1) {
+      const cleanPayload = {
+        id: ord.id || "",
+        date: ord.date || "",
+        time: ord.time || "",
+        summary: ord.summary || "",
+        totalPrice: Number(ord.totalPrice || 0),
+        paymentMethod: normalizePaymentMethod(ord.paymentMethod)
+      };
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 20000);
+      try {
+        const res = await fetch(GAS_URL, {
+          method: "POST",
+          redirect: "follow",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            action: "update_order_payment",
+            appToken: APP_TOKEN,
+            sheetName: "Ayam",
+            order: cleanPayload
+          })
+        });
+        clearTimeout(timeoutId);
+        const text = await res.text();
+        const status = parseServerResponseStatus(text);
+        if (status === "BUSY" && attempt < 3) {
+          await new Promise(r => setTimeout(r, 1400 * attempt));
+          return updateOrderPaymentInSpreadsheet(ord, attempt + 1);
+        }
+        if (status === "UPDATED" || status === "NOT_FOUND") {
+          return status;
+        }
+      } catch (e) {
+        clearTimeout(timeoutId);
+      }
+
+      const getUrl = GAS_URL + "?action=update_order_payment&token=" + APP_TOKEN + "&data=" + encodeURIComponent(JSON.stringify(cleanPayload)) + "&t=" + Date.now();
+      const getRes = await fetch(getUrl, { method: "GET", redirect: "follow" });
+      const getText = await getRes.text();
+      const getStatus = parseServerResponseStatus(getText);
+      if (getStatus === "BUSY" && attempt < 3) {
+        await new Promise(r => setTimeout(r, 1400 * attempt));
+        return updateOrderPaymentInSpreadsheet(ord, attempt + 1);
+      }
+      if (getStatus === "UPDATED" || getStatus === "NOT_FOUND") {
+        return getStatus;
+      }
+      throw new Error("Gagal ubah metode bayar pesanan ayam: " + getText);
+    }
+
+    // Dropdown Smooth Transaksi Ayam Terakhir (Dari Kotak Angka Total Pelanggan)
+    let isOrderLastDropdownOpen = false;
+    let pendingOrderAction = null; // { mode: "toggle_payment" | "delete", orderId, nextMethod }
+
+    function getLastOrderForActiveDate() {
+      const activeDate = datePicker ? datePicker.value : getTodayWIB();
+      for (let i = ordersHistory.length - 1; i >= 0; i--) {
+        const o = ordersHistory[i];
+        if (!o || o._cancelledByUser || isOrderSummary(o)) continue;
+        if (o.id && pendingDeleteOrderIds.has(o.id)) continue;
+        if (isSameDate(o.date, activeDate)) return { index: i, item: o };
+      }
+      return null;
+    }
+
+    function renderOrderLastDropdown() {
+      const contentEl = document.getElementById("orderLastDropdownContent");
+      if (!contentEl) return;
+      const found = getLastOrderForActiveDate();
+      if (!found) {
+        contentEl.innerHTML = `<div class="order-last-empty">Belum ada transaksi ayam pada tanggal ini.</div>`;
+        return;
+      }
+      const o = found.item;
+      const pay = normalizePaymentMethod(o.paymentMethod);
+      const isQris = pay === "QRIS";
+      const nextMethod = isQris ? "TUNAI" : "QRIS";
+      const shortTime = String(o.time || "").replace(/^'+/, "").slice(0, 5) || "--:--";
+      let price = Number(o.totalPrice) || 0;
+      if (price === 0 && Number(o.totalPorsi) > 1000) price = Number(o.totalPorsi);
+
+      contentEl.innerHTML = `
+        <div class="order-last-head">
+          <span class="order-last-title">Transaksi Ayam Terakhir</span>
+          <div class="order-last-badges">
+            <span class="order-last-time">${escapeHtml(shortTime)}</span>
+            <span class="order-last-pay-pill ${isQris ? "is-qris" : ""}">${pay}</span>
+          </div>
+        </div>
+        <div class="order-last-body">
+          <div class="order-last-summary">${escapeHtml(o.summary || "Pesanan Ayam")}</div>
+          <div class="order-last-price">${formatRp(price)}</div>
+        </div>
+        <div class="order-last-actions">
+          <button type="button" class="btn-order-last-pay ${isQris ? "to-tunai" : ""}" onclick="openConfirmOrderAction('toggle_payment')">
+            ${isQris ? "Ganti ke Tunai" : "Ganti ke QRIS"}
+          </button>
+          <button type="button" class="btn-order-last-del" onclick="openConfirmOrderAction('delete')">
+            Hapus
+          </button>
+        </div>
+      `;
+    }
+
+    function openOrderLastDropdown() {
+      if (activeTab !== "pesanan") return;
+      renderOrderLastDropdown();
+      isOrderLastDropdownOpen = true;
+      const dd = document.getElementById("orderLastDropdown");
+      const box = document.getElementById("headerCustomerCounter");
+      if (dd) dd.classList.add("is-open");
+      if (box) box.classList.add("is-open");
+    }
+
+    function closeOrderLastDropdown() {
+      isOrderLastDropdownOpen = false;
+      const dd = document.getElementById("orderLastDropdown");
+      const box = document.getElementById("headerCustomerCounter");
+      if (dd) dd.classList.remove("is-open");
+      if (box) box.classList.remove("is-open");
+    }
+
+    function toggleOrderLastDropdown() {
+      if (activeTab !== "pesanan") return;
+      if (isOrderLastDropdownOpen) {
+        closeOrderLastDropdown();
+      } else {
+        openOrderLastDropdown();
+      }
+    }
+
+    const headerCustBoxEl = document.getElementById("headerCustomerCounter");
+    if (headerCustBoxEl) {
+      headerCustBoxEl.addEventListener("click", (e) => {
+        if (activeTab !== "pesanan") return;
+        e.stopPropagation();
+        toggleOrderLastDropdown();
+      });
+    }
+
+    document.addEventListener("click", (e) => {
+      if (!isOrderLastDropdownOpen) return;
+      const dd = document.getElementById("orderLastDropdown");
+      const box = document.getElementById("headerCustomerCounter");
+      if (dd && dd.contains(e.target)) return;
+      if (box && box.contains(e.target)) return;
+      closeOrderLastDropdown();
+    });
+
+    function openConfirmOrderAction(mode) {
+      const found = getLastOrderForActiveDate();
+      closeOrderLastDropdown();
+      if (!found) return;
+
+      const o = found.item;
+      const pay = normalizePaymentMethod(o.paymentMethod);
+      const nextMethod = pay === "QRIS" ? "TUNAI" : "QRIS";
+      const shortTime = String(o.time || "").replace(/^'+/, "").slice(0, 5);
+      let price = Number(o.totalPrice) || 0;
+      if (price === 0 && Number(o.totalPorsi) > 1000) price = Number(o.totalPorsi);
+
+      pendingOrderAction = { mode, orderId: o.id || "", nextMethod };
+
+      const titleEl = document.getElementById("confirmOrderActionTitle");
+      const leadEl = document.getElementById("confirmOrderActionLead");
+      const detailEl = document.getElementById("confirmOrderActionDetail");
+      const noteEl = document.getElementById("confirmOrderActionNote");
+      const yesBtn = document.getElementById("btnConfirmOrderActionYes");
+
+      if (detailEl) {
+        detailEl.textContent = `${o.summary || "Pesanan Ayam"} — ${formatRp(price)}${shortTime ? " (" + shortTime + ")" : ""}`;
+      }
+
+      if (mode === "delete") {
+        if (titleEl) {
+          titleEl.textContent = "Hapus Transaksi Ayam?";
+          titleEl.style.color = "var(--exp-text)";
+        }
+        if (leadEl) leadEl.textContent = "Yakin ingin menghapus transaksi ayam terakhir:";
+        if (noteEl) noteEl.textContent = "Data ini akan dihapus dari aplikasi, antrean lokal, dan Google Sheets.";
+        if (yesBtn) {
+          yesBtn.textContent = "Ya, Hapus";
+          yesBtn.className = "btn-danger";
+        }
+      } else {
+        if (titleEl) {
+          titleEl.textContent = `Ganti ke ${nextMethod}?`;
+          titleEl.style.color = nextMethod === "QRIS" ? "#0284C7" : "var(--text-bright)";
+        }
+        if (leadEl) leadEl.textContent = `Ubah metode bayar dari ${pay} menjadi ${nextMethod} untuk transaksi:`;
+        if (noteEl) noteEl.textContent = "Metode bayar akan diperbarui di aplikasi, antrean lokal, dan Google Sheets.";
+        if (yesBtn) {
+          yesBtn.textContent = `Ya, Ganti ${nextMethod}`;
+          yesBtn.className = "btn-primary";
+        }
+      }
+
+      const modal = document.getElementById("confirmOrderActionModal");
+      if (modal) modal.classList.remove("hidden");
+    }
+
+    function closeConfirmOrderAction() {
+      pendingOrderAction = null;
+      const modal = document.getElementById("confirmOrderActionModal");
+      if (modal) modal.classList.add("hidden");
+    }
+
+    const confirmOrderActionBackdrop = document.getElementById("confirmOrderActionModal");
+    if (confirmOrderActionBackdrop) {
+      confirmOrderActionBackdrop.addEventListener("click", (e) => {
+        if (e.target === confirmOrderActionBackdrop) closeConfirmOrderAction();
+      });
+    }
+
+    async function executeConfirmedOrderAction() {
+      const act = pendingOrderAction;
+      closeConfirmOrderAction();
+      if (!act) return;
+      if (act.mode === "delete") {
+        await undoLastAyamOrder(act.orderId);
+      } else if (act.mode === "toggle_payment") {
+        await toggleLastAyamOrderPayment(act.orderId, act.nextMethod);
+      }
+    }
+
+    async function undoLastAyamOrder(expectedOrderId) {
+      const found = getLastOrderForActiveDate();
+      if (!found) return;
+      let targetIdx = found.index;
+      if (expectedOrderId && found.item.id !== expectedOrderId) {
+        const byId = ordersHistory.findIndex(o => o && o.id === expectedOrderId);
+        if (byId >= 0) targetIdx = byId;
+      }
+
+      const removed = ordersHistory.splice(targetIdx, 1)[0];
+      if (!removed) return;
+      const actDate = normalizeDateYMD(removed.date);
+      const wasEverSentToServer = Boolean(
+        removed.synced ||
+        removed._everAttempted ||
+        (removed.id && (inFlightSyncIds.has(removed.id) || confirmedSyncedIds.has(removed.id)))
+      );
+
+      removed._cancelledByUser = true;
+      lastLocalMutationTs = Date.now();
+      if (removed.id) {
+        addPersistentPendingOrderDelete(removed.id);
+        removeOfflinePendingDelete(removed.id, "order_payment");
+      }
+
+      // ABORT SEKETIKA jika request simpan sedang berjalan
+      if (removed._abortController) {
+        try { removed._abortController.abort(); } catch (e) { }
+      }
+
+      const remainingDayOrders = ordersHistory.filter(o => o && !o._cancelledByUser && !isOrderSummary(o) && isSameDate(o.date, actDate));
+      serverCustomerCounts[actDate] = remainingDayOrders.length;
+      try {
+        localStorage.setItem("geprek_server_cust_counts", JSON.stringify(serverCustomerCounts));
+      } catch (e) { }
+
+      saveLocal();
+      playTing();
+      updateCustomerCounterUI();
+      updateSyncStatusUI();
+      renderUI();
+
+      // Jika transaksi masih di antrean lokal & belum pernah dikirim ke server, cukup hapus di HP
+      if (!wasEverSentToServer) {
+        if (removed.id) pendingUserNotifyMap.delete(removed.id);
+        showSheetSyncToast(`Pesanan Ayam (${formatRp(removed.totalPrice)}) dihapus dari antrean`, "success", 3200);
+        return;
+      }
+
+      if (removed.id) pendingUserNotifyMap.delete(removed.id);
+      addOfflinePendingDelete("order", removed);
+      showSheetSyncToast(`Menghapus Pesanan Ayam (${formatRp(removed.totalPrice)}) dari Spreadsheet...`, "loading", 0);
+
+      if (navigator.onLine) {
+        try {
+          const res = await deleteOrderFromSpreadsheet(removed);
+          if (res === "DELETED") {
+            removeOfflinePendingDelete(removed.id, "order");
+          }
+          notifyRemoteChange();
+          showSheetSyncToast(`Pesanan Ayam (${formatRp(removed.totalPrice)}) dihapus dari Spreadsheet`, "success", 3500);
+        } catch (err) {
+          console.warn("Gagal hapus pesanan ayam di Sheets (akan dicoba ulang otomatis):", err);
+          showSheetSyncToast(`Pesanan Ayam dihapus di HP • Menunggu hapus di Spreadsheet`, "warning", 3500);
+          enqueueSyncFlush();
+        }
+      } else {
+        showSheetSyncToast(`Pesanan Ayam dihapus di HP • Akan dihapus di Spreadsheet saat online`, "warning", 3500);
+      }
+    }
+
+    async function toggleLastAyamOrderPayment(expectedOrderId, nextMethod) {
+      const found = getLastOrderForActiveDate();
+      if (!found) return;
+      let targetOrder = found.item;
+      if (expectedOrderId && targetOrder.id !== expectedOrderId) {
+        const byId = ordersHistory.find(o => o && o.id === expectedOrderId);
+        if (byId) targetOrder = byId;
+      }
+      if (!targetOrder) return;
+
+      const normalizedNext = normalizePaymentMethod(nextMethod);
+      const wasEverSentToServer = Boolean(
+        targetOrder.synced ||
+        targetOrder._everAttempted ||
+        (targetOrder.id && (inFlightSyncIds.has(targetOrder.id) || confirmedSyncedIds.has(targetOrder.id)))
+      );
+
+      // Ubah langsung di objek antrean lokal & simpan ke localStorage
+      targetOrder.paymentMethod = normalizedNext;
+      lastLocalMutationTs = Date.now();
+      saveLocal();
+      playQrisToggle(normalizedNext === "QRIS");
+      updateCustomerCounterUI();
+      renderUI();
+
+      // Jika masih di antrean localStorage & belum pernah dikirim ke server, cukup ubah di antrean!
+      if (!wasEverSentToServer) {
+        showSheetSyncToast(`Metode bayar di antrean diubah ke ${normalizedNext}`, "success", 3200);
+        return;
+      }
+
+      const updatePayload = {
+        id: targetOrder.id || "",
+        date: targetOrder.date || "",
+        time: targetOrder.time || "",
+        summary: targetOrder.summary || "",
+        totalPrice: Number(targetOrder.totalPrice || 0),
+        paymentMethod: normalizedNext
+      };
+      addOfflinePendingDelete("order_payment", updatePayload);
+      showSheetSyncToast(`Mengubah metode bayar ke ${normalizedNext} di Spreadsheet...`, "loading", 0);
+
+      if (navigator.onLine) {
+        try {
+          const res = await updateOrderPaymentInSpreadsheet(updatePayload);
+          if (res === "UPDATED") {
+            removeOfflinePendingDelete(updatePayload.id, "order_payment");
+            notifyRemoteChange();
+            showSheetSyncToast(`Metode bayar diubah ke ${normalizedNext} di Spreadsheet`, "success", 3500);
+          } else {
+            // Jika baris belum selesai mendarat saat in-flight save, biarkan di antrean agar dicoba ulang
+            showSheetSyncToast(`Diubah ke ${normalizedNext} di HP • Menunggu sinkron Spreadsheet`, "warning", 3500);
+            enqueueSyncFlush();
+          }
+        } catch (err) {
+          console.warn("Gagal ubah metode bayar di Sheets (akan dicoba ulang otomatis):", err);
+          showSheetSyncToast(`Diubah ke ${normalizedNext} di HP • Menunggu sinkron Spreadsheet`, "warning", 3500);
+          enqueueSyncFlush();
+        }
+      } else {
+        showSheetSyncToast(`Diubah ke ${normalizedNext} di HP • Akan disinkronkan saat online`, "warning", 3500);
       }
     }
 
@@ -6269,7 +6901,8 @@
       let nextOrder = null;
       for (let i = 0; i < ordersHistory.length; i++) {
         const o = ordersHistory[i];
-        if (!o || o.synced) continue;
+        if (!o || o.synced || o._cancelledByUser) continue;
+        if (o.id && pendingDeleteOrderIds.has(o.id)) continue;
         if (o.id && confirmedSyncedIds.has(o.id)) {
           o.synced = true;
           saveLocal();
@@ -6338,8 +6971,20 @@
             if (del.type === "sempol") {
               const res = await deleteSempolFromSpreadsheet(del.item);
               if (res === "DELETED") {
-                removeOfflinePendingDelete(del.item.id || del._key);
+                removeOfflinePendingDelete(del.item.id || del._key, "sempol");
                 anySentSuccessfully = true;
+              }
+            } else if (del.type === "order") {
+              const res = await deleteOrderFromSpreadsheet(del.item);
+              if (res === "DELETED") {
+                removeOfflinePendingDelete(del.item.id || del._key, "order");
+                anySentSuccessfully = true;
+              }
+            } else if (del.type === "order_payment") {
+              const res = await updateOrderPaymentInSpreadsheet(del.item);
+              if (res === "UPDATED" || res === "NOT_FOUND") {
+                removeOfflinePendingDelete(del.item.id || del._key, "order_payment");
+                if (res === "UPDATED") anySentSuccessfully = true;
               }
             } else if (del.type === "keuangan") {
               const res = await fetch(GAS_URL, {
@@ -6408,8 +7053,12 @@
             }
 
             if (result && result.ok) {
-              // Jika sempol dihapus kasir tepat saat request sedang diproses server, jangan tandai sukses
+              // Jika pesanan dihapus kasir tepat saat request sedang diproses server, jangan tandai sukses
               if (kind === "sempol" && (item._cancelledByUser || pendingDeleteSempolIds.has(item.id))) {
+                updateSyncStatusUI();
+                continue;
+              }
+              if (kind === "order" && (item._cancelledByUser || pendingDeleteOrderIds.has(item.id))) {
                 updateSyncStatusUI();
                 continue;
               }
@@ -6645,11 +7294,13 @@
 
     datePicker.onchange = () => {
       userManuallyChangedDate = (datePicker.value !== getTodayWIB());
+      closeOrderLastDropdown();
       renderUI();
     };
 
     function activateTab(tab) {
       checkAutoDateWIB(false);
+      closeOrderLastDropdown();
       activeTab = tab;
       const isKeuangan = tab === "keuangan";
       const isPesanan = tab === "pesanan";
@@ -6754,14 +7405,6 @@
       }
     });
 
-    let initialAppBootDone = false;
-    function finishInitialAppBoot() {
-      if (initialAppBootDone) return;
-      initialAppBootDone = true;
-      const frame = document.getElementById("appFrame");
-      if (frame) frame.classList.remove("is-boot-loading");
-    }
-
     syncMenuPriceLabels();
     renderQuickChips();
     updateCustomerCounterUI();
@@ -6769,12 +7412,6 @@
     updateDraftUI();
     updateSempolStatsUI();
     updateSempolDraftUI();
-    if (!navigator.onLine) {
-      setTimeout(finishInitialAppBoot, 200);
-    } else {
-      // Batas aman maksimal 4.5 detik agar kasir tidak pernah tertahan jika sinyal sangat lambat
-      setTimeout(finishInitialAppBoot, 4500);
-    }
     syncFromSheets(true);
     setupRealtimeChangeListener();
   </script>
