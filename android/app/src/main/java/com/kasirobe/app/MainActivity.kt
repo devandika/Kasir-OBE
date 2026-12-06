@@ -3,6 +3,7 @@ package com.kasirobe.app
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
@@ -31,13 +32,32 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import androidx.webkit.WebViewAssetLoader
 import java.io.File
+import java.io.FileInputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : AppCompatActivity() {
 
+    companion object {
+        private const val OTA_BASE_URL = "https://aplikasi-kasir-geprek.vercel.app"
+        private const val OTA_PREFS = "kasir_obe_ota_prefs"
+        private const val KEY_OTA_VERSION = "ota_web_version"
+        private const val KEY_APK_CODE = "ota_apk_version_code"
+        private const val OTA_CHECK_INTERVAL_MS = 5 * 60 * 1000L
+        private val OTA_FILES = listOf("index.html", "dashboard.html")
+        private val CACHE_NAME_REGEX = Regex("""CACHE_NAME\s*=\s*["']([^"']+)["']""")
+    }
+
     private lateinit var webView: WebView
+    private lateinit var otaDir: File
+    private val otaExecutor = Executors.newSingleThreadExecutor()
+    private val otaRunning = AtomicBoolean(false)
+    private var lastOtaCheckAt: Long = 0L
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var pendingCameraUri: Uri? = null
     private var pendingFileChooserParams: WebChromeClient.FileChooserParams? = null
@@ -114,8 +134,31 @@ class MainActivity : AppCompatActivity() {
             windowInsets
         }
 
+        otaDir = prepareOtaDirectory()
+        val fallbackAssetsHandler = WebViewAssetLoader.AssetsPathHandler(this)
+        val otaPathHandler = WebViewAssetLoader.PathHandler { path ->
+            if (path.startsWith("www/")) {
+                val fileName = path.removePrefix("www/")
+                if (fileName in OTA_FILES) {
+                    val otaFile = File(otaDir, fileName)
+                    if (otaFile.exists() && otaFile.length() > 5000L) {
+                        try {
+                            return@PathHandler WebResourceResponse(
+                                "text/html",
+                                "UTF-8",
+                                FileInputStream(otaFile)
+                            )
+                        } catch (_: Exception) {
+                            // Fallback ke aset bawaan APK jika pembacaan OTA gagal
+                        }
+                    }
+                }
+            }
+            fallbackAssetsHandler.handle(path)
+        }
+
         val assetLoader = WebViewAssetLoader.Builder()
-            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .addPathHandler("/assets/", otaPathHandler)
             .build()
 
         webView.settings.apply {
@@ -226,6 +269,121 @@ class MainActivity : AppCompatActivity() {
         } else {
             webView.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
         }
+
+        checkAndApplyOtaUpdate(force = true)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        checkAndApplyOtaUpdate(force = false)
+    }
+
+    private fun prepareOtaDirectory(): File {
+        val dir = File(filesDir, "www_ota")
+        val prefs = getSharedPreferences(OTA_PREFS, Context.MODE_PRIVATE)
+        val savedApkCode = prefs.getInt(KEY_APK_CODE, -1)
+        if (savedApkCode != BuildConfig.VERSION_CODE) {
+            // Reset OTA cache lama saat user menginstall APK native versi lebih baru
+            if (dir.exists()) {
+                dir.listFiles()?.forEach { it.delete() }
+            }
+            prefs.edit()
+                .remove(KEY_OTA_VERSION)
+                .putInt(KEY_APK_CODE, BuildConfig.VERSION_CODE)
+                .apply()
+        }
+        if (!dir.exists()) dir.mkdirs()
+        return dir
+    }
+
+    private fun checkAndApplyOtaUpdate(force: Boolean) {
+        val now = System.currentTimeMillis()
+        if (!force && (now - lastOtaCheckAt) < OTA_CHECK_INTERVAL_MS) return
+        if (!otaRunning.compareAndSet(false, true)) return
+        lastOtaCheckAt = now
+
+        otaExecutor.execute {
+            val tmpFiles = mutableListOf<Pair<File, File>>()
+            try {
+                val swText = downloadText("$OTA_BASE_URL/sw.js?t=${System.currentTimeMillis()}") ?: return@execute
+                val remoteVersion = CACHE_NAME_REGEX.find(swText)?.groupValues?.getOrNull(1)?.trim() ?: return@execute
+                if (remoteVersion.isBlank()) return@execute
+
+                val prefs = getSharedPreferences(OTA_PREFS, Context.MODE_PRIVATE)
+                val currentVersion = prefs.getString(KEY_OTA_VERSION, "") ?: ""
+                if (remoteVersion == currentVersion) return@execute
+
+                // Unduh semua berkas web ke .tmp dan validasi integritas HTML
+                for (name in OTA_FILES) {
+                    val content = downloadText("$OTA_BASE_URL/$name?v=${Uri.encode(remoteVersion)}&t=${System.currentTimeMillis()}")
+                        ?: throw IllegalStateException("Gagal mengunduh $name")
+
+                    val lower = content.lowercase(Locale.US)
+                    if (content.length < 5000 || !lower.contains("<!doctype html>") || !lower.contains("</html>")) {
+                        throw IllegalStateException("Validasi HTML gagal untuk $name")
+                    }
+
+                    val tmpFile = File(otaDir, "$name.tmp")
+                    tmpFile.writeText(content, Charsets.UTF_8)
+                    tmpFiles.add(tmpFile to File(otaDir, name))
+                }
+
+                // Atomic swap setelah seluruh berkas lolos validasi
+                for ((tmpFile, targetFile) in tmpFiles) {
+                    if (targetFile.exists()) targetFile.delete()
+                    if (!tmpFile.renameTo(targetFile)) {
+                        tmpFile.copyTo(targetFile, overwrite = true)
+                        tmpFile.delete()
+                    }
+                }
+
+                prefs.edit().putString(KEY_OTA_VERSION, remoteVersion).apply()
+
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    webView.evaluateJavascript(
+                        "(function(){ try { return typeof hasDrafts === 'function' && hasDrafts(); } catch(e) { return false; } })()"
+                    ) { hasDraftRes ->
+                        if (isFinishing || isDestroyed) return@evaluateJavascript
+                        if (hasDraftRes != "true") {
+                            Toast.makeText(
+                                this@MainActivity,
+                                "Aplikasi diperbarui ke versi terbaru",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            webView.reload()
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+                // Gagal jaringan / offline: tetap gunakan aset lokal yang sudah ada tanpa gangguan
+                tmpFiles.forEach { (tmpFile, _) ->
+                    try { if (tmpFile.exists()) tmpFile.delete() } catch (_: Exception) { }
+                }
+            } finally {
+                otaRunning.set(false)
+            }
+        }
+    }
+
+    private fun downloadText(urlStr: String): String? {
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 7000
+                readTimeout = 10000
+                useCaches = false
+                instanceFollowRedirects = true
+                setRequestProperty("Cache-Control", "no-cache")
+            }
+            if (conn.responseCode != HttpURLConnection.HTTP_OK) return null
+            conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        } catch (_: Exception) {
+            null
+        } finally {
+            conn?.disconnect()
+        }
     }
 
     private fun updateOrientationForUrl(url: String?) {
@@ -299,6 +457,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        otaExecutor.shutdownNow()
         filePathCallback?.onReceiveValue(null)
         filePathCallback = null
         webView.destroy()
