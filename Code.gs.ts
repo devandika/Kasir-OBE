@@ -30,7 +30,8 @@ const ORDER_HEADERS = [
     "+ Nasi Putih",
     "Total Porsi",
     "Total Bayar (Rp)",
-    "Total Harian (Rp)"
+    "Total Harian (Rp)",
+    "Metode Bayar"
 ];
 
 const SEMPOL_HEADERS = [
@@ -41,7 +42,8 @@ const SEMPOL_HEADERS = [
     "Harga Satuan (Rp)",
     "Total Bayar (Rp)",
     "Total Sempol Harian",
-    "Total Harian (Rp)"
+    "Total Harian (Rp)",
+    "Metode Bayar"
 ];
 
 function buatHeaderTabel() {
@@ -315,6 +317,11 @@ function sanitizeSpreadsheetText(val) {
         return "'" + str;
     }
     return str;
+}
+
+function normalizePaymentMethod(val) {
+    const s = String(val || "").trim().toUpperCase();
+    return s === "QRIS" ? "QRIS" : "TUNAI";
 }
 
 function isLogSummaryRow(rawRow, dispRow) {
@@ -697,18 +704,26 @@ function simpanKeLogTransaksi(payload) {
 // =======================================================
 // 2. SHEET AYAM (MENU AYAM & EKSTRA)
 // =======================================================
-function formatSingleOrderRow(sheet, rowIdx, itemNums, isFirstRowOfDay) {
-    const rowRange = sheet.getRange(rowIdx, 1, 1, 16);
-    const rowAlign = ["center", "center", "left", "center", "center", "center", "center", "center", "center", "center", "center", "center", "center", "center", "right", "right"];
-    const rowFormat = ["@", "@", "@", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "#,##0", "#,##0"];
-    const bgRow = new Array(16).fill("#FFFFFF");
-    const fwRow = new Array(16).fill("normal");
-    const fcRow = new Array(16).fill("#18181B");
+function formatSingleOrderRow(sheet, rowIdx, itemNums, isFirstRowOfDay, paymentMethod) {
+    const rowRange = sheet.getRange(rowIdx, 1, 1, ORDER_HEADERS.length);
+    const rowAlign = ["center", "center", "left", "center", "center", "center", "center", "center", "center", "center", "center", "center", "center", "center", "right", "right", "center"];
+    const rowFormat = ["@", "@", "@", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "#,##0", "#,##0", "@"];
+    const bgRow = new Array(ORDER_HEADERS.length).fill("#FFFFFF");
+    const fwRow = new Array(ORDER_HEADERS.length).fill("normal");
+    const fcRow = new Array(ORDER_HEADERS.length).fill("#18181B");
 
     if (isFirstRowOfDay) {
         bgRow[15] = "#DCFCE7";
         fwRow[15] = "bold";
         fcRow[15] = "#14532D";
+    }
+
+    if (normalizePaymentMethod(paymentMethod) === "QRIS") {
+        bgRow[16] = "#E0F2FE";
+        fwRow[16] = "bold";
+        fcRow[16] = "#0369A1";
+    } else {
+        fcRow[16] = "#71717A";
     }
 
     for (let c = 0; c < itemNums.length; c++) {
@@ -754,12 +769,15 @@ function rapikanJedaHarianPesanan(orderSheet, skipNotify) {
     let idxNsp = -1;
     let idxTpr = -1;
     let idxTby = -1;
+    let idxPay = -1;
 
     for (let c = 0; c < headerRow.length; c++) {
         const h = String(headerRow[c] || "").trim().toLowerCase();
         if (!h) continue;
 
-        if (h.includes("nasi") && h.includes("krispy")) {
+        if (h.includes("metode") || h.includes("pembayaran") || h.includes("qris")) {
+            idxPay = c;
+        } else if (h.includes("nasi") && h.includes("krispy")) {
             colsNasiKrispy.push(c);
         } else if (h.includes("nasi") && h.includes("bawang")) {
             colsNasiBawang.push(c);
@@ -881,20 +899,22 @@ function rapikanJedaHarianPesanan(orderSheet, skipNotify) {
 
         const nums = [valNk, valNb, valAkg, valAbg, valAku, valAbu, valUss, valKlt, valSmb, valNsp, valTpr, valTby];
         const noteId = (notesRange[i] && notesRange[i][0]) ? String(notesRange[i][0]).trim() : "";
+        const payMethod = idxPay >= 0 ? normalizePaymentMethod(dispOrders[i][idxPay]) : "TUNAI";
 
         cleanOrders.push({
             date: oDate,
             time: String(dispOrders[i][1] || "").replace(/^'+/, "").trim(),
             summary: oSummary,
             nums: nums,
-            noteId: noteId
+            noteId: noteId,
+            paymentMethod: payMethod
         });
     }
 
     formatOrderHeaderStyle(orderSheet);
 
     if (cleanOrders.length === 0) {
-        safeClearDataRows(orderSheet, 16);
+        safeClearDataRows(orderSheet, ORDER_HEADERS.length);
         return;
     }
 
@@ -922,13 +942,13 @@ function rapikanJedaHarianPesanan(orderSheet, skipNotify) {
         "center", "center", "left",
         "center", "center", "center", "center",
         "center", "center", "center", "center",
-        "center", "center", "center", "right", "right"
+        "center", "center", "center", "right", "right", "center"
     ];
     const rowFormat = [
         "@", "@", "@",
         "0", "0", "0", "0",
         "0", "0", "0", "0",
-        "0", "0", "0", "#,##0", "#,##0"
+        "0", "0", "0", "#,##0", "#,##0", "@"
     ];
 
     for (let g = 0; g < dateOrder.length; g++) {
@@ -943,6 +963,7 @@ function rapikanJedaHarianPesanan(orderSheet, skipNotify) {
         for (let j = 0; j < groupOrders.length; j++) {
             const ord = groupOrders[j];
             const dailyTotalVal = (j === 0) ? totalPemasukanHarian : "";
+            const payMethod = normalizePaymentMethod(ord.paymentMethod);
 
             outRows.push([
                 "'" + dKey,
@@ -951,18 +972,27 @@ function rapikanJedaHarianPesanan(orderSheet, skipNotify) {
                 ord.nums[0], ord.nums[1], ord.nums[2], ord.nums[3],
                 ord.nums[4], ord.nums[5], ord.nums[6], ord.nums[7],
                 ord.nums[8], ord.nums[9], ord.nums[10], ord.nums[11],
-                dailyTotalVal
+                dailyTotalVal,
+                payMethod
             ]);
             notesMatrix.push(ord.noteId || "");
 
-            const rowBg = new Array(16).fill("#FFFFFF");
-            const rowFw = new Array(16).fill("normal");
-            const rowFc = new Array(16).fill("#18181B");
+            const rowBg = new Array(ORDER_HEADERS.length).fill("#FFFFFF");
+            const rowFw = new Array(ORDER_HEADERS.length).fill("normal");
+            const rowFc = new Array(ORDER_HEADERS.length).fill("#18181B");
 
             if (j === 0) {
                 rowBg[15] = "#DCFCE7";
                 rowFw[15] = "bold";
                 rowFc[15] = "#14532D";
+            }
+
+            if (payMethod === "QRIS") {
+                rowBg[16] = "#E0F2FE";
+                rowFw[16] = "bold";
+                rowFc[16] = "#0369A1";
+            } else {
+                rowFc[16] = "#71717A";
             }
 
             for (let c = 0; c < 11; c++) {
@@ -984,13 +1014,13 @@ function rapikanJedaHarianPesanan(orderSheet, skipNotify) {
         }
 
         if (g < dateOrder.length - 1) {
-            outRows.push(new Array(16).fill(""));
+            outRows.push(new Array(ORDER_HEADERS.length).fill(""));
             notesMatrix.push("");
-            bgRows.push(new Array(16).fill("#DCFCE7"));
-            fontWeights.push(new Array(16).fill("normal"));
-            fontColors.push(new Array(16).fill("#18181B"));
+            bgRows.push(new Array(ORDER_HEADERS.length).fill("#DCFCE7"));
+            fontWeights.push(new Array(ORDER_HEADERS.length).fill("normal"));
+            fontColors.push(new Array(ORDER_HEADERS.length).fill("#18181B"));
             hAligns.push(rowAlign);
-            numFormats.push(new Array(16).fill("@"));
+            numFormats.push(new Array(ORDER_HEADERS.length).fill("@"));
         }
     }
 
@@ -999,11 +1029,11 @@ function rapikanJedaHarianPesanan(orderSheet, skipNotify) {
         try {
             orderSheet.deleteRows(targetLastRow + 1, lastRow - targetLastRow);
         } catch (e) {
-            orderSheet.getRange(targetLastRow + 1, 1, lastRow - targetLastRow, 16).clearContent().clearFormat().clearNote();
+            orderSheet.getRange(targetLastRow + 1, 1, lastRow - targetLastRow, ORDER_HEADERS.length).clearContent().clearFormat().clearNote();
         }
     }
 
-    const range = orderSheet.getRange(2, 1, outRows.length, 16);
+    const range = orderSheet.getRange(2, 1, outRows.length, ORDER_HEADERS.length);
     range.setValues(outRows);
     range.setBackgrounds(bgRows);
     range.setFontWeights(fontWeights);
@@ -1090,6 +1120,7 @@ function simpanKeSheetPesanan(ord) {
     const nsp = Number(ord.nasi_putih || 0);
     const tpr = Number(ord.totalPorsi || 0) || (nasiKrispy + nasiBawang + akg + abg + aku + abu);
     const tby = Number(ord.totalPrice || 0);
+    const payMethod = normalizePaymentMethod(ord.paymentMethod || ord.metodeBayar);
     const itemNums = [nasiKrispy, nasiBawang, akg, abg, aku, abu, uss, klt, smb, nsp, tpr];
 
     let lastOrderDate = "";
@@ -1143,7 +1174,7 @@ function simpanKeSheetPesanan(ord) {
 
     if (isSameDay) {
         const nextRowIdx = lastOrderRowIdx + 1;
-        const newRowRange = orderSheet.getRange(nextRowIdx, 1, 1, 16);
+        const newRowRange = orderSheet.getRange(nextRowIdx, 1, 1, ORDER_HEADERS.length);
         newRowRange.setValues([[
             "'" + oDate,
             "'" + oTime,
@@ -1160,7 +1191,8 @@ function simpanKeSheetPesanan(ord) {
             nsp,
             tpr,
             tby,
-            ""
+            "",
+            payMethod
         ]]);
 
         if (orderId) {
@@ -1168,7 +1200,7 @@ function simpanKeSheetPesanan(ord) {
             if (cache) cache.put("ORD_" + orderId, "1", 21600);
         }
 
-        formatSingleOrderRow(orderSheet, nextRowIdx, itemNums, false);
+        formatSingleOrderRow(orderSheet, nextRowIdx, itemNums, false, payMethod);
 
         if (firstRowOfTargetDate > 0) {
             orderSheet.getRange(firstRowOfTargetDate, 16).setValue(currentDailyTotal + tby);
@@ -1181,7 +1213,7 @@ function simpanKeSheetPesanan(ord) {
 
     if (lastOrderDate && (firstRowOfTargetDate > 0 || oDate < lastOrderDate)) {
         const appendIdx = lastRow + 1;
-        orderSheet.getRange(appendIdx, 1, 1, 16).setValues([[
+        orderSheet.getRange(appendIdx, 1, 1, ORDER_HEADERS.length).setValues([[
             "'" + oDate,
             "'" + oTime,
             oSummary,
@@ -1197,7 +1229,8 @@ function simpanKeSheetPesanan(ord) {
             nsp,
             tpr,
             tby,
-            ""
+            "",
+            payMethod
         ]]);
         if (orderId) {
             orderSheet.getRange(appendIdx, 2).setNote(orderId);
@@ -1232,8 +1265,8 @@ function simpanKeSheetPesanan(ord) {
         const hasDivider = (!checkValA && !checkValC && checkBg === "#DCFCE7");
 
         if (!hasDivider) {
-            const divRange = orderSheet.getRange(candDivIdx, 1, 1, 16);
-            divRange.setValues([new Array(16).fill("")]);
+            const divRange = orderSheet.getRange(candDivIdx, 1, 1, ORDER_HEADERS.length);
+            divRange.setValues([new Array(ORDER_HEADERS.length).fill("")]);
             divRange.setBackground("#DCFCE7")
                 .setFontColor("#18181B")
                 .setFontWeight("normal")
@@ -1247,7 +1280,7 @@ function simpanKeSheetPesanan(ord) {
         newRowIdx = 2;
     }
 
-    const newRowRange = orderSheet.getRange(newRowIdx, 1, 1, 16);
+    const newRowRange = orderSheet.getRange(newRowIdx, 1, 1, ORDER_HEADERS.length);
     newRowRange.setValues([[
         "'" + oDate,
         "'" + oTime,
@@ -1264,7 +1297,8 @@ function simpanKeSheetPesanan(ord) {
         nsp,
         tpr,
         tby,
-        tby
+        tby,
+        payMethod
     ]]);
 
     if (orderId) {
@@ -1272,7 +1306,7 @@ function simpanKeSheetPesanan(ord) {
         if (cache) cache.put("ORD_" + orderId, "1", 21600);
     }
 
-    formatSingleOrderRow(orderSheet, newRowIdx, itemNums, true);
+    formatSingleOrderRow(orderSheet, newRowIdx, itemNums, true, payMethod);
 
     SpreadsheetApp.flush();
     const verifiedNoteNew = orderId ? String(orderSheet.getRange(newRowIdx, 2).getNote() || "").trim() : "";
@@ -1282,13 +1316,13 @@ function simpanKeSheetPesanan(ord) {
 // =======================================================
 // 3. SHEET SEMPOL (PENJUALAN SEMPOL RP 1.000 / TUSUK)
 // =======================================================
-function formatSingleSempolRow(sheet, rowIdx, qty, isFirstRowOfDay) {
-    const rowRange = sheet.getRange(rowIdx, 1, 1, 8);
-    const rowAlign = ["center", "center", "left", "center", "right", "right", "center", "right"];
-    const rowFormat = ["@", "@", "@", "0", "#,##0", "#,##0", "0", "#,##0"];
-    const bgRow = new Array(8).fill("#FFFFFF");
-    const fwRow = new Array(8).fill("normal");
-    const fcRow = new Array(8).fill("#18181B");
+function formatSingleSempolRow(sheet, rowIdx, qty, isFirstRowOfDay, paymentMethod) {
+    const rowRange = sheet.getRange(rowIdx, 1, 1, SEMPOL_HEADERS.length);
+    const rowAlign = ["center", "center", "left", "center", "right", "right", "center", "right", "center"];
+    const rowFormat = ["@", "@", "@", "0", "#,##0", "#,##0", "0", "#,##0", "@"];
+    const bgRow = new Array(SEMPOL_HEADERS.length).fill("#FFFFFF");
+    const fwRow = new Array(SEMPOL_HEADERS.length).fill("normal");
+    const fcRow = new Array(SEMPOL_HEADERS.length).fill("#18181B");
 
     if (qty >= 1) {
         bgRow[3] = "#FEF08A";
@@ -1304,6 +1338,14 @@ function formatSingleSempolRow(sheet, rowIdx, qty, isFirstRowOfDay) {
         bgRow[7] = "#DCFCE7";
         fwRow[7] = "bold";
         fcRow[7] = "#14532D";
+    }
+
+    if (normalizePaymentMethod(paymentMethod) === "QRIS") {
+        bgRow[8] = "#E0F2FE";
+        fwRow[8] = "bold";
+        fcRow[8] = "#0369A1";
+    } else {
+        fcRow[8] = "#71717A";
     }
 
     rowRange.setHorizontalAlignments([rowAlign]);
@@ -1324,7 +1366,16 @@ function rapikanJedaHarianSempol(sempolSheet, skipNotify) {
         return;
     }
 
-    const readCols = Math.max(lastCol, 8);
+    const readCols = Math.max(lastCol, SEMPOL_HEADERS.length);
+    const headerRow = sempolSheet.getRange(1, 1, 1, readCols).getDisplayValues()[0];
+    let idxSempolPay = -1;
+    for (let c = 0; c < headerRow.length; c++) {
+        const h = String(headerRow[c] || "").trim().toLowerCase();
+        if (h.includes("metode") || h.includes("pembayaran") || h.includes("qris")) {
+            idxSempolPay = c;
+            break;
+        }
+    }
     const rawValues = sempolSheet.getRange(2, 1, lastRow - 1, readCols).getValues();
     const dispValues = sempolSheet.getRange(2, 1, lastRow - 1, readCols).getDisplayValues();
     const notesRange = sempolSheet.getRange(2, 2, lastRow - 1, 1).getNotes();
@@ -1356,6 +1407,7 @@ function rapikanJedaHarianSempol(sempolSheet, skipNotify) {
         if (qty <= 0) continue;
 
         const noteId = (notesRange[i] && notesRange[i][0]) ? String(notesRange[i][0]).trim() : "";
+        const payMethod = idxSempolPay >= 0 ? normalizePaymentMethod(dispValues[i][idxSempolPay]) : "TUNAI";
         cleanSempol.push({
             date: sDate,
             time: String(dispValues[i][1] || "").replace(/^'+/, "").trim(),
@@ -1363,14 +1415,15 @@ function rapikanJedaHarianSempol(sempolSheet, skipNotify) {
             qty: qty,
             pricePerItem: unitPrice,
             totalPrice: totalPrice,
-            noteId: noteId
+            noteId: noteId,
+            paymentMethod: payMethod
         });
     }
 
     formatSempolHeaderStyle(sempolSheet);
 
     if (cleanSempol.length === 0) {
-        safeClearDataRows(sempolSheet, 8);
+        safeClearDataRows(sempolSheet, SEMPOL_HEADERS.length);
         if (!skipNotify) {
             notifyAppOnSheetChange();
         }
@@ -1397,8 +1450,8 @@ function rapikanJedaHarianSempol(sempolSheet, skipNotify) {
     const numFormats = [];
     const notesMatrix = [];
 
-    const rowAlign = ["center", "center", "left", "center", "right", "right", "center", "right"];
-    const rowFormat = ["@", "@", "@", "0", "#,##0", "#,##0", "0", "#,##0"];
+    const rowAlign = ["center", "center", "left", "center", "right", "right", "center", "right", "center"];
+    const rowFormat = ["@", "@", "@", "0", "#,##0", "#,##0", "0", "#,##0", "@"];
 
     for (let g = 0; g < dateOrder.length; g++) {
         const dKey = dateOrder[g];
@@ -1415,6 +1468,7 @@ function rapikanJedaHarianSempol(sempolSheet, skipNotify) {
             const rec = groupList[j];
             const dailyQtyVal = (j === 0) ? dailyQty : "";
             const dailyRpVal = (j === 0) ? dailyRp : "";
+            const payMethod = normalizePaymentMethod(rec.paymentMethod);
 
             outRows.push([
                 "'" + dKey,
@@ -1424,13 +1478,14 @@ function rapikanJedaHarianSempol(sempolSheet, skipNotify) {
                 rec.pricePerItem,
                 rec.totalPrice,
                 dailyQtyVal,
-                dailyRpVal
+                dailyRpVal,
+                payMethod
             ]);
             notesMatrix.push(rec.noteId || "");
 
-            const rowBg = new Array(8).fill("#FFFFFF");
-            const rowFw = new Array(8).fill("normal");
-            const rowFc = new Array(8).fill("#18181B");
+            const rowBg = new Array(SEMPOL_HEADERS.length).fill("#FFFFFF");
+            const rowFw = new Array(SEMPOL_HEADERS.length).fill("normal");
+            const rowFc = new Array(SEMPOL_HEADERS.length).fill("#18181B");
 
             if (rec.qty >= 1) {
                 rowBg[3] = "#FEF08A";
@@ -1448,6 +1503,14 @@ function rapikanJedaHarianSempol(sempolSheet, skipNotify) {
                 rowFc[7] = "#14532D";
             }
 
+            if (payMethod === "QRIS") {
+                rowBg[8] = "#E0F2FE";
+                rowFw[8] = "bold";
+                rowFc[8] = "#0369A1";
+            } else {
+                rowFc[8] = "#71717A";
+            }
+
             bgRows.push(rowBg);
             fontWeights.push(rowFw);
             fontColors.push(rowFc);
@@ -1456,13 +1519,13 @@ function rapikanJedaHarianSempol(sempolSheet, skipNotify) {
         }
 
         if (g < dateOrder.length - 1) {
-            outRows.push(new Array(8).fill(""));
+            outRows.push(new Array(SEMPOL_HEADERS.length).fill(""));
             notesMatrix.push("");
-            bgRows.push(new Array(8).fill("#DCFCE7"));
-            fontWeights.push(new Array(8).fill("normal"));
-            fontColors.push(new Array(8).fill("#18181B"));
+            bgRows.push(new Array(SEMPOL_HEADERS.length).fill("#DCFCE7"));
+            fontWeights.push(new Array(SEMPOL_HEADERS.length).fill("normal"));
+            fontColors.push(new Array(SEMPOL_HEADERS.length).fill("#18181B"));
             hAligns.push(rowAlign);
-            numFormats.push(new Array(8).fill("@"));
+            numFormats.push(new Array(SEMPOL_HEADERS.length).fill("@"));
         }
     }
 
@@ -1471,11 +1534,11 @@ function rapikanJedaHarianSempol(sempolSheet, skipNotify) {
         try {
             sempolSheet.deleteRows(targetLastRow + 1, lastRow - targetLastRow);
         } catch (e) {
-            sempolSheet.getRange(targetLastRow + 1, 1, lastRow - targetLastRow, 8).clearContent().clearFormat().clearNote();
+            sempolSheet.getRange(targetLastRow + 1, 1, lastRow - targetLastRow, SEMPOL_HEADERS.length).clearContent().clearFormat().clearNote();
         }
     }
 
-    const range = sempolSheet.getRange(2, 1, outRows.length, 8);
+    const range = sempolSheet.getRange(2, 1, outRows.length, SEMPOL_HEADERS.length);
     range.setValues(outRows);
     range.setBackgrounds(bgRows);
     range.setFontWeights(fontWeights);
@@ -1536,6 +1599,7 @@ function simpanKeSheetSempol(rec) {
     }
     const pricePerItem = Number(rec.pricePerItem || SEMPOL_PRICE);
     const sSummary = sanitizeSpreadsheetText(rec.summary || (qty + "x Sempol"));
+    const payMethod = normalizePaymentMethod(rec.paymentMethod || rec.metodeBayar);
 
     let lastSempolDate = "";
     let lastSempolRowIdx = -1;
@@ -1591,7 +1655,7 @@ function simpanKeSheetSempol(rec) {
 
     if (isSameDay) {
         const nextRowIdx = lastSempolRowIdx + 1;
-        const newRowRange = sempolSheet.getRange(nextRowIdx, 1, 1, 8);
+        const newRowRange = sempolSheet.getRange(nextRowIdx, 1, 1, SEMPOL_HEADERS.length);
         newRowRange.setValues([[
             "'" + sDate,
             "'" + sTime,
@@ -1600,7 +1664,8 @@ function simpanKeSheetSempol(rec) {
             pricePerItem,
             totalPrice,
             "",
-            ""
+            "",
+            payMethod
         ]]);
 
         if (sempolId) {
@@ -1608,7 +1673,7 @@ function simpanKeSheetSempol(rec) {
             if (cache) cache.put("SMP_" + sempolId, "1", 21600);
         }
 
-        formatSingleSempolRow(sempolSheet, nextRowIdx, qty, false);
+        formatSingleSempolRow(sempolSheet, nextRowIdx, qty, false, payMethod);
 
         if (firstRowOfTargetDate > 0) {
             sempolSheet.getRange(firstRowOfTargetDate, 7, 1, 2).setValues([[
@@ -1624,7 +1689,7 @@ function simpanKeSheetSempol(rec) {
 
     if (lastSempolDate && (firstRowOfTargetDate > 0 || sDate < lastSempolDate)) {
         const appendIdx = lastRow + 1;
-        sempolSheet.getRange(appendIdx, 1, 1, 8).setValues([[
+        sempolSheet.getRange(appendIdx, 1, 1, SEMPOL_HEADERS.length).setValues([[
             "'" + sDate,
             "'" + sTime,
             sSummary,
@@ -1632,7 +1697,8 @@ function simpanKeSheetSempol(rec) {
             pricePerItem,
             totalPrice,
             "",
-            ""
+            "",
+            payMethod
         ]]);
         if (sempolId) {
             sempolSheet.getRange(appendIdx, 2).setNote(sempolId);
@@ -1653,8 +1719,8 @@ function simpanKeSheetSempol(rec) {
         const hasDivider = (!checkValA && !checkValC && checkBg === "#DCFCE7");
 
         if (!hasDivider) {
-            const divRange = sempolSheet.getRange(candDivIdx, 1, 1, 8);
-            divRange.setValues([new Array(8).fill("")]);
+            const divRange = sempolSheet.getRange(candDivIdx, 1, 1, SEMPOL_HEADERS.length);
+            divRange.setValues([new Array(SEMPOL_HEADERS.length).fill("")]);
             divRange.setBackground("#DCFCE7")
                 .setFontColor("#18181B")
                 .setFontWeight("normal")
@@ -1665,7 +1731,7 @@ function simpanKeSheetSempol(rec) {
         newRowIdx = candDivIdx + 1;
     }
 
-    const newRowRange = sempolSheet.getRange(newRowIdx, 1, 1, 8);
+    const newRowRange = sempolSheet.getRange(newRowIdx, 1, 1, SEMPOL_HEADERS.length);
     newRowRange.setValues([[
         "'" + sDate,
         "'" + sTime,
@@ -1674,7 +1740,8 @@ function simpanKeSheetSempol(rec) {
         pricePerItem,
         totalPrice,
         qty,
-        totalPrice
+        totalPrice,
+        payMethod
     ]]);
 
     if (sempolId) {
@@ -1682,7 +1749,7 @@ function simpanKeSheetSempol(rec) {
         if (cache) cache.put("SMP_" + sempolId, "1", 21600);
     }
 
-    formatSingleSempolRow(sempolSheet, newRowIdx, qty, true);
+    formatSingleSempolRow(sempolSheet, newRowIdx, qty, true, payMethod);
 
     SpreadsheetApp.flush();
     const verifiedNoteNew = sempolId ? String(sempolSheet.getRange(newRowIdx, 2).getNote() || "").trim() : "";
@@ -1711,7 +1778,7 @@ function hapusTransaksiSempol(target) {
             if (isSempolSummaryRow(rawVals[i], dispVals[i])) continue;
             const rowId = (notes[i] && notes[i][0]) ? String(notes[i][0]).trim() : "";
             if (rowId && targetId === rowId) {
-                safeDeleteSingleRow(sempolSheet, i + 2, 8);
+                safeDeleteSingleRow(sempolSheet, i + 2, SEMPOL_HEADERS.length);
                 if (cache) cache.remove("SMP_" + targetId);
                 rapikanJedaHarianSempol(sempolSheet, true);
                 SpreadsheetApp.flush();
@@ -1731,7 +1798,7 @@ function hapusTransaksiSempol(target) {
 
         if (dateMatch && timeMatch && (targetQty === 0 || rQty === targetQty)) {
             const rowId = (notes[i] && notes[i][0]) ? String(notes[i][0]).trim() : "";
-            safeDeleteSingleRow(sempolSheet, i + 2, 8);
+            safeDeleteSingleRow(sempolSheet, i + 2, SEMPOL_HEADERS.length);
             if (cache && rowId) cache.remove("SMP_" + rowId);
             if (cache && targetId) cache.remove("SMP_" + targetId);
             rapikanJedaHarianSempol(sempolSheet, true);
@@ -1747,7 +1814,7 @@ function hapusTransaksiSempol(target) {
         const rQty = Number(String(dispVals[i][3] || "").replace(/\D/g, "")) || 0;
         if ((!targetDate || rDate === targetDate) && (targetQty === 0 || rQty === targetQty)) {
             const rowId = (notes[i] && notes[i][0]) ? String(notes[i][0]).trim() : "";
-            safeDeleteSingleRow(sempolSheet, i + 2, 8);
+            safeDeleteSingleRow(sempolSheet, i + 2, SEMPOL_HEADERS.length);
             if (cache && rowId) cache.remove("SMP_" + rowId);
             if (cache && targetId) cache.remove("SMP_" + targetId);
             rapikanJedaHarianSempol(sempolSheet, true);
@@ -1961,7 +2028,7 @@ function doGet(e) {
         const customerCounts = {};
 
         if (lastOrderRow > 1) {
-            const headerVals = orderSheet.getRange(1, 1, 1, Math.max(lastOrderCol, 16)).getDisplayValues()[0];
+            const headerVals = orderSheet.getRange(1, 1, 1, Math.max(lastOrderCol, ORDER_HEADERS.length)).getDisplayValues()[0];
             let idxNk = -1;
             let idxNb = -1;
             let idxAkg = -1;
@@ -1974,10 +2041,13 @@ function doGet(e) {
             let idxNsp = -1;
             let porsiIdx = -1;
             let priceIdx = -1;
+            let payIdx = -1;
             for (let c = 0; c < headerVals.length; c++) {
                 const h = String(headerVals[c] || "").trim().toLowerCase();
                 if (!h) continue;
-                if (h.includes("nasi") && h.includes("krispy")) {
+                if (h.includes("metode") || h.includes("pembayaran") || h.includes("qris")) {
+                    payIdx = c;
+                } else if (h.includes("nasi") && h.includes("krispy")) {
                     idxNk = c;
                 } else if (h.includes("nasi") && h.includes("bawang")) {
                     idxNb = c;
@@ -2064,7 +2134,8 @@ function doGet(e) {
                     extra_sambel: Number(String(dispOrders[j][idxSmb] || "").replace(/\D/g, "")) || 0,
                     nasi_putih: Number(String(dispOrders[j][idxNsp] || "").replace(/\D/g, "")) || 0,
                     totalPorsi: porsi,
-                    totalPrice: price
+                    totalPrice: price,
+                    paymentMethod: payIdx >= 0 ? normalizePaymentMethod(dispOrders[j][payIdx]) : "TUNAI"
                 });
             }
         }
@@ -2077,7 +2148,16 @@ function doGet(e) {
         const sempolSoldCounts = {};
 
         if (lastSempolRow > 1) {
-            const readSempolCols = Math.max(lastSempolCol, 8);
+            const readSempolCols = Math.max(lastSempolCol, SEMPOL_HEADERS.length);
+            const sempolHeaderVals = sempolSheet.getRange(1, 1, 1, readSempolCols).getDisplayValues()[0];
+            let sempolPayIdx = -1;
+            for (let c = 0; c < sempolHeaderVals.length; c++) {
+                const h = String(sempolHeaderVals[c] || "").trim().toLowerCase();
+                if (h.includes("metode") || h.includes("pembayaran") || h.includes("qris")) {
+                    sempolPayIdx = c;
+                    break;
+                }
+            }
             const rawSempol = sempolSheet.getRange(2, 1, lastSempolRow - 1, readSempolCols).getValues();
             const dispSempol = sempolSheet.getRange(2, 1, lastSempolRow - 1, readSempolCols).getDisplayValues();
             const sempolNotes = sempolSheet.getRange(2, 2, lastSempolRow - 1, 1).getNotes();
@@ -2117,7 +2197,8 @@ function doGet(e) {
                     qty: qty,
                     totalSempol: qty,
                     pricePerItem: SEMPOL_PRICE,
-                    totalPrice: totalPrice
+                    totalPrice: totalPrice,
+                    paymentMethod: sempolPayIdx >= 0 ? normalizePaymentMethod(dispSempol[k][sempolPayIdx]) : "TUNAI"
                 });
             }
         }
