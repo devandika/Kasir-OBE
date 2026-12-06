@@ -998,6 +998,64 @@
       padding-top: 6px;
     }
 
+    /* Initial Render Skeleton Shimmer (Warm Palette) */
+    @keyframes skelShimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    .workspace.is-loading .kpi-value,
+    .workspace.is-loading .kpi-delta-fixed,
+    .workspace.is-loading .kpi-trend-svg,
+    .workspace.is-loading .kpi-bottom-slot,
+    .workspace.is-loading .chart-box,
+    .workspace.is-loading .leaderboard,
+    .workspace.is-loading .price-summary-strip,
+    .workspace.is-loading .table-scroll-box {
+      position: relative;
+      overflow: hidden;
+      border-radius: 10px;
+      color: transparent !important;
+      background: linear-gradient(90deg, #EAE6DF 25%, #F5F2EC 50%, #EAE6DF 75%) !important;
+      background-size: 200% 100% !important;
+      animation: skelShimmer 1.35s ease-in-out infinite;
+    }
+
+    .workspace.is-loading .kpi-card.primary-dark .kpi-value,
+    .workspace.is-loading .kpi-card.primary-dark .kpi-delta-fixed,
+    .workspace.is-loading .kpi-card.primary-dark .kpi-trend-svg,
+    .workspace.is-loading .kpi-card.primary-dark .kpi-bottom-slot {
+      background: linear-gradient(90deg, #27272A 25%, #3F3F46 50%, #27272A 75%) !important;
+      background-size: 200% 100% !important;
+    }
+
+    .workspace.is-loading .kpi-value *,
+    .workspace.is-loading .kpi-trend-svg *,
+    .workspace.is-loading .kpi-bottom-slot *,
+    .workspace.is-loading .chart-box *,
+    .workspace.is-loading .leaderboard *,
+    .workspace.is-loading .price-summary-strip *,
+    .workspace.is-loading .table-scroll-box * {
+      opacity: 0 !important;
+      visibility: hidden;
+    }
+
+    .workspace:not(.is-loading) .kpi-card,
+    .workspace:not(.is-loading) .panel {
+      transition: opacity 180ms var(--ease-out);
+    }
+
+    /* Mobile & Tablet Vertical: Peringkat Menu Terlaris tepat setelah Diagram Donut */
+    @media (max-width: 1023px) {
+      .panel-leaderboard {
+        order: -1;
+      }
+    }
+
+    .mini-switch.two-col .mini-switch-btn {
+      width: 82px;
+    }
+
     /* Responsive Polish: Mobile Portrait (< 640px) - Skala Font Selaras Tab Keuangan/Ayam/Sempol */
     @media (max-width: 639px) {
       html,
@@ -1152,6 +1210,16 @@
         width: 100%;
         display: grid;
         grid-template-columns: repeat(3, 1fr);
+      }
+
+      .mini-switch.two-col {
+        width: auto;
+        display: inline-grid;
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .mini-switch.two-col .mini-switch-btn {
+        width: 72px;
       }
 
       .mini-switch-btn {
@@ -1356,7 +1424,7 @@
     </div>
   </header>
 
-  <main class="workspace">
+  <main class="workspace is-loading" id="dashboardWorkspace">
     <div id="syncAlert" class="sync-alert" role="alert">
       <span id="syncAlertMsg">Gagal mengambil data terbaru dari Google Sheets.</span>
       <button type="button" id="btnRetrySync" class="btn-retry">Coba Lagi</button>
@@ -1365,6 +1433,7 @@
     <section class="filter-toolbar" aria-label="Filter Periode Laporan">
       <div class="period-group" role="tablist" aria-label="Pilihan Periode Cepat">
         <button class="period-btn" role="tab" data-period="today">Hari Ini</button>
+        <button class="period-btn" role="tab" data-period="yesterday">Kemarin</button>
         <button class="period-btn" role="tab" data-period="7d">7 Hari</button>
         <button class="period-btn active" role="tab" data-period="30d">30 Hari</button>
         <button class="period-btn" role="tab" data-period="last_month">Bulan Lalu</button>
@@ -1517,7 +1586,7 @@
         </div>
       </article>
 
-      <article class="panel span-5">
+      <article class="panel span-5 panel-leaderboard">
         <div class="panel-header">
           <h2 class="panel-title">Peringkat Menu Terlaris</h2>
         </div>
@@ -1531,14 +1600,14 @@
       </article>
     </section>
 
-    <!-- Row 5: Stacked 2-Color Jam Ramai (4) | Stacked 2-Color Hari Ramai (4) | Distribusi Belanja (4) -->
+    <!-- Row 5: Jam Ramai Terpisah Ayam/Sempol (4) | Stacked 2-Color Hari Ramai (4) | Distribusi Belanja (4) -->
     <section class="grid-12">
       <article class="panel span-4">
         <div class="panel-header">
           <h2 class="panel-title">Jam Ramai (WIB)</h2>
-          <div class="inline-legend-pair">
-            <span><span class="dot-inline" style="background:var(--accent)"></span>Ayam</span>
-            <span><span class="dot-inline" style="background:var(--sempol)"></span>Sempol</span>
+          <div class="mini-switch two-col" role="tablist" aria-label="Pilih Lini Jam Ramai">
+            <button class="mini-switch-btn active" data-peak-tab="ayam">Ayam</button>
+            <button class="mini-switch-btn" data-peak-tab="sempol">Sempol</button>
           </div>
         </div>
         <div class="chart-box compact" id="peakChartContainer">
@@ -1887,16 +1956,31 @@
       return "";
     }
 
-    // Operating hours: Sesi Pagi (05:00-11:00) & Sesi Sore-Malam (15:00-21:00)
-    const ACTIVE_HOURS = [5, 6, 7, 8, 9, 10, 11, 15, 16, 17, 18, 19, 20, 21];
+    // Jam Ramai Terpisah:
+    // Ayam: 05:00 - 10:00 interval 30 menit (11 slot: 05:00, 05:30, ..., 10:00)
+    // Sempol: 15:00 - 21:00 interval 1 jam (7 slot: 15:00, 16:00, ..., 21:00)
+    const AYAM_PEAK_SLOTS = ["05:00", "05:30", "06:00", "06:30", "07:00", "07:30", "08:00", "08:30", "09:00", "09:30", "10:00"];
+    const SEMPOL_PEAK_HOURS = [15, 16, 17, 18, 19, 20, 21];
 
-    function extractHourSlot(timeStr) {
+    function extractAyamPeakSlot(timeStr) {
+      const s = String(timeStr || "").replace(/^'+/, "").trim();
+      const m = s.match(/(\d{1,2})[:.](\d{2})/);
+      if (!m) return -1;
+      const h = parseInt(m[1], 10);
+      const min = parseInt(m[2], 10);
+      if (isNaN(h) || isNaN(min)) return -1;
+      if (h < 5 || h > 10) return -1;
+      if (h === 10 && min >= 30) return -1;
+      return (h - 5) * 2 + (min >= 30 ? 1 : 0);
+    }
+
+    function extractSempolPeakSlot(timeStr) {
       const s = String(timeStr || "").replace(/^'+/, "").trim();
       const m = s.match(/(\d{1,2})[:.](\d{2})/);
       if (!m) return -1;
       const h = parseInt(m[1], 10);
       if (isNaN(h)) return -1;
-      return ACTIVE_HOURS.indexOf(h);
+      return SEMPOL_PEAK_HOURS.indexOf(h);
     }
 
     function parseWeightAndUnit(weightStr, descStr) {
@@ -2046,8 +2130,8 @@
               extra_sambel: 0,
               nasi_putih: 0
             },
-            hoursAyam: Array(ACTIVE_HOURS.length).fill(0),
-            hoursSempol: Array(ACTIVE_HOURS.length).fill(0)
+            hoursAyam: Array(AYAM_PEAK_SLOTS.length).fill(0),
+            hoursSempol: Array(SEMPOL_PEAK_HOURS.length).fill(0)
           });
         }
         return dayMap.get(iso);
@@ -2096,7 +2180,7 @@
         const menuSum = mNk + mNb + mAkg + mAbg + mAku + mAbu;
         day.ayamPorsi += menuSum > 0 ? menuSum : porsi;
 
-        const hSlot = extractHourSlot(o.time);
+        const hSlot = extractAyamPeakSlot(o.time);
         if (hSlot >= 0) day.hoursAyam[hSlot] += 1;
       });
 
@@ -2117,7 +2201,7 @@
         day.sempolSticks += qty;
         day.sempolRev += price;
 
-        const hSlot = extractHourSlot(s.time);
+        const hSlot = extractSempolPeakSlot(s.time);
         if (hSlot >= 0) day.hoursSempol[hSlot] += 1;
       });
 
@@ -2174,6 +2258,7 @@
       startDate: "",
       endDate: "",
       trendMode: "customers",
+      peakTab: "ayam",
       selectedCommodity: "",
       lbTab: "main",
       materialQuery: "",
@@ -2197,6 +2282,10 @@
 
       if (period === "today") {
         start = new Date(today);
+      } else if (period === "yesterday") {
+        start = new Date(today);
+        start.setDate(start.getDate() - 1);
+        end.setDate(end.getDate() - 1);
       } else if (period === "7d") {
         start.setDate(end.getDate() - 6);
       } else if (period === "30d") {
@@ -3082,7 +3171,7 @@
       }).join("");
     }
 
-    // Stacked 2-Color Bar: Jam Ramai (Ayam vs Sempol)
+    // Jam Ramai Terpisah: Ayam (05:00-10:00 interval 30 mnt) vs Sempol (15:00-21:00 interval 1 jam)
     function renderPeakHours(sales) {
       const container = document.getElementById("peakChartContainer");
       if (charts.peakHour) {
@@ -3090,18 +3179,21 @@
         charts.peakHour = null;
       }
 
-      const hourLabels = ACTIVE_HOURS.map((h) => String(h).padStart(2, "0"));
-      const ayamSums = Array(ACTIVE_HOURS.length).fill(0);
-      const sempolSums = Array(ACTIVE_HOURS.length).fill(0);
+      const isAyam = state.peakTab !== "sempol";
+      const labels = isAyam ? AYAM_PEAK_SLOTS : SEMPOL_PEAK_HOURS.map((h) => `${String(h).padStart(2, "0")}:00`);
+      const sums = Array(labels.length).fill(0);
 
       sales.forEach((d) => {
-        d.hoursAyam.forEach((v, i) => { ayamSums[i] += v; });
-        d.hoursSempol.forEach((v, i) => { sempolSums[i] += v; });
+        const arr = isAyam ? d.hoursAyam : d.hoursSempol;
+        if (Array.isArray(arr)) {
+          arr.forEach((v, i) => {
+            if (i < sums.length) sums[i] += v;
+          });
+        }
       });
 
-      const totals = ayamSums.map((v, i) => v + sempolSums[i]);
-      if (Math.max(...totals, 0) === 0) {
-        container.innerHTML = `<div class="empty-state"><strong>Data jam kosong</strong></div>`;
+      if (Math.max(...sums, 0) === 0) {
+        container.innerHTML = `<div class="empty-state"><strong>Belum ada data jam ${isAyam ? "Ayam (05:00-10:00)" : "Sempol (15:00-21:00)"}</strong></div>`;
         return;
       }
 
@@ -3113,21 +3205,14 @@
         type: "bar",
         plugins: [peakSegmentOutlinePlugin],
         data: {
-          labels: hourLabels.map((h) => `${h}:00`),
+          labels,
           datasets: [
             {
-              label: "Ayam",
-              data: ayamSums,
-              backgroundColor: "#C2410C",
-              borderRadius: { bottomLeft: 4, bottomRight: 4 },
-              maxBarThickness: 24
-            },
-            {
-              label: "Sempol",
-              data: sempolSums,
-              backgroundColor: "#0369A1",
-              borderRadius: { topLeft: 5, topRight: 5 },
-              maxBarThickness: 24
+              label: isAyam ? "Ayam" : "Sempol",
+              data: sums,
+              backgroundColor: isAyam ? "#C2410C" : "#0369A1",
+              borderRadius: 6,
+              maxBarThickness: isAyam ? 22 : 30
             }
           ]
         },
@@ -3144,19 +3229,37 @@
               cornerRadius: 8,
               titleFont: { size: 14, weight: "700" },
               bodyFont: { size: 13.5 },
-              footerFont: { size: 13.5, weight: "700" },
               callbacks: {
-                label: (c) => ` ${c.dataset.label}: ${fmtNum(c.raw)} org`,
-                footer: (items) => {
-                  const sum = items.reduce((s, it) => s + (Number(it.raw) || 0), 0);
-                  return `Total: ${fmtNum(sum)} org`;
-                }
+                title: (items) => {
+                  const lbl = items[0].label;
+                  if (isAyam) {
+                    const [hh, mm] = lbl.split(":").map(Number);
+                    const endMin = mm === 0 ? "29" : "59";
+                    return `${lbl} - ${String(hh).padStart(2, "0")}:${endMin} WIB`;
+                  }
+                  const hh = lbl.split(":")[0];
+                  return `${lbl} - ${hh}:59 WIB`;
+                },
+                label: (c) => ` ${c.dataset.label}: ${fmtNum(c.raw)} pelanggan`
               }
             }
           },
           scales: {
-            x: { stacked: true, grid: { display: false }, ticks: { color: "#52525B", font: { size: 12.5, weight: "600" } } },
-            y: { stacked: true, border: { display: false }, grid: { color: "#EAE6DF" }, ticks: { color: "#52525B", font: { size: 13, weight: "600" }, maxTicksLimit: 5 } }
+            x: {
+              grid: { display: false },
+              ticks: {
+                color: "#52525B",
+                font: { size: isAyam ? 11.5 : 12.5, weight: "600" },
+                maxRotation: 0,
+                autoSkip: false
+              }
+            },
+            y: {
+              beginAtZero: true,
+              border: { display: false },
+              grid: { color: "#EAE6DF" },
+              ticks: { color: "#52525B", font: { size: 13, weight: "600" }, maxTicksLimit: 5 }
+            }
           }
         }
       });
@@ -3397,6 +3500,11 @@
       if (el) el.classList.toggle("show", Boolean(show));
     }
 
+    function finishInitialSkeleton() {
+      const ws = document.getElementById("dashboardWorkspace");
+      if (ws) ws.classList.remove("is-loading");
+    }
+
     function hydrateFromCache() {
       try {
         const rawStr = localStorage.getItem(CACHE_KEY);
@@ -3405,6 +3513,7 @@
         if (!parsed || !parsed.raw) return false;
         DATASET = buildDatasetFromSheets(parsed.raw);
         renderAll();
+        finishInitialSkeleton();
         return parsed.syncedAt || true;
       } catch (e) {
         return false;
@@ -3439,9 +3548,11 @@
         } else {
           renderAll();
         }
+        finishInitialSkeleton();
         setSyncStatus("live", nowStr ? `Terhubung · Sinkron ${nowStr} WIB` : "Terhubung · Data Terbaru");
       } catch (err) {
         const hasData = DATASET.dailySales.length > 0 || DATASET.materialLogs.length > 0;
+        finishInitialSkeleton();
         setSyncStatus("error", hasData ? "Offline · Menampilkan cache terakhir" : "Gagal terhubung ke Google Sheets");
         showSyncAlert(true, `Gagal mengambil data terbaru (${err.message || "periksa koneksi internet"}).`);
       } finally {
@@ -3473,14 +3584,24 @@
     document.getElementById("dateStart").addEventListener("change", onManualDateChange);
     document.getElementById("dateEnd").addEventListener("change", onManualDateChange);
 
-    document.querySelectorAll(".mini-switch-btn").forEach((btn) => {
+    document.querySelectorAll("[data-trend-mode]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll(".mini-switch-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll("[data-trend-mode]").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         state.trendMode = btn.dataset.trendMode;
         const sales = filterRange(DATASET.dailySales, state.startDate, state.endDate);
         const logs = filterRange(DATASET.materialLogs, state.startDate, state.endDate);
         renderCustomerTrend(sales, logs);
+      });
+    });
+
+    document.querySelectorAll("[data-peak-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-peak-tab]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.peakTab = btn.dataset.peakTab;
+        const sales = filterRange(DATASET.dailySales, state.startDate, state.endDate);
+        renderPeakHours(sales);
       });
     });
 
@@ -3506,10 +3627,22 @@
       renderExpenseTable(logs);
     });
 
-    // Boot: Set default 30-day WIB range, hydrate cache immediately, then fetch live Google Sheets data
-    setPeriod("30d");
-    hydrateFromCache();
-    fetchLiveData();
+    // Boot: Show skeleton first paint, then hydrate cache on next frame & fetch live Google Sheets data
+    const initRange = computePeriodRange("30d");
+    state.startDate = initRange.start;
+    state.endDate = initRange.end;
+    document.getElementById("dateStart").value = initRange.start;
+    document.getElementById("dateEnd").value = initRange.end;
+
+    requestAnimationFrame(() => {
+      const hasCache = hydrateFromCache();
+      if (!hasCache) {
+        // Tetap tampilkan skeleton selama fetch pertama berlangsung
+        fetchLiveData();
+      } else {
+        fetchLiveData();
+      }
+    });
   </script>
 </body>
 
