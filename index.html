@@ -2342,12 +2342,88 @@
       cursor: pointer;
       width: 100%;
     }
+    /* Initial App Open Skeleton Shimmer (Setelah 1 Detik Logo Splash) */
+    @keyframes appSkelShimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    .app-frame.is-boot-loading #pulseNetValue,
+    .app-frame.is-boot-loading .pulse-sub {
+      color: transparent !important;
+      border-radius: 7px;
+      background: linear-gradient(90deg, #27272A 25%, #3F3F46 50%, #27272A 75%) !important;
+      background-size: 200% 100% !important;
+      animation: appSkelShimmer 1.3s ease-in-out infinite;
+      min-width: 110px;
+      user-select: none;
+    }
+
+    .app-frame.is-boot-loading .pulse-sub {
+      min-width: 78px;
+      min-height: 15px;
+    }
+
+    .boot-skel-wrap {
+      display: none;
+      flex: 1;
+      padding: 8px 12px 16px;
+      flex-direction: column;
+      gap: 10px;
+      overflow: hidden;
+    }
+
+    .app-frame.is-boot-loading .boot-skel-wrap {
+      display: flex;
+    }
+
+    .app-frame.is-boot-loading #viewKeuangan {
+      display: none !important;
+    }
+
+    .boot-skel-card {
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .boot-skel-col {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex: 1;
+    }
+
+    .boot-skel-bar {
+      height: 14px;
+      border-radius: 6px;
+      background: linear-gradient(90deg, #EAE6DF 25%, #F5F2EC 50%, #EAE6DF 75%);
+      background-size: 200% 100%;
+      animation: appSkelShimmer 1.3s ease-in-out infinite;
+    }
+
+    .boot-skel-bar.w60 { width: 62%; height: 15px; }
+    .boot-skel-bar.w35 { width: 36%; height: 11px; }
+    .boot-skel-bar.amt { width: 82px; height: 18px; flex-shrink: 0; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .app-frame.is-boot-loading #pulseNetValue,
+      .app-frame.is-boot-loading .pulse-sub,
+      .boot-skel-bar {
+        animation: none !important;
+      }
+    }
   </style>
 </head>
 
 <body>
 
-  <div class="app-frame" role="application" aria-label="Aplikasi Kasir OBE">
+  <div class="app-frame is-boot-loading" id="appFrame" role="application" aria-label="Aplikasi Kasir OBE">
 
     <div id="toastBox" class="toast-box hidden" role="status" aria-live="polite"></div>
 
@@ -2422,6 +2498,25 @@
         <span id="pulseOutValue" class="pill-out">-Rp 0</span>
       </div>
     </section>
+
+    <div id="bootSkeletonList" class="boot-skel-wrap" aria-hidden="true">
+      <div class="boot-skel-card">
+        <div class="boot-skel-col"><div class="boot-skel-bar w60"></div><div class="boot-skel-bar w35"></div></div>
+        <div class="boot-skel-bar amt"></div>
+      </div>
+      <div class="boot-skel-card">
+        <div class="boot-skel-col"><div class="boot-skel-bar w60"></div><div class="boot-skel-bar w35"></div></div>
+        <div class="boot-skel-bar amt"></div>
+      </div>
+      <div class="boot-skel-card">
+        <div class="boot-skel-col"><div class="boot-skel-bar w60"></div><div class="boot-skel-bar w35"></div></div>
+        <div class="boot-skel-bar amt"></div>
+      </div>
+      <div class="boot-skel-card">
+        <div class="boot-skel-col"><div class="boot-skel-bar w60"></div><div class="boot-skel-bar w35"></div></div>
+        <div class="boot-skel-bar amt"></div>
+      </div>
+    </div>
 
     <main id="viewKeuangan" class="stream-area">
       <div id="emptyState" class="empty-card">
@@ -4199,6 +4294,7 @@
         if (!silent) showToast("Gagal menarik data dari Spreadsheet, periksa koneksi internet");
       } finally {
         if (btnSync) btnSync.classList.remove("spinning");
+        finishInitialAppBoot();
       }
     }
 
@@ -6156,6 +6252,14 @@
       }
     });
 
+    let initialAppBootDone = false;
+    function finishInitialAppBoot() {
+      if (initialAppBootDone) return;
+      initialAppBootDone = true;
+      const frame = document.getElementById("appFrame");
+      if (frame) frame.classList.remove("is-boot-loading");
+    }
+
     syncMenuPriceLabels();
     renderQuickChips();
     updateCustomerCounterUI();
@@ -6163,6 +6267,12 @@
     updateDraftUI();
     updateSempolStatsUI();
     updateSempolDraftUI();
+    if (!navigator.onLine) {
+      setTimeout(finishInitialAppBoot, 200);
+    } else {
+      // Batas aman maksimal 4.5 detik agar kasir tidak pernah tertahan jika sinyal sangat lambat
+      setTimeout(finishInitialAppBoot, 4500);
+    }
     syncFromSheets(true);
     setupRealtimeChangeListener();
   </script>
