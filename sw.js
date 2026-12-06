@@ -1,4 +1,4 @@
-const CACHE_NAME = "kasir-obe-v53";
+const CACHE_NAME = "kasir-obe-v54";
 const CORE_ASSETS = [
   "./",
   "./index.html",

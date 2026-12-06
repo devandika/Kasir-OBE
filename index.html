@@ -3804,6 +3804,57 @@
       }
     }
 
+    function playQrisToggle(isActive) {
+      try {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        if (isActive) {
+          // Chime digital 2 nada naik (C6 -> E6) saat QRIS aktif
+          const notes = [
+            { freq: 1046.5, start: 0, dur: 0.095, vol: 0.28 },
+            { freq: 1318.5, start: 0.065, dur: 0.14, vol: 0.32 }
+          ];
+          notes.forEach(n => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(n.freq, now + n.start);
+            gain.gain.setValueAtTime(0.001, now + n.start);
+            gain.gain.linearRampToValueAtTime(n.vol, now + n.start + 0.012);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + n.start + n.dur);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + n.start);
+            osc.stop(now + n.start + n.dur + 0.01);
+          });
+        } else {
+          // Nada lembut turun (E6 -> A5) saat QRIS dimatikan kembali ke Tunai
+          const notes = [
+            { freq: 1174.7, start: 0, dur: 0.07, vol: 0.18 },
+            { freq: 880, start: 0.05, dur: 0.095, vol: 0.16 }
+          ];
+          notes.forEach(n => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(n.freq, now + n.start);
+            gain.gain.setValueAtTime(n.vol, now + n.start);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + n.start + n.dur);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + n.start);
+            osc.stop(now + n.start + n.dur + 0.01);
+          });
+        }
+      } catch (e) { }
+
+      if ("vibrate" in navigator) {
+        try { navigator.vibrate(isActive ? [20, 35, 25] : 18); } catch (e) { }
+      }
+    }
+
     function parsePriceAndWeight(rawText) {
       let text = rawText.trim();
 
@@ -5342,7 +5393,7 @@
     function toggleOrderQris() {
       currentOrderIsQris = !currentOrderIsQris;
       syncOrderQrisUI();
-      playTing();
+      playQrisToggle(currentOrderIsQris);
     }
 
     function openBigOrderView() {
@@ -5687,7 +5738,7 @@
       if ((Number(currentSempolQty) || 0) <= 0) return;
       currentSempolIsQris = !currentSempolIsQris;
       syncSempolQrisUI();
-      playTing();
+      playQrisToggle(currentSempolIsQris);
     }
 
     function getPersistentPendingSempolDeletes() {
