@@ -1960,9 +1960,9 @@
 
     // Jam Ramai Terpisah:
     // Ayam: 05:00 - 10:00 interval 30 menit (11 slot: 05:00, 05:30, ..., 10:00)
-    // Sempol: 15:00 - 21:00 interval 1 jam (7 slot: 15:00, 16:00, ..., 21:00)
+    // Sempol: 05:00 - 10:00 & 15:00 - 21:00 interval 1 jam (13 slot)
     const AYAM_PEAK_SLOTS = ["05:00", "05:30", "06:00", "06:30", "07:00", "07:30", "08:00", "08:30", "09:00", "09:30", "10:00"];
-    const SEMPOL_PEAK_HOURS = [15, 16, 17, 18, 19, 20, 21];
+    const SEMPOL_PEAK_HOURS = [5, 6, 7, 8, 9, 10, 15, 16, 17, 18, 19, 20, 21];
 
     function extractAyamPeakSlot(timeStr) {
       const s = String(timeStr || "").replace(/^'+/, "").trim();
@@ -3226,7 +3226,7 @@
       }).join("");
     }
 
-    // Jam Ramai Terpisah: Ayam (05:00-10:00 interval 30 mnt) vs Sempol (15:00-21:00 interval 1 jam)
+    // Jam Ramai Terpisah: Ayam (05:00-10:00 interval 30 mnt) vs Sempol (05:00-10:00 & 15:00-21:00 interval 1 jam)
     function renderPeakHours(sales) {
       const container = document.getElementById("peakChartContainer");
       if (charts.peakHour) {
@@ -3248,7 +3248,7 @@
       });
 
       if (Math.max(...sums, 0) === 0) {
-        container.innerHTML = `<div class="empty-state"><strong>Belum ada data jam ${isAyam ? "Ayam (05:00-10:00)" : "Sempol (15:00-21:00)"}</strong></div>`;
+        container.innerHTML = `<div class="empty-state"><strong>Belum ada data jam ${isAyam ? "Ayam (05:00-10:00)" : "Sempol (05:00-10:00 & 15:00-21:00)"}</strong></div>`;
         return;
       }
 
@@ -3267,7 +3267,7 @@
               data: sums,
               backgroundColor: isAyam ? "#C2410C" : "#0369A1",
               borderRadius: 6,
-              maxBarThickness: isAyam ? 22 : 30
+              maxBarThickness: 22
             }
           ]
         },
