@@ -1501,7 +1501,9 @@
           <div class="kpi-value expense" id="kpiExpense">Rp 0</div>
           <div class="kpi-trend-svg" id="trendExpSlot" aria-hidden="true"></div>
         </div>
-        <div class="kpi-bottom-slot"></div>
+        <div class="kpi-bottom-slot">
+          <div id="kpiNonMaterialNote" style="font-size:12px; font-weight:600; color:var(--text-secondary); font-variant-numeric:tabular-nums;"></div>
+        </div>
       </article>
 
       <article class="kpi-card">
@@ -2205,7 +2207,30 @@
         if (hSlot >= 0) day.hoursSempol[hSlot] += 1;
       });
 
+      function classifyLogCategory(it) {
+        if (!it) return "BAHAN_BAKU";
+        const type = String(it.type || "KELUAR").trim().toUpperCase();
+        if (type === "MASUK") return "MASUK";
+        const desc = String(it.desc || "").trim();
+        const weight = String(it.weight || "").trim();
+        const combined = (desc + " " + weight).toLowerCase();
+
+        if (/\b(laba\s*ditahan|sisihkan|tabung|tabungan|setor\s*laba|tarik\s*laba|simpan\s*laba)\b/i.test(combined)) {
+          return "LABA_DITAHAN";
+        }
+
+        if (
+          /^nb(\b|[^a-z0-9])/i.test(desc) ||
+          /\b(disc|diskon|potongan|kuota|pulsa|preman|sarapan|makan\s*karyawan|sisa\s*ayam|sisa\s*sempol|parkir|listrik|wifi|sewa|gaji|kasbon)\b/i.test(combined)
+        ) {
+          return "NON_BAHAN";
+        }
+
+        return "BAHAN_BAKU";
+      }
+
       // 3. Process Sheet "Log_Transaksi" (items)
+      const nonMaterialLogs = [];
       const items = Array.isArray(raw && raw.items) ? raw.items : [];
       items.forEach((it) => {
         if (!it) return;
@@ -2220,6 +2245,21 @@
         const day = ensureDay(iso);
         if (type === "MASUK") {
           day.manualIncome += amount;
+          return;
+        }
+
+        const category = classifyLogCategory(it);
+        if (category === "LABA_DITAHAN") {
+          return;
+        }
+
+        if (category === "NON_BAHAN") {
+          nonMaterialLogs.push({
+            date: iso,
+            desc: String(it.desc || "").trim(),
+            weight: String(it.weight || "").trim(),
+            amount
+          });
           return;
         }
 
@@ -2249,7 +2289,8 @@
         .sort((a, b) => a.date.localeCompare(b.date));
 
       materialLogs.sort((a, b) => a.date.localeCompare(b.date));
-      return { dailySales, materialLogs };
+      nonMaterialLogs.sort((a, b) => a.date.localeCompare(b.date));
+      return { dailySales, materialLogs, nonMaterialLogs };
     }
 
     // ---------- App State ----------
@@ -2392,13 +2433,16 @@
     function renderAll() {
       const sales = filterRange(DATASET.dailySales, state.startDate, state.endDate);
       const logs = filterRange(DATASET.materialLogs, state.startDate, state.endDate);
+      const nonMatLogs = filterRange(DATASET.nonMaterialLogs || [], state.startDate, state.endDate);
+      const allExpenseLogs = [...logs, ...nonMatLogs];
 
       const prevRange = getPreviousRange(state.startDate, state.endDate);
       const prevSales = filterRange(DATASET.dailySales, prevRange.start, prevRange.end);
       const prevLogs = filterRange(DATASET.materialLogs, prevRange.start, prevRange.end);
+      const prevNonMatLogs = filterRange(DATASET.nonMaterialLogs || [], prevRange.start, prevRange.end);
 
-      renderKpis(sales, logs, prevSales, prevLogs);
-      renderCustomerTrend(sales, logs);
+      renderKpis(sales, logs, nonMatLogs, prevSales, prevLogs, prevNonMatLogs);
+      renderCustomerTrend(sales, allExpenseLogs);
       renderAyamDonut(sales);
       renderCommoditySelectorAndChart(logs);
       renderLeaderboard(sales);
@@ -2408,28 +2452,32 @@
       renderExpenseTable(logs);
     }
 
-    function renderKpis(sales, logs, prevSales, prevLogs) {
+    function renderKpis(sales, logs, nonMatLogs, prevSales, prevLogs, prevNonMatLogs) {
       const ayamRev = sales.reduce((s, d) => s + d.ayamRev, 0);
       const sempolRev = sales.reduce((s, d) => s + d.sempolRev, 0);
       const manualInc = sales.reduce((s, d) => s + (d.manualIncome || 0), 0);
       const totalRev = ayamRev + sempolRev + manualInc;
       const posRev = ayamRev + sempolRev;
-      const totalExp = logs.reduce((s, l) => s + l.amount, 0);
+      const totalMatExp = logs.reduce((s, l) => s + l.amount, 0);
+      const totalNonMatExp = (nonMatLogs || []).reduce((s, l) => s + l.amount, 0);
+      const totalExp = totalMatExp + totalNonMatExp;
       const net = totalRev - totalExp;
-      const costRatio = totalRev > 0 ? (totalExp / totalRev) * 100 : 0;
+      const costRatio = totalRev > 0 ? (totalMatExp / totalRev) * 100 : 0;
 
       const ayamCust = sales.reduce((s, d) => s + d.ayamCustomers, 0);
       const sempolCust = sales.reduce((s, d) => s + d.sempolCustomers, 0);
       const totalCust = ayamCust + sempolCust;
 
       const prevRev = prevSales.reduce((s, d) => s + d.totalRev, 0);
-      const prevExp = prevLogs.reduce((s, l) => s + l.amount, 0);
+      const prevMatExp = prevLogs.reduce((s, l) => s + l.amount, 0);
+      const prevNonMatExp = (prevNonMatLogs || []).reduce((s, l) => s + l.amount, 0);
+      const prevExp = prevMatExp + prevNonMatExp;
       const prevNet = prevRev - prevExp;
       const prevCust = prevSales.reduce((s, d) => s + d.totalCustomers, 0);
 
       let netDelta = calcDeltaPct(net, prevNet);
       let revDelta = calcDeltaPct(totalRev, prevRev);
-      let expDelta = calcDeltaPct(totalExp, prevExp);
+      let expDelta = calcDeltaPct(totalMatExp, prevMatExp);
       let custDelta = calcDeltaPct(totalCust, prevCust);
       let isInternalSplitCompare = false;
 
@@ -2443,8 +2491,11 @@
 
         const firstRev = firstHalfSales.reduce((s, d) => s + d.totalRev, 0);
         const secondRev = secondHalfSales.reduce((s, d) => s + d.totalRev, 0);
-        const firstExp = logs.filter((l) => l.date < splitDate).reduce((s, l) => s + l.amount, 0);
-        const secondExp = logs.filter((l) => l.date >= splitDate).reduce((s, l) => s + l.amount, 0);
+        const allExp = [...logs, ...(nonMatLogs || [])];
+        const firstExp = allExp.filter((l) => l.date < splitDate).reduce((s, l) => s + l.amount, 0);
+        const secondExp = allExp.filter((l) => l.date >= splitDate).reduce((s, l) => s + l.amount, 0);
+        const firstMatExp = logs.filter((l) => l.date < splitDate).reduce((s, l) => s + l.amount, 0);
+        const secondMatExp = logs.filter((l) => l.date >= splitDate).reduce((s, l) => s + l.amount, 0);
         const firstNet = firstRev - firstExp;
         const secondNet = secondRev - secondExp;
         const firstCust = firstHalfSales.reduce((s, d) => s + d.totalCustomers, 0);
@@ -2452,7 +2503,7 @@
 
         if (netDelta === null) netDelta = calcDeltaPct(secondNet, firstNet);
         if (revDelta === null) revDelta = calcDeltaPct(secondRev, firstRev);
-        if (expDelta === null) expDelta = calcDeltaPct(secondExp, firstExp);
+        if (expDelta === null) expDelta = calcDeltaPct(secondMatExp, firstMatExp);
         if (custDelta === null) custDelta = calcDeltaPct(secondCust, firstCust);
         isInternalSplitCompare = true;
       }
@@ -2498,9 +2549,13 @@
       document.getElementById("lblRevAyam").textContent = `Ayam ${ayamRevPct}%`;
       document.getElementById("lblRevSempol").textContent = `Sempol ${sempolRevPct}%`;
 
-      // KPI 3: Total Belanja + Top-Right Omzet Badge + 2-State Slanted Trend SVG
-      document.getElementById("kpiExpense").textContent = fmtRp(totalExp);
+      // KPI 3: Total Belanja Bahan + Top-Right Omzet Badge + 2-State Slanted Trend SVG
+      document.getElementById("kpiExpense").textContent = fmtRp(totalMatExp);
       document.getElementById("kpiCostRatio").textContent = `${fmtDec(costRatio)}% omzet`;
+      const nonMatNoteEl = document.getElementById("kpiNonMaterialNote");
+      if (nonMatNoteEl) {
+        nonMatNoteEl.textContent = totalNonMatExp > 0 ? `Non-bahan (NB/dll): ${fmtRp(totalNonMatExp)}` : "";
+      }
       const expDir = (expDelta !== null && expDelta < 0) ? "up" : "down";
       document.getElementById("trendExpSlot").innerHTML = buildTrendSvg(expDir, false);
 

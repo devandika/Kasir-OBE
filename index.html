@@ -543,9 +543,36 @@
       border-radius: 16px;
       padding: 10px 14px;
       display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .pulse-top {
+      display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 10px;
+    }
+
+    .pulse-split {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 11px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: #D4D4D8;
+    }
+
+    .pulse-split-qris {
+      color: #7DD3FC;
+    }
+
+    .pulse-split-simpan {
+      color: #C4B5FD;
     }
 
     .pulse-card.hidden {
@@ -695,6 +722,27 @@
     .tx-icon.keluar {
       background: var(--exp-bg);
       color: var(--exp-text);
+    }
+
+    .tx-icon.simpan {
+      background: #EDE9FE;
+      color: #5B21B6;
+      font-size: 9.5px;
+      letter-spacing: -0.02em;
+    }
+
+    .tx-price.simpan {
+      color: #5B21B6;
+    }
+
+    .badge-nb {
+      font-size: 10px;
+      font-weight: 800;
+      background: #FEF3C7;
+      color: #92400E;
+      padding: 1px 6px;
+      border-radius: 6px;
+      flex-shrink: 0;
     }
 
     .tx-info {
@@ -2850,13 +2898,19 @@
          BAGIAN A: TAB KEUANGAN
          ======================================================= -->
     <section id="pulseCard" class="pulse-card" aria-label="Ringkasan Kas Tanggal Ini">
-      <div class="pulse-main">
-        <span id="pulseDateLabel" class="pulse-label">Kas Bersih Tanggal Ini</span>
-        <div id="pulseNetValue" class="pulse-net">Rp 0</div>
+      <div class="pulse-top">
+        <div class="pulse-main">
+          <span id="pulseDateLabel" class="pulse-label">Kas Bersih Tanggal Ini</span>
+          <div id="pulseNetValue" class="pulse-net">Rp 0</div>
+        </div>
+        <div class="pulse-pills">
+          <span id="pulseInValue" class="pill-in">+Rp 0</span>
+          <span id="pulseOutValue" class="pill-out">-Rp 0</span>
+        </div>
       </div>
-      <div class="pulse-pills">
-        <span id="pulseInValue" class="pill-in">+Rp 0</span>
-        <span id="pulseOutValue" class="pill-out">-Rp 0</span>
+      <div class="pulse-split" id="pulseSplitRow">
+        <span id="pulseCashLaci">Tunai Laci: Rp 0</span>
+        <span id="pulseQrisSplit" class="pulse-split-qris">QRIS: Rp 0</span>
       </div>
     </section>
 
@@ -2894,7 +2948,7 @@
           <circle cx="12" cy="13" r="4"></circle>
         </svg>
       </button>
-      <input type="text" id="chatInput" class="input-chat" placeholder="Contoh: beli ayam 8kg 240rb / rekap..."
+      <input type="text" id="chatInput" class="input-chat" placeholder="Catat belanja, rekap, atau qris..."
         autocomplete="off" />
       <button type="submit" class="btn-send" aria-label="Kirim Catatan">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
@@ -4306,7 +4360,18 @@
 
         const manualMasuk = validTx.filter(t => t.type === "MASUK").reduce((a, b) => a + (Number(b.amount) || 0), 0);
         const totalMasuk = totalOmzetPesanan + totalOmzetSempol + manualMasuk; // Pemasukan Riil = Omzet Ayam + Omzet Sempol + Input Masuk Manual
-        const keluar = validTx.filter(t => t.type === "KELUAR").reduce((a, b) => a + (Number(b.amount) || 0), 0);
+        let keluar = 0;
+        let labaDitahan = 0;
+        validTx.forEach(t => {
+          if (t.type !== "KELUAR") return;
+          const cat = classifyLogCategory(t);
+          const amt = Number(t.amount) || 0;
+          if (cat === "LABA_DITAHAN") {
+            labaDitahan += amt;
+          } else {
+            keluar += amt;
+          }
+        });
 
         let qrisMasuk = 0;
         let qrisCount = 0;
@@ -4323,7 +4388,7 @@
           qrisCount += 1;
         });
         const tunaiMasuk = totalMasuk - qrisMasuk;
-        const kasTunaiLaci = tunaiMasuk - keluar;
+        const kasTunaiLaci = tunaiMasuk - keluar - labaDitahan;
 
         rekapBubbles.push({
           date: datePicker.value,
@@ -4336,6 +4401,7 @@
           totalTusukSempol,
           manualMasuk,
           keluar,
+          labaDitahan,
           bersih: totalMasuk - keluar,
           qrisMasuk,
           qrisCount,
@@ -4395,6 +4461,28 @@
       });
     }
 
+    function classifyLogCategory(item) {
+      if (!item) return "BAHAN_BAKU";
+      const type = String(item.type || "KELUAR").trim().toUpperCase();
+      if (type === "MASUK") return "MASUK";
+      const desc = String(item.desc || "").trim();
+      const weight = String(item.weight || "").trim();
+      const combined = (desc + " " + weight).toLowerCase();
+
+      if (/\b(laba\s*ditahan|sisihkan|tabung|tabungan|setor\s*laba|tarik\s*laba|simpan\s*laba)\b/i.test(combined)) {
+        return "LABA_DITAHAN";
+      }
+
+      if (
+        /^nb(\b|[^a-z0-9])/i.test(desc) ||
+        /\b(disc|diskon|potongan|kuota|pulsa|preman|sarapan|makan\s*karyawan|sisa\s*ayam|sisa\s*sempol|parkir|listrik|wifi|sewa|gaji|kasbon)\b/i.test(combined)
+      ) {
+        return "NON_BAHAN";
+      }
+
+      return "BAHAN_BAKU";
+    }
+
     let lastRenderedTxSignature = null;
 
     function renderUI(options = {}) {
@@ -4412,21 +4500,51 @@
 
       const dayRekaps = rekapBubbles.filter(r => isSameDate(r.date, activeDate));
 
-      const dayOrders = ordersHistory.filter(o => isSameDate(o.date, activeDate) && !isOrderSummary(o));
-      const dayOrderIncome = dayOrders.reduce((sum, o) => {
+      const dayOrders = ordersHistory.filter(o => o && !o._cancelledByUser && isSameDate(o.date, activeDate) && !isOrderSummary(o));
+      let dayOrderIncome = 0;
+      let dayOrderQris = 0;
+      dayOrders.forEach(o => {
         let val = Number(o.totalPrice) || 0;
         if (val === 0 && Number(o.totalPorsi) > 1000) {
           val = Number(o.totalPorsi);
         }
-        return sum + val;
-      }, 0);
+        dayOrderIncome += val;
+        if (normalizePaymentMethod(o.paymentMethod) === "QRIS") {
+          dayOrderQris += val;
+        }
+      });
+      const daySempolList = sempolHistory.filter(s => s && !s._cancelledByUser && isSameDate(s.date, activeDate) && !isSempolSummary(s));
       const daySempolIncome = getDailySempolIncome(activeDate);
+      const daySempolQris = daySempolList.reduce((sum, s) => {
+        return normalizePaymentMethod(s.paymentMethod) === "QRIS" ? sum + getSempolItemPrice(s) : sum;
+      }, 0);
+      const dayQrisTotal = dayOrderQris + daySempolQris;
       const manualDayIn = dayItems.filter(t => t.type === "MASUK").reduce((a, b) => a + b.amount, 0);
       const dayIn = manualDayIn + dayOrderIncome + daySempolIncome;
-      const dayOut = dayItems.filter(t => t.type === "KELUAR").reduce((a, b) => a + b.amount, 0);
+      let dayOut = 0;
+      let dayLabaDitahan = 0;
+      dayItems.forEach(t => {
+        if (t.type !== "KELUAR") return;
+        const cat = classifyLogCategory(t);
+        const amt = Number(t.amount) || 0;
+        if (cat === "LABA_DITAHAN") {
+          dayLabaDitahan += amt;
+        } else {
+          dayOut += amt;
+        }
+      });
+      const dayCashLaci = (dayIn - dayQrisTotal) - dayOut - dayLabaDitahan;
       document.getElementById("pulseNetValue").textContent = formatRp(dayIn - dayOut);
       document.getElementById("pulseInValue").textContent = "+" + formatRp(dayIn);
       document.getElementById("pulseOutValue").textContent = "-" + formatRp(dayOut);
+      const cashLaciEl = document.getElementById("pulseCashLaci");
+      const qrisSplitEl = document.getElementById("pulseQrisSplit");
+      if (cashLaciEl) {
+        cashLaciEl.textContent = `Tunai Laci: ${formatRp(dayCashLaci)}${dayLabaDitahan > 0 ? ` (Disimpan ${formatRp(dayLabaDitahan)})` : ""}`;
+      }
+      if (qrisSplitEl) {
+        qrisSplitEl.textContent = `QRIS: ${formatRp(dayQrisTotal)}`;
+      }
       updateCustomerCounterUI();
 
       const renderSig = JSON.stringify({
@@ -4450,7 +4568,15 @@
             card.onclick = () => openEditModal(item._idx);
 
             const isMasuk = item.type === "MASUK";
-            const weightBadge = item.weight ? `<span class="badge-weight">${escapeHtml(item.weight)}</span>` : "";
+            const logCat = classifyLogCategory(item);
+            const isSimpan = logCat === "LABA_DITAHAN";
+            const rawDesc = String(item.desc || "").trim();
+            const rawWeight = String(item.weight || "").trim();
+            const isPureNbWithNote = /^nb$/i.test(rawDesc) && rawWeight.length > 0;
+            const displayTitle = isPureNbWithNote ? rawWeight : rawDesc;
+            const nbBadge = (isPureNbWithNote || /^nb\s+/i.test(rawDesc)) ? `<span class="badge-nb">NB</span>` : "";
+            const cleanDisplayTitle = (!isPureNbWithNote && /^nb\s+/i.test(rawDesc)) ? rawDesc.replace(/^nb\s+/i, "") : displayTitle;
+            const weightBadge = (!isPureNbWithNote && rawWeight) ? `<span class="badge-weight">${escapeHtml(rawWeight)}</span>` : "";
             const rawTime = String(item.time || "").replace(/^'+/, "").trim();
             let shortTime = "";
             if (rawTime) {
@@ -4462,15 +4588,20 @@
               }
             }
             const timeBadge = shortTime ? `<span class="badge-time" title="Waktu: ${escapeHtml(rawTime)}">${escapeHtml(shortTime)}</span>` : "";
+            const iconCls = isMasuk ? "masuk" : (isSimpan ? "simpan" : "keluar");
+            const iconTxt = isMasuk ? "IN" : (isSimpan ? "SIMPAN" : "OUT");
+            const priceCls = isMasuk ? "masuk" : (isSimpan ? "simpan" : "keluar");
+            const pricePrefix = isMasuk ? "+" : (isSimpan ? "" : "-");
 
             card.innerHTML = `
             <div class="tx-left">
-              <div class="tx-icon ${isMasuk ? "masuk" : "keluar"}">
-                ${isMasuk ? "IN" : "OUT"}
+              <div class="tx-icon ${iconCls}">
+                ${iconTxt}
               </div>
               <div class="tx-info">
                 <div class="tx-title-row">
-                  <span class="tx-name">${escapeHtml(item.desc)}${item.nota ? " [Nota]" : ""}</span>
+                  ${nbBadge}
+                  <span class="tx-name">${escapeHtml(cleanDisplayTitle)}${item.nota ? " [Nota]" : ""}</span>
                   ${timeBadge}
                   ${weightBadge}
                 </div>
@@ -4480,8 +4611,8 @@
                 </div>
               </div>
             </div>
-            <div class="tx-price ${isMasuk ? "masuk" : "keluar"}">
-              ${isMasuk ? "+" : "-"}${formatRp(item.amount)}
+            <div class="tx-price ${priceCls}">
+              ${pricePrefix}${formatRp(item.amount)}
             </div>
           `;
             frag.appendChild(card);
@@ -4570,9 +4701,16 @@
                 : "";
               const qrisMasukVal = Number(rk.qrisMasuk) || 0;
               const qrisCountVal = Number(rk.qrisCount) || 0;
+              const labaDitahanVal = Number(rk.labaDitahan) || 0;
               const kasTunaiVal = (typeof rk.kasTunaiLaci === "number")
                 ? rk.kasTunaiLaci
-                : ((Number(rk.masuk) || 0) - qrisMasukVal - (Number(rk.keluar) || 0));
+                : ((Number(rk.masuk) || 0) - qrisMasukVal - (Number(rk.keluar) || 0) - labaDitahanVal);
+              const labaDitahanRow = labaDitahanVal > 0
+                ? `<div class="rekap-line" style="font-size:11.5px;">
+                    <span style="color:var(--text-muted);">Laba Ditahan (Disimpan)</span>
+                    <span style="color:#5B21B6; font-weight:700; font-variant-numeric:tabular-nums;">${formatRp(labaDitahanVal)}</span>
+                  </div>`
+                : "";
               div.innerHTML = `
               <div class="rekap-header">Rekap Keuangan (${rk.label})</div>
               <div class="rekap-line"><span>Total Pemasukan</span><span style="color:var(--inc-text); font-variant-numeric:tabular-nums;">+${formatRp(rk.masuk)}</span></div>
@@ -4580,6 +4718,7 @@
               <div class="rekap-line"><span>Total Pengeluaran</span><span style="color:var(--exp-text); font-variant-numeric:tabular-nums;">-${formatRp(rk.keluar)}</span></div>
               <div class="rekap-net"><span>Laba Bersih</span><span style="color:${rk.bersih >= 0 ? "var(--inc-text)" : "var(--exp-text)"}">${formatRp(rk.bersih)}</span></div>
               <div style="border-top:1px dashed var(--border); padding-top:6px; margin-top:2px; display:flex; flex-direction:column; gap:4px;">
+                ${labaDitahanRow}
                 <div class="rekap-line" style="font-size:11.5px;">
                   <span style="color:var(--text-muted);">Saldo QRIS (${qrisCountVal} org)</span>
                   <span style="color:#0284C7; font-weight:700; font-variant-numeric:tabular-nums;">${formatRp(qrisMasukVal)}</span>
