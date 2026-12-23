@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport"
-    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=overlays-content" />
   <meta name="theme-color" content="#18181B" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -181,6 +181,15 @@
       flex-direction: column;
       position: relative;
       overflow: hidden;
+    }
+
+    body.kb-overlay-active {
+      align-items: flex-start;
+    }
+
+    body.kb-overlay-active .app-frame {
+      height: var(--kb-full-height, 100%);
+      max-height: var(--kb-full-height, 100%);
     }
 
     @media (min-width: 768px) and (hover: hover) and (pointer: fine) {
@@ -3754,9 +3763,41 @@
   </div>
 
   <script>
+    let lastFullViewportH = window.innerHeight || document.documentElement.clientHeight || 0;
     function lockFullPhoneHeight() {
       const innerH = window.innerHeight || document.documentElement.clientHeight;
       const vvH = window.visualViewport ? window.visualViewport.height : innerH;
+      const activeEl = document.activeElement;
+      const isTextFieldFocused = Boolean(
+        activeEl && (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA")
+      );
+      const isDropdownStockInput = Boolean(
+        isTextFieldFocused && activeEl.closest && activeEl.closest("#orderLastDropdown")
+      );
+      const viewPesananEl = document.getElementById("viewPesanan");
+      const viewSempolEl = document.getElementById("viewSempol");
+      const isNonKeuanganTab = Boolean(
+        (viewPesananEl && !viewPesananEl.classList.contains("hidden")) ||
+        (viewSempolEl && !viewSempolEl.classList.contains("hidden"))
+      );
+
+      // Simpan tinggi layar penuh saat keyboard tidak aktif (untuk fallback WebView adjustResize)
+      if (!isTextFieldFocused && innerH > 0) {
+        lastFullViewportH = Math.max(lastFullViewportH, innerH);
+      }
+
+      if (isDropdownStockInput || (isNonKeuanganTab && isTextFieldFocused)) {
+        // Tab Ayam / Sempol: biarkan keyboard mengambang DI ATAS aplikasi, jangan dorong tab bawah ke atas
+        const lockedH = lastFullViewportH > innerH + 80 ? `${Math.ceil(lastFullViewportH)}px` : "100%";
+        document.documentElement.style.setProperty("--app-height", "100%");
+        document.documentElement.style.setProperty("--kb-full-height", lockedH);
+        if (document.body) document.body.classList.add("kb-overlay-active");
+        try { window.scrollTo(0, 0); } catch (e) { }
+        return;
+      }
+
+      if (document.body) document.body.classList.remove("kb-overlay-active");
+      document.documentElement.style.removeProperty("--kb-full-height");
       // Saat keyboard virtual tidak terbuka, gunakan 100% agar bebas celah sub-pixel di tepi bawah
       const isKeyboardOpen = vvH < innerH - 120;
       document.documentElement.style.setProperty("--app-height", isKeyboardOpen ? Math.ceil(vvH) + "px" : "100%");
@@ -3765,8 +3806,13 @@
       document.documentElement.classList.add("is-apk");
     }
     window.addEventListener("resize", lockFullPhoneHeight);
-    window.addEventListener("orientationchange", () => setTimeout(lockFullPhoneHeight, 120));
+    window.addEventListener("orientationchange", () => {
+      lastFullViewportH = 0;
+      setTimeout(lockFullPhoneHeight, 120);
+    });
     window.addEventListener("pageshow", lockFullPhoneHeight);
+    document.addEventListener("focusin", lockFullPhoneHeight);
+    document.addEventListener("focusout", () => setTimeout(lockFullPhoneHeight, 80));
     if (window.visualViewport) {
       window.visualViewport.addEventListener("resize", lockFullPhoneHeight);
       window.visualViewport.addEventListener("scroll", lockFullPhoneHeight);
@@ -7187,6 +7233,7 @@
       const box = document.getElementById("headerCustomerCounter");
       if (dd) dd.classList.remove("is-open");
       if (box) box.classList.remove("is-open");
+      if (typeof lockFullPhoneHeight === "function") setTimeout(lockFullPhoneHeight, 60);
     }
 
     function toggleOrderLastDropdown() {
