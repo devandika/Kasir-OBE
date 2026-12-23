@@ -61,6 +61,7 @@ function buatHeaderTabel() {
     rapikanJedaHarianLog(sheet);
     rapikanJedaHarianPesanan(orderSheet);
     rapikanJedaHarianSempol(sempolSheet);
+    rapikanUrutanTab();
 }
 
 function getOrInitSheet() {
@@ -495,10 +496,10 @@ const MONTH_NAMES_ID = [
 
 const ARCHIVE_DATA_START_ROW = 3; // Baris 1: judul blok merged, Baris 2: header kolom, Baris 3+: data
 const ARCHIVE_BLOCKS = {
-    log: { key: "log", title: "LOG TRANSAKSI", startCol: 1, numCols: TABLE_HEADERS.length, headers: TABLE_HEADERS, sepColAfter: 9 },
-    order: { key: "order", title: "AYAM", startCol: 10, numCols: ORDER_HEADERS.length, headers: ORDER_HEADERS, sepColAfter: 27 },
-    sempol: { key: "sempol", title: "SEMPOL", startCol: 28, numCols: SEMPOL_HEADERS.length, headers: SEMPOL_HEADERS, sepColAfter: 37 },
-    stok: { key: "stok", title: "STOK HARIAN", startCol: 38, numCols: STOK_HEADERS.length, headers: STOK_HEADERS, sepColAfter: 0 }
+    log: { key: "log", title: "LOG TRANSAKSI", startCol: 1, numCols: TABLE_HEADERS.length, headers: TABLE_HEADERS, sepColAfter: 9, bannerBg: "#18181B", headerBg: "#27272A", borderColor: "#3F3F46" },
+    order: { key: "order", title: "AYAM", startCol: 10, numCols: ORDER_HEADERS.length, headers: ORDER_HEADERS, sepColAfter: 27, bannerBg: "#C2410C", headerBg: "#C2410C", borderColor: "#9A3412" },
+    sempol: { key: "sempol", title: "SEMPOL", startCol: 28, numCols: SEMPOL_HEADERS.length, headers: SEMPOL_HEADERS, sepColAfter: 37, bannerBg: "#EA580C", headerBg: "#EA580C", borderColor: "#9A3412" },
+    stok: { key: "stok", title: "STOK HARIAN", startCol: 38, numCols: STOK_HEADERS.length, headers: STOK_HEADERS, sepColAfter: 0, bannerBg: "#18181B", headerBg: "#27272A", borderColor: "#3F3F46" }
 };
 const ARCHIVE_TOTAL_COLS = 38 + STOK_HEADERS.length - 1; // 42 kolom (A..AP)
 
@@ -627,46 +628,36 @@ function findArchiveSheet(monthKey) {
     return SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
 }
 
-function getOrInitArchiveSheet(monthKey) {
-    const name = getArchiveTabName(monthKey);
-    if (!name) return null;
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    let sheet = ss.getSheetByName(name);
-    if (sheet) return sheet;
-
-    sheet = ss.insertSheet(name);
-    // Pastikan kolom cukup sampai AP (42)
+function formatArchiveHeaders(sheet, name) {
     const curMaxCols = sheet.getMaxColumns();
     if (curMaxCols < ARCHIVE_TOTAL_COLS) {
         sheet.insertColumnsAfter(curMaxCols, ARCHIVE_TOTAL_COLS - curMaxCols);
     }
-
     const blockList = [ARCHIVE_BLOCKS.log, ARCHIVE_BLOCKS.order, ARCHIVE_BLOCKS.sempol, ARCHIVE_BLOCKS.stok];
     for (let i = 0; i < blockList.length; i++) {
         const b = blockList[i];
-        // Baris 1: Banner Judul Merged
         const banner = sheet.getRange(1, b.startCol, 1, b.numCols);
-        banner.merge();
+        try { banner.merge(); } catch (e) { }
         banner.setValue(b.title + " — " + name.toUpperCase())
             .setFontWeight("bold")
             .setFontSize(11)
-            .setBackground("#18181B")
+            .setBackground(b.bannerBg)
             .setFontColor("#FFFFFF")
             .setHorizontalAlignment("center")
-            .setVerticalAlignment("middle");
+            .setVerticalAlignment("middle")
+            .setBorder(true, true, true, true, true, true, b.borderColor, SpreadsheetApp.BorderStyle.SOLID);
 
-        // Baris 2: Header Kolom Asli
         const hdr = sheet.getRange(2, b.startCol, 1, b.numCols);
         hdr.setValues([b.headers])
             .setFontWeight("bold")
             .setFontSize(10)
-            .setBackground("#27272A")
+            .setBackground(b.headerBg)
             .setFontColor("#FFFFFF")
             .setHorizontalAlignment("center")
             .setVerticalAlignment("middle")
-            .setWrap(true);
+            .setWrap(true)
+            .setBorder(true, true, true, true, true, true, b.borderColor, SpreadsheetApp.BorderStyle.SOLID);
 
-        // Lebar kolom default rapi
         for (let c = 0; c < b.numCols; c++) {
             let w = 100;
             if (c === 0) w = 108;
@@ -682,11 +673,63 @@ function getOrInitArchiveSheet(monthKey) {
             sheet.getRange(1, b.sepColAfter, 2, 1).setBackground("#F4F4F5");
         }
     }
-
     sheet.setRowHeight(1, 30);
-    sheet.setRowHeight(2, 34);
+    sheet.setRowHeight(2, 36);
     sheet.setFrozenRows(2);
+}
+
+function getOrInitArchiveSheet(monthKey) {
+    const name = getArchiveTabName(monthKey);
+    if (!name) return null;
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    let sheet = ss.getSheetByName(name);
+    if (sheet) return sheet;
+
+    sheet = ss.insertSheet(name);
+    formatArchiveHeaders(sheet, name);
+    rapikanUrutanTab();
     return sheet;
+}
+
+function rapikanUrutanTab() {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const desiredNames = ["Log_Transaksi", "Ayam", "Sempol", "Stok_Harian"];
+    // Arsip urut dari bulan TERBARU ke terlama
+    const archList = listArchiveSheetsSorted().reverse();
+    for (let i = 0; i < archList.length; i++) {
+        desiredNames.push(archList[i].name);
+    }
+
+    let pos = 1;
+    for (let i = 0; i < desiredNames.length; i++) {
+        const sh = ss.getSheetByName(desiredNames[i]);
+        if (!sh) continue;
+        try {
+            ss.setActiveSheet(sh);
+            ss.moveActiveSheet(pos);
+        } catch (e) { }
+        pos++;
+    }
+}
+
+function rapikanTampilanArsip() {
+    const archList = listArchiveSheetsSorted();
+    for (let i = 0; i < archList.length; i++) {
+        const sh = archList[i].sheet;
+        const name = archList[i].name;
+        const logs = archiveReadCleanLog(sh);
+        const orders = archiveReadCleanOrder(sh);
+        const sempol = archiveReadCleanSempol(sh);
+        const stok = archiveReadCleanStok(sh);
+        formatArchiveHeaders(sh, name);
+        writeArchiveLogBlock(sh, logs);
+        writeArchiveOrderBlock(sh, orders);
+        writeArchiveSempolBlock(sh, sempol);
+        writeArchiveStokBlock(sh, stok);
+    }
+    rapikanUrutanTab();
+    SpreadsheetApp.flush();
+    return { status: "FORMATTED", tabs: archList.map(function (a) { return a.name; }).reverse() };
 }
 
 function getArchiveBlockData(sheet, block) {
@@ -728,7 +771,7 @@ function clearArchiveBlockTail(sheet, block, newRowCount) {
     }
 }
 
-function writeArchiveBlockValues(sheet, block, values, notesCol, bgColors, fontWeights, fontColors) {
+function writeArchiveBlockValues(sheet, block, values, notesCol, bgColors, fontWeights, fontColors, hAligns, numFormats) {
     if (!sheet) return;
     const rowCount = values.length;
     if (rowCount > 0) {
@@ -738,18 +781,14 @@ function writeArchiveBlockValues(sheet, block, values, notesCol, bgColors, fontW
             sheet.insertRowsAfter(maxRows, neededRows - maxRows);
         }
         const rng = sheet.getRange(ARCHIVE_DATA_START_ROW, block.startCol, rowCount, block.numCols);
-        // Set kolom tanggal & waktu sebagai teks supaya tidak auto-convert locale
-        sheet.getRange(ARCHIVE_DATA_START_ROW, block.startCol, rowCount, 1).setNumberFormat("@");
-        if (block.key !== "stok") {
-            sheet.getRange(ARCHIVE_DATA_START_ROW, block.startCol + 1, rowCount, 1).setNumberFormat("@");
-        } else {
-            sheet.getRange(ARCHIVE_DATA_START_ROW, block.startCol + 4, rowCount, 1).setNumberFormat("@");
-        }
         rng.setValues(values);
         if (bgColors && bgColors.length === rowCount) rng.setBackgrounds(bgColors);
         if (fontWeights && fontWeights.length === rowCount) rng.setFontWeights(fontWeights);
         if (fontColors && fontColors.length === rowCount) rng.setFontColors(fontColors);
+        if (hAligns && hAligns.length === rowCount) rng.setHorizontalAlignments(hAligns);
+        if (numFormats && numFormats.length === rowCount) rng.setNumberFormats(numFormats);
         rng.setVerticalAlignment("middle");
+        rng.setBorder(true, true, true, true, true, true, "#E4E4E7", SpreadsheetApp.BorderStyle.SOLID);
         if (notesCol && notesCol.length === rowCount && block.key !== "stok") {
             sheet.getRange(ARCHIVE_DATA_START_ROW, block.startCol + 1, rowCount, 1).setNotes(notesCol);
         }
@@ -757,54 +796,60 @@ function writeArchiveBlockValues(sheet, block, values, notesCol, bgColors, fontW
     clearArchiveBlockTail(sheet, block, rowCount);
 }
 
-// ---------- Writer Terstruktur per Blok di Tab Arsip ----------
+// ---------- Writer Terstruktur per Blok di Tab Arsip (Warna Sama Persis Tab Aktif) ----------
 function writeArchiveLogBlock(sheet, cleanItems) {
     const b = ARCHIVE_BLOCKS.log;
     const sorted = cleanItems.slice().sort(function (a, bIt) {
         if (a.date !== bIt.date) return a.date < bIt.date ? -1 : 1;
         return String(a.time || "").localeCompare(String(bIt.time || ""));
     });
-    const values = [];
-    const notes = [];
-    const bgs = [];
-    const fws = [];
-    const fcs = [];
+    const values = [], notes = [], bgs = [], fws = [], fcs = [], aligns = [], formats = [];
+    const rowAlign = ["center", "center", "center", "left", "center", "right", "left", "right"];
+    const rowFormat = ["@", "@", "@", "@", "@", "#,##0", "@", "#,##0"];
 
-    let curDate = "";
-    let dayOut = 0;
+    const dateOrder = [], groupsMap = {};
     for (let i = 0; i < sorted.length; i++) {
         const it = sorted[i];
-        if (curDate && it.date !== curDate) {
-            values.push([curDate, "", "REKAP", "TOTAL PENGELUARAN HARIAN", "", dayOut, "", dayOut]);
-            notes.push([""]);
-            bgs.push(new Array(b.numCols).fill("#F4F4F5"));
-            fws.push(new Array(b.numCols).fill("bold"));
-            fcs.push(new Array(b.numCols).fill("#18181B"));
+        const dKey = it.date || "";
+        if (!groupsMap[dKey]) { groupsMap[dKey] = []; dateOrder.push(dKey); }
+        groupsMap[dKey].push(it);
+    }
+
+    for (let g = 0; g < dateOrder.length; g++) {
+        const dKey = dateOrder[g];
+        const grp = groupsMap[dKey];
+        let totalKeluar = 0;
+        for (let j = 0; j < grp.length; j++) {
+            if (String(grp[j].type || "KELUAR").toUpperCase() === "KELUAR") {
+                totalKeluar += Number(grp[j].amount) || 0;
+            }
+        }
+        for (let j = 0; j < grp.length; j++) {
+            const it = grp[j];
+            const typeUp = String(it.type || "KELUAR").toUpperCase();
+            values.push([
+                "'" + dKey, "'" + (it.time || ""), typeUp,
+                it.desc || "", it.weight || "", Number(it.amount) || 0,
+                it.nota || "-", (j === 0 ? totalKeluar : "")
+            ]);
+            notes.push([it.id || ""]);
+            bgs.push(["#FFFFFF", "#FFFFFF", "#FFFFFF", "#FFFFFF", "#FFFFFF", "#FFFFFF", "#FFFFFF", (j === 0 ? "#FEF3C7" : "#FFFFFF")]);
+            fws.push(["normal", "normal", "normal", "normal", "normal", "normal", "normal", (j === 0 ? "bold" : "normal")]);
+            fcs.push(["#18181B", "#18181B", "#18181B", "#18181B", "#18181B", "#18181B", "#18181B", (j === 0 ? "#78350F" : "#18181B")]);
+            aligns.push(rowAlign);
+            formats.push(rowFormat);
+        }
+        if (g < dateOrder.length - 1) {
             values.push(new Array(b.numCols).fill(""));
             notes.push([""]);
-            bgs.push(new Array(b.numCols).fill("#FFFFFF"));
+            bgs.push(new Array(b.numCols).fill("#FEE2E2"));
             fws.push(new Array(b.numCols).fill("normal"));
             fcs.push(new Array(b.numCols).fill("#18181B"));
-            dayOut = 0;
+            aligns.push(rowAlign);
+            formats.push(new Array(b.numCols).fill("@"));
         }
-        curDate = it.date;
-        const typeUp = String(it.type || "KELUAR").toUpperCase();
-        const amt = Number(it.amount) || 0;
-        if (typeUp === "KELUAR") dayOut += amt;
-        values.push([it.date, it.time || "", typeUp, it.desc || "", it.weight || "", amt, it.nota || "-", ""]);
-        notes.push([it.id || ""]);
-        bgs.push(new Array(b.numCols).fill("#FFFFFF"));
-        fws.push(new Array(b.numCols).fill("normal"));
-        fcs.push(new Array(b.numCols).fill("#18181B"));
     }
-    if (curDate) {
-        values.push([curDate, "", "REKAP", "TOTAL PENGELUARAN HARIAN", "", dayOut, "", dayOut]);
-        notes.push([""]);
-        bgs.push(new Array(b.numCols).fill("#F4F4F5"));
-        fws.push(new Array(b.numCols).fill("bold"));
-        fcs.push(new Array(b.numCols).fill("#18181B"));
-    }
-    writeArchiveBlockValues(sheet, b, values, notes, bgs, fws, fcs);
+    writeArchiveBlockValues(sheet, b, values, notes, bgs, fws, fcs, aligns, formats);
 }
 
 function writeArchiveOrderBlock(sheet, cleanOrders) {
@@ -813,73 +858,96 @@ function writeArchiveOrderBlock(sheet, cleanOrders) {
         if (a.date !== bIt.date) return a.date < bIt.date ? -1 : 1;
         return String(a.time || "").localeCompare(String(bIt.time || ""));
     });
-    const values = [];
-    const notes = [];
-    const bgs = [];
-    const fws = [];
-    const fcs = [];
+    const values = [], notes = [], bgs = [], fws = [], fcs = [], aligns = [], formats = [];
+    const rowAlign = [
+        "center", "center", "left",
+        "center", "center", "center", "center",
+        "center", "center", "center", "center",
+        "center", "center", "center", "right", "right", "center"
+    ];
+    const rowFormat = [
+        "@", "@", "@",
+        "0", "0", "0", "0",
+        "0", "0", "0", "0",
+        "0", "0", "0", "#,##0", "#,##0", "@"
+    ];
 
-    let curDate = "";
-    let dayRp = 0;
+    const dateOrder = [], groupsMap = {};
     for (let i = 0; i < sorted.length; i++) {
         const o = sorted[i];
-        if (curDate && o.date !== curDate) {
-            const sumRow = new Array(b.numCols).fill("");
-            sumRow[0] = curDate;
-            sumRow[2] = "TOTAL PEMASUKAN HARIAN";
-            sumRow[14] = dayRp;
-            sumRow[15] = dayRp;
-            values.push(sumRow);
-            notes.push([""]);
-            bgs.push(new Array(b.numCols).fill("#F4F4F5"));
-            fws.push(new Array(b.numCols).fill("bold"));
-            fcs.push(new Array(b.numCols).fill("#18181B"));
+        const dKey = o.date || "";
+        if (!groupsMap[dKey]) { groupsMap[dKey] = []; dateOrder.push(dKey); }
+        groupsMap[dKey].push(o);
+    }
+
+    for (let g = 0; g < dateOrder.length; g++) {
+        const dKey = dateOrder[g];
+        const grp = groupsMap[dKey];
+        let totalPemasukanHarian = 0;
+        for (let j = 0; j < grp.length; j++) {
+            totalPemasukanHarian += Number(grp[j].totalPrice) || 0;
+        }
+        for (let j = 0; j < grp.length; j++) {
+            const o = grp[j];
+            const pay = normalizePaymentMethod(o.paymentMethod);
+            const nums = [
+                Number(o.nasi_krispy || 0), Number(o.nasi_bawang || 0),
+                Number(o.ayam_krispy_aja_geprek || 0), Number(o.ayam_bawang_aja_geprek || 0),
+                Number(o.ayam_krispy_aja_utuh || 0), Number(o.ayam_bawang_aja_utuh || 0),
+                Number(o.menu_usus || 0), Number(o.menu_kulit || 0),
+                Number(o.extra_sambel || 0), Number(o.nasi_putih || 0),
+                Number(o.totalPorsi || 0)
+            ];
+            values.push([
+                "'" + dKey, "'" + (o.time || ""), o.summary || "",
+                nums[0], nums[1], nums[2], nums[3],
+                nums[4], nums[5], nums[6], nums[7],
+                nums[8], nums[9], nums[10], Number(o.totalPrice) || 0,
+                (j === 0 ? totalPemasukanHarian : ""), pay
+            ]);
+            notes.push([o.id || ""]);
+
+            const rowBg = new Array(b.numCols).fill("#FFFFFF");
+            const rowFw = new Array(b.numCols).fill("normal");
+            const rowFc = new Array(b.numCols).fill("#18181B");
+            if (j === 0) {
+                rowBg[15] = "#DCFCE7";
+                rowFw[15] = "bold";
+                rowFc[15] = "#14532D";
+            }
+            if (pay === "QRIS") {
+                rowBg[16] = "#E0F2FE";
+                rowFw[16] = "bold";
+                rowFc[16] = "#0369A1";
+            } else {
+                rowFc[16] = "#71717A";
+            }
+            for (let c = 0; c < 11; c++) {
+                if (nums[c] >= 1) {
+                    rowBg[3 + c] = "#FEF08A";
+                    rowFw[3 + c] = "bold";
+                    rowFc[3 + c] = "#713F12";
+                } else {
+                    rowFc[3 + c] = "#71717A";
+                }
+            }
+            bgs.push(rowBg);
+            fws.push(rowFw);
+            fcs.push(rowFc);
+            aligns.push(rowAlign);
+            formats.push(rowFormat);
+        }
+        if (g < dateOrder.length - 1) {
             values.push(new Array(b.numCols).fill(""));
             notes.push([""]);
-            bgs.push(new Array(b.numCols).fill("#FFFFFF"));
+            bgs.push(new Array(b.numCols).fill("#DCFCE7"));
             fws.push(new Array(b.numCols).fill("normal"));
             fcs.push(new Array(b.numCols).fill("#18181B"));
-            dayRp = 0;
+            aligns.push(rowAlign);
+            formats.push(new Array(b.numCols).fill("@"));
         }
-        curDate = o.date;
-        const pay = normalizePaymentMethod(o.paymentMethod);
-        const price = Number(o.totalPrice) || 0;
-        dayRp += price;
-        values.push([
-            o.date, o.time || "", o.summary || "",
-            Number(o.nasi_krispy || 0), Number(o.nasi_bawang || 0),
-            Number(o.ayam_krispy_aja_geprek || 0), Number(o.ayam_bawang_aja_geprek || 0),
-            Number(o.ayam_krispy_aja_utuh || 0), Number(o.ayam_bawang_aja_utuh || 0),
-            Number(o.menu_usus || 0), Number(o.menu_kulit || 0),
-            Number(o.extra_sambel || 0), Number(o.nasi_putih || 0),
-            Number(o.totalPorsi || 0), price, "", pay
-        ]);
-        notes.push([o.id || ""]);
-        const rowBg = new Array(b.numCols).fill("#FFFFFF");
-        const rowFw = new Array(b.numCols).fill("normal");
-        const rowFc = new Array(b.numCols).fill("#18181B");
-        if (pay === "QRIS") {
-            rowBg[b.numCols - 1] = "#E0F2FE";
-            rowFw[b.numCols - 1] = "bold";
-            rowFc[b.numCols - 1] = "#0369A1";
-        }
-        bgs.push(rowBg);
-        fws.push(rowFw);
-        fcs.push(rowFc);
     }
-    if (curDate) {
-        const sumRow = new Array(b.numCols).fill("");
-        sumRow[0] = curDate;
-        sumRow[2] = "TOTAL PEMASUKAN HARIAN";
-        sumRow[14] = dayRp;
-        sumRow[15] = dayRp;
-        values.push(sumRow);
-        notes.push([""]);
-        bgs.push(new Array(b.numCols).fill("#F4F4F5"));
-        fws.push(new Array(b.numCols).fill("bold"));
-        fcs.push(new Array(b.numCols).fill("#18181B"));
-    }
-    writeArchiveBlockValues(sheet, b, values, notes, bgs, fws, fcs);
+    writeArchiveBlockValues(sheet, b, values, notes, bgs, fws, fcs, aligns, formats);
 }
 
 function writeArchiveSempolBlock(sheet, cleanSempol) {
@@ -888,88 +956,105 @@ function writeArchiveSempolBlock(sheet, cleanSempol) {
         if (a.date !== bIt.date) return a.date < bIt.date ? -1 : 1;
         return String(a.time || "").localeCompare(String(bIt.time || ""));
     });
-    const values = [];
-    const notes = [];
-    const bgs = [];
-    const fws = [];
-    const fcs = [];
+    const values = [], notes = [], bgs = [], fws = [], fcs = [], aligns = [], formats = [];
+    const rowAlign = ["center", "center", "left", "center", "right", "right", "center", "right", "center"];
+    const rowFormat = ["@", "@", "@", "0", "#,##0", "#,##0", "0", "#,##0", "@"];
 
-    let curDate = "";
-    let dayQty = 0;
-    let dayRp = 0;
+    const dateOrder = [], groupsMap = {};
     for (let i = 0; i < sorted.length; i++) {
         const s = sorted[i];
-        if (curDate && s.date !== curDate) {
-            values.push([curDate, "", "TOTAL SEMPOL HARIAN", dayQty, SEMPOL_PRICE, dayRp, dayQty, dayRp, ""]);
-            notes.push([""]);
-            bgs.push(new Array(b.numCols).fill("#F4F4F5"));
-            fws.push(new Array(b.numCols).fill("bold"));
-            fcs.push(new Array(b.numCols).fill("#18181B"));
+        const dKey = s.date || "";
+        if (!groupsMap[dKey]) { groupsMap[dKey] = []; dateOrder.push(dKey); }
+        groupsMap[dKey].push(s);
+    }
+
+    for (let g = 0; g < dateOrder.length; g++) {
+        const dKey = dateOrder[g];
+        const grp = groupsMap[dKey];
+        let dailyQty = 0, dailyRp = 0;
+        for (let j = 0; j < grp.length; j++) {
+            dailyQty += Number(grp[j].qty || grp[j].totalSempol || 0);
+            dailyRp += Number(grp[j].totalPrice) || ((Number(grp[j].qty || 0)) * SEMPOL_PRICE);
+        }
+        for (let j = 0; j < grp.length; j++) {
+            const s = grp[j];
+            const pay = normalizePaymentMethod(s.paymentMethod);
+            const qty = Number(s.qty || s.totalSempol || 0);
+            const price = Number(s.totalPrice) || (qty * SEMPOL_PRICE);
+            values.push([
+                "'" + dKey, "'" + (s.time || ""), s.summary || (qty + "x Sempol"),
+                qty, SEMPOL_PRICE, price,
+                (j === 0 ? dailyQty : ""), (j === 0 ? dailyRp : ""), pay
+            ]);
+            notes.push([s.id || ""]);
+
+            const rowBg = new Array(b.numCols).fill("#FFFFFF");
+            const rowFw = new Array(b.numCols).fill("normal");
+            const rowFc = new Array(b.numCols).fill("#18181B");
+            if (qty >= 1) {
+                rowBg[3] = "#FEF08A";
+                rowFw[3] = "bold";
+                rowFc[3] = "#713F12";
+            }
+            if (j === 0) {
+                rowBg[6] = "#FFEDD5";
+                rowFw[6] = "bold";
+                rowFc[6] = "#9A3412";
+                rowBg[7] = "#DCFCE7";
+                rowFw[7] = "bold";
+                rowFc[7] = "#14532D";
+            }
+            if (pay === "QRIS") {
+                rowBg[8] = "#E0F2FE";
+                rowFw[8] = "bold";
+                rowFc[8] = "#0369A1";
+            } else {
+                rowFc[8] = "#71717A";
+            }
+            bgs.push(rowBg);
+            fws.push(rowFw);
+            fcs.push(rowFc);
+            aligns.push(rowAlign);
+            formats.push(rowFormat);
+        }
+        if (g < dateOrder.length - 1) {
             values.push(new Array(b.numCols).fill(""));
             notes.push([""]);
-            bgs.push(new Array(b.numCols).fill("#FFFFFF"));
+            bgs.push(new Array(b.numCols).fill("#DCFCE7"));
             fws.push(new Array(b.numCols).fill("normal"));
             fcs.push(new Array(b.numCols).fill("#18181B"));
-            dayQty = 0;
-            dayRp = 0;
+            aligns.push(rowAlign);
+            formats.push(new Array(b.numCols).fill("@"));
         }
-        curDate = s.date;
-        const pay = normalizePaymentMethod(s.paymentMethod);
-        const qty = Number(s.qty || s.totalSempol || 0);
-        const price = Number(s.totalPrice) || (qty * SEMPOL_PRICE);
-        dayQty += qty;
-        dayRp += price;
-        values.push([s.date, s.time || "", s.summary || (qty + "x Sempol"), qty, SEMPOL_PRICE, price, "", "", pay]);
-        notes.push([s.id || ""]);
-        const rowBg = new Array(b.numCols).fill("#FFFFFF");
-        const rowFw = new Array(b.numCols).fill("normal");
-        const rowFc = new Array(b.numCols).fill("#18181B");
-        if (pay === "QRIS") {
-            rowBg[b.numCols - 1] = "#E0F2FE";
-            rowFw[b.numCols - 1] = "bold";
-            rowFc[b.numCols - 1] = "#0369A1";
-        }
-        bgs.push(rowBg);
-        fws.push(rowFw);
-        fcs.push(rowFc);
     }
-    if (curDate) {
-        values.push([curDate, "", "TOTAL SEMPOL HARIAN", dayQty, SEMPOL_PRICE, dayRp, dayQty, dayRp, ""]);
-        notes.push([""]);
-        bgs.push(new Array(b.numCols).fill("#F4F4F5"));
-        fws.push(new Array(b.numCols).fill("bold"));
-        fcs.push(new Array(b.numCols).fill("#18181B"));
-    }
-    writeArchiveBlockValues(sheet, b, values, notes, bgs, fws, fcs);
+    writeArchiveBlockValues(sheet, b, values, notes, bgs, fws, fcs, aligns, formats);
 }
 
 function writeArchiveStokBlock(sheet, stokMap) {
     const b = ARCHIVE_BLOCKS.stok;
     const dates = Object.keys(stokMap || {}).sort();
-    const values = [];
-    const bgs = [];
-    const fws = [];
-    const fcs = [];
+    const values = [], bgs = [], fws = [], fcs = [], aligns = [], formats = [];
+    const rowAlign = ["center", "center", "center", "center", "center"];
+    const rowFormat = ["@", "0", "0", "0", "@"];
     for (let i = 0; i < dates.length; i++) {
         const d = dates[i];
         const e = stokMap[d];
         if (!e) continue;
         if (e.ayamKrispy === null && e.ayamBawang === null && e.sempol === null) continue;
         values.push([
-            d,
+            "'" + d,
             e.ayamKrispy === null ? "" : e.ayamKrispy,
             e.ayamBawang === null ? "" : e.ayamBawang,
             e.sempol === null ? "" : e.sempol,
-            e.updatedAt || ""
+            "'" + (e.updatedAt || "")
         ]);
         bgs.push(new Array(b.numCols).fill("#FFFFFF"));
         fws.push(new Array(b.numCols).fill("normal"));
         fcs.push(new Array(b.numCols).fill("#18181B"));
+        aligns.push(rowAlign);
+        formats.push(rowFormat);
     }
-    writeArchiveBlockValues(sheet, b, values, null, bgs, fws, fcs);
-    if (values.length > 0) {
-        sheet.getRange(ARCHIVE_DATA_START_ROW, b.startCol, values.length, b.numCols).setHorizontalAlignment("center");
-    }
+    writeArchiveBlockValues(sheet, b, values, null, bgs, fws, fcs, aligns, formats);
 }
 
 // ---------- Parser Blok Generik (Dipakai doGet, Arsip & Hybrid Write) ----------
@@ -1635,6 +1720,7 @@ function arsipkanBulanLama() {
         }
 
         SpreadsheetApp.flush();
+        rapikanUrutanTab();
         bumpDataVersion();
         return { status: "ARCHIVED", currentMonth: currentMonth, months: oldMonths, counts: counts };
     } finally {
@@ -4165,6 +4251,7 @@ function onOpen() {
             .createMenu("Kasir OBE")
             .addItem("Perbarui Format & Warna Tabel (Log, Ayam & Sempol)", "buatHeaderTabel")
             .addItem("Arsipkan Bulan Lama ke Tab Bulanan", "arsipkanBulanLama")
+            .addItem("Rapikan Warna & Urutan Tab Arsip", "rapikanTampilanArsip")
             .addItem("Pasang Trigger Arsip Otomatis (Tgl 1)", "pasangTriggerArsipBulanan")
             .addItem("Setel GEMINI_API_KEY (Scan Nota AI)", "setelGeminiApiKeyDialog")
             .addToUi();
