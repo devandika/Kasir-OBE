@@ -46,6 +46,14 @@ const SEMPOL_HEADERS = [
     "Metode Bayar"
 ];
 
+const STOK_HEADERS = [
+    "Tanggal",
+    "Ayam Krispy Awal",
+    "Ayam Bawang Awal",
+    "Sempol Awal",
+    "Waktu Update"
+];
+
 function buatHeaderTabel() {
     const sheet = getOrInitSheet();
     const orderSheet = getOrInitOrderSheet();
@@ -124,6 +132,156 @@ function getOrInitSempolSheet() {
         }
     }
     return sheet;
+}
+
+function formatStokHeaderStyle(sheet) {
+    const headerRange = sheet.getRange(1, 1, 1, STOK_HEADERS.length);
+    headerRange
+        .setValues([STOK_HEADERS])
+        .setFontWeight("bold")
+        .setBackground("#18181B")
+        .setFontColor("#FFFFFF")
+        .setHorizontalAlignment("center")
+        .setVerticalAlignment("middle");
+    sheet.setRowHeight(1, 32);
+    sheet.setFrozenRows(1);
+    sheet.setColumnWidth(1, 120);
+    sheet.setColumnWidth(2, 145);
+    sheet.setColumnWidth(3, 145);
+    sheet.setColumnWidth(4, 120);
+    sheet.setColumnWidth(5, 110);
+}
+
+function getOrInitStokSheet() {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    let sheet = ss.getSheetByName("Stok_Harian");
+    if (!sheet) sheet = ss.insertSheet("Stok_Harian");
+
+    if (sheet.getLastRow() === 0) {
+        sheet.appendRow(STOK_HEADERS);
+        formatStokHeaderStyle(sheet);
+    } else {
+        const firstCell = String(sheet.getRange(1, 1).getDisplayValue()).trim();
+        const lastCol = sheet.getLastColumn();
+        if (firstCell !== STOK_HEADERS[0] || lastCol < STOK_HEADERS.length) {
+            if (firstCell !== STOK_HEADERS[0]) sheet.insertRowBefore(1);
+            sheet.getRange(1, 1, 1, STOK_HEADERS.length).setValues([STOK_HEADERS]);
+            formatStokHeaderStyle(sheet);
+        }
+    }
+    return sheet;
+}
+
+function parseNullableStockVal(raw) {
+    if (raw === null || raw === undefined) return null;
+    const s = String(raw).trim();
+    if (s === "") return null;
+    const n = Number(s.replace(/[^\d.-]/g, ""));
+    if (!isFinite(n) || isNaN(n) || n < 0) return null;
+    return Math.floor(n);
+}
+
+function bacaStokHarian(stokSheet) {
+    const out = {};
+    if (!stokSheet) return out;
+    const lr = stokSheet.getLastRow();
+    if (lr <= 1) return out;
+    const rawVals = stokSheet.getRange(2, 1, lr - 1, STOK_HEADERS.length).getValues();
+    const dispVals = stokSheet.getRange(2, 1, lr - 1, STOK_HEADERS.length).getDisplayValues();
+    for (let i = 0; i < rawVals.length; i++) {
+        const dStr = normalizeDateStr(rawVals[i][0] || dispVals[i][0]);
+        if (!dStr) continue;
+        const ayamKrispy = parseNullableStockVal(dispVals[i][1]);
+        const ayamBawang = parseNullableStockVal(dispVals[i][2]);
+        const sempol = parseNullableStockVal(dispVals[i][3]);
+        if (ayamKrispy === null && ayamBawang === null && sempol === null) continue;
+        out[dStr] = {
+            ayamKrispy: ayamKrispy,
+            ayamBawang: ayamBawang,
+            sempol: sempol,
+            updatedAt: String(dispVals[i][4] || "").replace(/^'+/, "").trim()
+        };
+    }
+    return out;
+}
+
+function simpanStokHarian(target) {
+    if (!target) return { status: "INVALID" };
+    const dateStr = normalizeDateStr(target.date);
+    if (!dateStr) return { status: "INVALID" };
+
+    const stokSheet = getOrInitStokSheet();
+    const lr = stokSheet.getLastRow();
+    let existingRow = -1;
+    let curKrispy = null;
+    let curBawang = null;
+    let curSempol = null;
+
+    if (lr > 1) {
+        const rawVals = stokSheet.getRange(2, 1, lr - 1, STOK_HEADERS.length).getValues();
+        const dispVals = stokSheet.getRange(2, 1, lr - 1, STOK_HEADERS.length).getDisplayValues();
+        for (let i = rawVals.length - 1; i >= 0; i--) {
+            const rDate = normalizeDateStr(rawVals[i][0] || dispVals[i][0]);
+            if (rDate === dateStr) {
+                existingRow = i + 2;
+                curKrispy = parseNullableStockVal(dispVals[i][1]);
+                curBawang = parseNullableStockVal(dispVals[i][2]);
+                curSempol = parseNullableStockVal(dispVals[i][3]);
+                break;
+            }
+        }
+    }
+
+    const nextKrispy = Object.prototype.hasOwnProperty.call(target, "ayamKrispy")
+        ? parseNullableStockVal(target.ayamKrispy)
+        : curKrispy;
+    const nextBawang = Object.prototype.hasOwnProperty.call(target, "ayamBawang")
+        ? parseNullableStockVal(target.ayamBawang)
+        : curBawang;
+    const nextSempol = Object.prototype.hasOwnProperty.call(target, "sempol")
+        ? parseNullableStockVal(target.sempol)
+        : curSempol;
+
+    const updatedAt = Utilities.formatDate(new Date(), TIMEZONE_WIB, "HH:mm");
+
+    if (nextKrispy === null && nextBawang === null && nextSempol === null) {
+        if (existingRow > 1) {
+            safeDeleteSingleRow(stokSheet, existingRow, STOK_HEADERS.length);
+            SpreadsheetApp.flush();
+        }
+        return {
+            status: "STOK_SAVED",
+            date: dateStr,
+            ayamKrispy: null,
+            ayamBawang: null,
+            sempol: null,
+            updatedAt: updatedAt
+        };
+    }
+
+    const rowData = [
+        dateStr,
+        nextKrispy === null ? "" : nextKrispy,
+        nextBawang === null ? "" : nextBawang,
+        nextSempol === null ? "" : nextSempol,
+        updatedAt
+    ];
+    const targetRow = existingRow > 1 ? existingRow : lr + 1;
+    const range = stokSheet.getRange(targetRow, 1, 1, STOK_HEADERS.length);
+    stokSheet.getRange(targetRow, 1).setNumberFormat("@");
+    stokSheet.getRange(targetRow, 5).setNumberFormat("@");
+    range.setValues([rowData]);
+    range.setHorizontalAlignment("center").setVerticalAlignment("middle");
+    SpreadsheetApp.flush();
+
+    return {
+        status: "STOK_SAVED",
+        date: dateStr,
+        ayamKrispy: nextKrispy,
+        ayamBawang: nextBawang,
+        sempol: nextSempol,
+        updatedAt: updatedAt
+    };
 }
 
 function safeClearDataRows(sheet, numCols) {
@@ -1915,6 +2073,70 @@ function hapusTransaksiSempol(target) {
     return { status: "NOT_FOUND" };
 }
 
+function findSempolRowIndex(sempolSheet, target) {
+    const lr = sempolSheet.getLastRow();
+    if (lr <= 1) return -1;
+
+    const targetId = String(target.id || "").trim();
+    const targetDate = normalizeDateStr(target.date);
+    const targetTime = String(target.time || "").replace(/^'+/, "").replace(/\./g, ":").trim();
+    const targetQty = Number(target.qty || target.totalSempol || 0);
+
+    const rawVals = sempolSheet.getRange(2, 1, lr - 1, 6).getValues();
+    const dispVals = sempolSheet.getRange(2, 1, lr - 1, 6).getDisplayValues();
+    const notes = sempolSheet.getRange(2, 2, lr - 1, 1).getNotes();
+
+    if (targetId) {
+        for (let i = rawVals.length - 1; i >= 0; i--) {
+            if (isSempolSummaryRow(rawVals[i], dispVals[i])) continue;
+            const rowId = (notes[i] && notes[i][0]) ? String(notes[i][0]).trim() : "";
+            if (rowId && targetId === rowId) {
+                return i + 2;
+            }
+        }
+    }
+
+    for (let i = rawVals.length - 1; i >= 0; i--) {
+        if (isSempolSummaryRow(rawVals[i], dispVals[i])) continue;
+        const rDate = normalizeDateStr(rawVals[i][0] || dispVals[i][0]);
+        const rTime = String(dispVals[i][1] || "").replace(/^'+/, "").replace(/\./g, ":").trim();
+        const rQty = Number(String(dispVals[i][3] || "").replace(/\D/g, "")) || 0;
+        const dateMatch = (!targetDate || rDate === targetDate);
+        const timeMatch = (!targetTime || !rTime || rTime === targetTime || rTime.slice(0, 5) === targetTime.slice(0, 5));
+
+        if (dateMatch && timeMatch && (targetQty === 0 || rQty === targetQty)) {
+            return i + 2;
+        }
+    }
+
+    return -1;
+}
+
+function ubahMetodeBayarSempol(target) {
+    if (!target) return { status: "NOT_FOUND" };
+    const sempolSheet = getOrInitSempolSheet();
+    const rowIdx = findSempolRowIndex(sempolSheet, target);
+    if (rowIdx <= 1) return { status: "NOT_FOUND" };
+
+    const nextMethod = normalizePaymentMethod(target.paymentMethod || target.metodeBayar);
+    const payCell = sempolSheet.getRange(rowIdx, SEMPOL_HEADERS.length);
+    payCell.setValue(nextMethod);
+    payCell.setHorizontalAlignment("center");
+    payCell.setNumberFormat("@");
+    if (nextMethod === "QRIS") {
+        payCell.setBackground("#E0F2FE").setFontWeight("bold").setFontColor("#0369A1");
+    } else {
+        payCell.setBackground("#FFFFFF").setFontWeight("normal").setFontColor("#71717A");
+    }
+    SpreadsheetApp.flush();
+    return {
+        status: "UPDATED",
+        row: rowIdx,
+        id: String(target.id || "").trim(),
+        paymentMethod: nextMethod
+    };
+}
+
 // =======================================================
 // 4. GEMINI AI VISION FALLBACK (SCAN NOTA BELANJA)
 // =======================================================
@@ -2117,6 +2339,44 @@ function doGet(e) {
                 notifyAppOnSheetChange();
             }
             return jsonResponse(res || { status: "NOT_FOUND" });
+        }
+
+        if (e && e.parameter && e.parameter.action === "update_sempol_payment" && e.parameter.data) {
+            const lock = LockService.getScriptLock();
+            const hasLock = lock.tryLock(15000);
+            if (!hasLock) {
+                return jsonResponse({ status: "BUSY", message: "Server sedang sibuk memproses transaksi lain, silakan coba sesaat lagi" });
+            }
+            let res = null;
+            try {
+                const smp = JSON.parse(e.parameter.data);
+                res = ubahMetodeBayarSempol(smp);
+            } finally {
+                lock.releaseLock();
+            }
+            if (res && res.status === "UPDATED") {
+                notifyAppOnSheetChange();
+            }
+            return jsonResponse(res || { status: "NOT_FOUND" });
+        }
+
+        if (e && e.parameter && e.parameter.action === "save_stok" && e.parameter.data) {
+            const lock = LockService.getScriptLock();
+            const hasLock = lock.tryLock(15000);
+            if (!hasLock) {
+                return jsonResponse({ status: "BUSY", message: "Server sedang sibuk memproses transaksi lain, silakan coba sesaat lagi" });
+            }
+            let res = null;
+            try {
+                const stok = JSON.parse(e.parameter.data);
+                res = simpanStokHarian(stok);
+            } finally {
+                lock.releaseLock();
+            }
+            if (res && res.status === "STOK_SAVED") {
+                notifyAppOnSheetChange();
+            }
+            return jsonResponse(res || { status: "INVALID" });
         }
 
         const sheet = getOrInitSheet();
@@ -2330,6 +2590,8 @@ function doGet(e) {
             }
         }
 
+        const dailyStocks = bacaStokHarian(getOrInitStokSheet());
+
         return jsonResponse({
             status: "OK",
             items: items,
@@ -2337,7 +2599,8 @@ function doGet(e) {
             customerCounts: customerCounts,
             sempol: sempol,
             sempolCustomerCounts: sempolCustomerCounts,
-            sempolSoldCounts: sempolSoldCounts
+            sempolSoldCounts: sempolSoldCounts,
+            dailyStocks: dailyStocks
         });
     } catch (err) {
         return jsonResponse({
@@ -2348,7 +2611,8 @@ function doGet(e) {
             customerCounts: {},
             sempol: [],
             sempolCustomerCounts: {},
-            sempolSoldCounts: {}
+            sempolSoldCounts: {},
+            dailyStocks: {}
         });
     }
 }
@@ -2390,6 +2654,18 @@ function doPost(e) {
             const res = ubahMetodeBayarPesanan(payload.order || payload.orderData || payload.item);
             responseObj = res || { status: "NOT_FOUND" };
             shouldNotify = (responseObj.status === "UPDATED");
+        }
+        // 1d. Ubah Metode Bayar Penjualan Sempol (Tunai <-> QRIS) -> Sheet "Sempol"
+        else if (action === "update_sempol_payment" && (payload.sempol || payload.sempolData || payload.item)) {
+            const res = ubahMetodeBayarSempol(payload.sempol || payload.sempolData || payload.item);
+            responseObj = res || { status: "NOT_FOUND" };
+            shouldNotify = (responseObj.status === "UPDATED");
+        }
+        // 1e. Simpan / Update Stok Awal Harian -> Sheet "Stok_Harian"
+        else if (action === "save_stok" && (payload.stok || payload.data || payload.item)) {
+            const res = simpanStokHarian(payload.stok || payload.data || payload.item);
+            responseObj = res || { status: "INVALID" };
+            shouldNotify = (responseObj.status === "STOK_SAVED");
         }
         // 2. Simpan Penjualan Sempol -> Sheet "Sempol"
         else if (action === "save_sempol" || payload.sheetName === "Sempol" || payload.sempol || payload.sempolData) {

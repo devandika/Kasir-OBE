@@ -469,6 +469,334 @@
       padding: 8px 4px;
     }
 
+    .cust-dd-menu {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .cust-dd-choice {
+      width: 100%;
+      min-height: 52px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: var(--bg-canvas);
+      color: var(--text-bright);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      text-align: left;
+      cursor: pointer;
+      transition-property: background-color, border-color, transform;
+      transition-duration: 150ms;
+      transition-timing-function: ease-out;
+    }
+
+    .cust-dd-choice:active {
+      transform: scale(0.98);
+    }
+
+    .cust-dd-choice-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .cust-dd-choice-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--text-bright);
+      line-height: 1.25;
+    }
+
+    .cust-dd-choice-sub {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.25;
+    }
+
+    .cust-dd-choice-arrow {
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .cust-dd-subhead {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-bottom: 2px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .cust-dd-back-btn {
+      min-height: 36px;
+      padding: 0 10px;
+      border-radius: 9px;
+      border: 1.5px solid var(--border);
+      background: var(--bg-canvas);
+      color: var(--text-bright);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+      transition-property: background-color, transform;
+      transition-duration: 150ms;
+      transition-timing-function: ease-out;
+    }
+
+    .cust-dd-back-btn:active {
+      transform: scale(0.96);
+    }
+
+    .cust-dd-subtitle {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--text-bright);
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .cust-dd-stok-form {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .cust-dd-stok-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .cust-dd-stok-label-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .cust-dd-stok-label {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text-bright);
+    }
+
+    .cust-dd-stok-meta {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .cust-dd-stok-input {
+      width: 100%;
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: var(--bg-canvas);
+      color: var(--text-bright);
+      font-size: 16px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      outline: none;
+      transition-property: border-color, background-color;
+      transition-duration: 150ms;
+      transition-timing-function: ease-out;
+    }
+
+    .cust-dd-stok-input:focus {
+      border-color: var(--accent);
+      background: var(--bg-card);
+    }
+
+    .cust-dd-stok-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .cust-dd-save-btn {
+      flex: 1;
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: 10px;
+      border: none;
+      background: var(--accent);
+      color: #FFFFFF;
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+      transition-property: transform, opacity;
+      transition-duration: 150ms;
+      transition-timing-function: ease-out;
+    }
+
+    .cust-dd-save-btn:active {
+      transform: scale(0.98);
+    }
+
+    .cust-dd-reset-btn {
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: 10px;
+      border: 1.5px solid #FECACA;
+      background: #FEF2F2;
+      color: #DC2626;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition-property: transform, background-color;
+      transition-duration: 150ms;
+      transition-timing-function: ease-out;
+    }
+
+    .cust-dd-reset-btn:active {
+      transform: scale(0.97);
+    }
+
+    .cust-dd-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: min(60vh, 420px);
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding-right: 2px;
+    }
+
+    .cust-dd-row {
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg-canvas);
+    }
+
+    .cust-dd-row-info {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      justify-content: center;
+    }
+
+    .cust-dd-row-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .cust-dd-row-summary {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-bright);
+      line-height: 1.3;
+      word-break: break-word;
+    }
+
+    .cust-dd-row-price {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cust-dd-row-local {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #F4F4F5;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+
+    .cust-dd-row-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+      width: 96px;
+      justify-content: center;
+    }
+
+    .cust-dd-row-actions .btn-order-last-pay,
+    .cust-dd-row-actions .btn-order-last-del {
+      min-height: 36px;
+      padding: 0 8px;
+      font-size: 11.5px;
+      width: 100%;
+    }
+
+    .ayam-stok-strip {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-bright);
+      font-variant-numeric: tabular-nums;
+      flex-wrap: wrap;
+    }
+
+    .ayam-stok-strip.hidden {
+      display: none !important;
+    }
+
+    .ayam-stok-chip {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 4px;
+    }
+
+    .ayam-stok-lbl {
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .ayam-stok-val {
+      color: var(--text-bright);
+      font-weight: 800;
+    }
+
+    .sempol-sisa-line {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #D4D4D8;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+    }
+
+    .sempol-sisa-line.hidden {
+      display: none !important;
+    }
+
     .header-cust-box.hidden {
       display: none !important;
     }
@@ -2889,8 +3217,8 @@
       </div>
     </header>
 
-    <!-- Dropdown Transaksi Ayam Terakhir (Turun Smooth dari Kotak Angka Pelanggan) -->
-    <div id="orderLastDropdown" class="order-last-dropdown" role="region" aria-label="Transaksi Ayam Terakhir">
+    <!-- Dropdown Menu Stok Awal & Daftar Pelanggan (Turun Smooth dari Kotak Angka Pelanggan) -->
+    <div id="orderLastDropdown" class="order-last-dropdown" role="region" aria-label="Menu Stok & Pelanggan">
       <div id="orderLastDropdownContent"></div>
     </div>
 
@@ -2963,6 +3291,8 @@
          BAGIAN B: TAB PESANAN (6 KOTAK TUNGGAL)
          ======================================================= -->
     <main id="viewPesanan" class="pesanan-area hidden">
+
+      <div id="ayamStokStrip" class="ayam-stok-strip hidden" aria-label="Sisa Ayam Hari Ini"></div>
 
       <div class="menu-grid-2col">
 
@@ -3185,6 +3515,7 @@
             <span class="sempol-sold-unit">Sempol</span>
             <span class="sempol-sold-rp" id="sempolOmzetTodayVal">(Rp 0)</span>
           </div>
+          <div id="sempolSisaLine" class="sempol-sisa-line hidden" aria-label="Sisa Sempol Hari Ini"></div>
         </div>
         <div class="sempol-summary-right">
           <div class="sempol-last-row">
@@ -3661,19 +3992,26 @@
         if (activeTab === "sempol") {
           el.textContent = getDailySempolCustomerCount(activeDate);
           if (box) {
-            box.setAttribute("title", "Total Pelanggan Sempol Hari Ini");
-            box.classList.remove("is-clickable", "is-open");
+            box.setAttribute("title", "Ketuk untuk atur stok awal / lihat pelanggan sempol");
+            box.classList.add("is-clickable");
           }
         } else {
           el.textContent = getDailyCustomerCount(activeDate);
           if (box) {
-            box.setAttribute("title", "Ketuk untuk lihat / koreksi transaksi ayam terakhir");
+            box.setAttribute("title", "Ketuk untuk atur stok awal / lihat pelanggan ayam");
             box.classList.toggle("is-clickable", activeTab === "pesanan");
           }
         }
       }
+      if (typeof updateStockDisplaysUI === "function") {
+        updateStockDisplaysUI();
+      }
       if (typeof renderOrderLastDropdown === "function" && isOrderLastDropdownOpen) {
-        renderOrderLastDropdown();
+        if (dropdownMode === "stok") {
+          if (typeof refreshDropdownStockMetaOnly === "function") refreshDropdownStockMetaOnly();
+        } else {
+          renderOrderLastDropdown();
+        }
       }
       if (typeof updateSempolStatsUI === "function") {
         updateSempolStatsUI();
@@ -3757,6 +4095,10 @@
     let transactions = safeGetStorage("geprek_tx_v3", "[]");
     let ordersHistory = safeGetStorage("geprek_orders_v1", "[]");
     let sempolHistory = safeGetStorage("geprek_sempol_v1", "[]");
+    let dailyStocks = safeGetStorage("geprek_daily_stocks_v1", "{}");
+    if (!dailyStocks || typeof dailyStocks !== "object" || Array.isArray(dailyStocks)) {
+      dailyStocks = {};
+    }
 
     function generateTransactionId() {
       const now = new Date();
@@ -3811,6 +4153,7 @@
         localStorage.setItem("geprek_tx_v3", JSON.stringify(transactions));
         localStorage.setItem("geprek_orders_v1", JSON.stringify(stripTransientFields(ordersHistory)));
         localStorage.setItem("geprek_sempol_v1", JSON.stringify(stripTransientFields(sempolHistory)));
+        localStorage.setItem("geprek_daily_stocks_v1", JSON.stringify(dailyStocks));
         localStorage.setItem("geprek_ocr_dict", JSON.stringify(ocrDict));
         localStorage.setItem("geprek_word_freq", JSON.stringify(wordFreq));
       } catch (e) { }
@@ -4968,6 +5311,11 @@
             : (Array.isArray(data.sempolOrders) ? data.sempolOrders : (Array.isArray(data.sempolItems) ? data.sempolItems : null));
 
           if (Array.isArray(rawSempolList)) {
+            const offlineSempolPayMap = new Map();
+            offlineDeletes
+              .filter(d => d.type === "sempol_payment" && d.item && d.item.id)
+              .forEach(d => offlineSempolPayMap.set(d.item.id, normalizePaymentMethod(d.item.paymentMethod)));
+
             const localSempolPayMap = new Map();
             sempolHistory.forEach(ls => {
               if (ls && ls.id && normalizePaymentMethod(ls.paymentMethod) === "QRIS") {
@@ -4980,9 +5328,11 @@
                 const qty = getSempolItemQty(s);
                 const totalPrice = getSempolItemPrice(s);
                 if (s.id) confirmedSyncedIds.add(s.id);
-                const serverPay = (s.paymentMethod || s.metodeBayar)
-                  ? normalizePaymentMethod(s.paymentMethod || s.metodeBayar)
-                  : (s.id && localSempolPayMap.has(s.id) ? localSempolPayMap.get(s.id) : "TUNAI");
+                const serverPay = (s.id && offlineSempolPayMap.has(s.id))
+                  ? offlineSempolPayMap.get(s.id)
+                  : ((s.paymentMethod || s.metodeBayar)
+                    ? normalizePaymentMethod(s.paymentMethod || s.metodeBayar)
+                    : (s.id && localSempolPayMap.has(s.id) ? localSempolPayMap.get(s.id) : "TUNAI"));
                 return {
                   ...s,
                   id: s.id || "",
@@ -5043,6 +5393,33 @@
                 localStorage.setItem("geprek_server_sempol_sold_counts", JSON.stringify(serverSempolSoldCounts));
               } catch (e) { }
             }
+          }
+
+          if (data.dailyStocks && typeof data.dailyStocks === "object" && !Array.isArray(data.dailyStocks)) {
+            const pendingStokDates = new Set(
+              offlineDeletes
+                .filter(d => d.type === "daily_stok" && d.item && d.item.date)
+                .map(d => normalizeDateYMD(d.item.date))
+                .filter(Boolean)
+            );
+            const mergedStocks = {};
+            Object.keys(data.dailyStocks).forEach(k => {
+              const dk = normalizeDateYMD(k);
+              const entry = data.dailyStocks[k];
+              if (!dk || !entry || typeof entry !== "object") return;
+              mergedStocks[dk] = {
+                ayamKrispy: parseNullableStockInput(entry.ayamKrispy),
+                ayamBawang: parseNullableStockInput(entry.ayamBawang),
+                sempol: parseNullableStockInput(entry.sempol),
+                updatedAt: String(entry.updatedAt || "")
+              };
+            });
+            pendingStokDates.forEach(dk => {
+              if (dailyStocks[dk]) {
+                mergedStocks[dk] = dailyStocks[dk];
+              }
+            });
+            dailyStocks = mergedStocks;
           }
 
           saveLocal();
@@ -6051,62 +6428,618 @@
       throw new Error("Gagal ubah metode bayar pesanan ayam: " + getText);
     }
 
-    // Dropdown Smooth Transaksi Ayam Terakhir (Dari Kotak Angka Total Pelanggan)
-    let isOrderLastDropdownOpen = false;
-    let pendingOrderAction = null; // { mode: "toggle_payment" | "delete", orderId, nextMethod }
+    // =======================================================
+    // STOK AWAL HARIAN (AYAM KRISPY, AYAM BAWANG, SEMPOL)
+    // =======================================================
+    function parseNullableStockInput(raw) {
+      if (raw === null || raw === undefined) return null;
+      const s = String(raw).trim();
+      if (s === "") return null;
+      const digits = s.replace(/\D/g, "");
+      if (digits === "") return null;
+      const n = parseInt(digits, 10);
+      if (!isFinite(n) || isNaN(n) || n < 0) return null;
+      return n;
+    }
 
-    function getLastOrderForActiveDate() {
+    function getDailyStockEntry(targetDate) {
+      const dk = normalizeDateYMD(targetDate || (datePicker ? datePicker.value : "") || getTodayWIB());
+      const raw = (dailyStocks && dk && dailyStocks[dk]) ? dailyStocks[dk] : null;
+      return {
+        date: dk,
+        ayamKrispy: raw ? parseNullableStockInput(raw.ayamKrispy) : null,
+        ayamBawang: raw ? parseNullableStockInput(raw.ayamBawang) : null,
+        sempol: raw ? parseNullableStockInput(raw.sempol) : null,
+        updatedAt: raw ? String(raw.updatedAt || "") : ""
+      };
+    }
+
+    function getDailyAyamSoldByVariant(targetDate) {
+      const dk = normalizeDateYMD(targetDate || (datePicker ? datePicker.value : "") || getTodayWIB());
+      let krispy = 0;
+      let bawang = 0;
+      if (Array.isArray(ordersHistory)) {
+        ordersHistory.forEach(o => {
+          if (!o || o._cancelledByUser || isOrderSummary(o)) return;
+          if (o.id && pendingDeleteOrderIds.has(o.id)) return;
+          if (!isSameDate(o.date, dk)) return;
+          const c = extractOrderMenuCounts(o);
+          krispy += (c.nasi_krispy || 0) + (c.ayam_krispy_aja_geprek || 0) + (c.ayam_krispy_aja_utuh || 0);
+          bawang += (c.nasi_bawang || 0) + (c.ayam_bawang_aja_geprek || 0) + (c.ayam_bawang_aja_utuh || 0);
+        });
+      }
+      return { krispy, bawang };
+    }
+
+    function updateStockDisplaysUI() {
       const activeDate = datePicker ? datePicker.value : getTodayWIB();
+      const entry = getDailyStockEntry(activeDate);
+
+      const ayamStrip = document.getElementById("ayamStokStrip");
+      if (ayamStrip) {
+        const hasKrispy = entry.ayamKrispy !== null;
+        const hasBawang = entry.ayamBawang !== null;
+        if (!hasKrispy && !hasBawang) {
+          ayamStrip.classList.add("hidden");
+          ayamStrip.innerHTML = "";
+        } else {
+          const sold = getDailyAyamSoldByVariant(activeDate);
+          const parts = [];
+          if (hasKrispy) {
+            const sisaK = entry.ayamKrispy - sold.krispy;
+            parts.push(`<span class="ayam-stok-chip"><span class="ayam-stok-lbl">Krispy Sisa:</span><span class="ayam-stok-val">${sisaK.toLocaleString("id-ID")} / ${entry.ayamKrispy.toLocaleString("id-ID")}</span></span>`);
+          }
+          if (hasBawang) {
+            const sisaB = entry.ayamBawang - sold.bawang;
+            parts.push(`<span class="ayam-stok-chip"><span class="ayam-stok-lbl">Bawang Sisa:</span><span class="ayam-stok-val">${sisaB.toLocaleString("id-ID")} / ${entry.ayamBawang.toLocaleString("id-ID")}</span></span>`);
+          }
+          ayamStrip.innerHTML = parts.join("");
+          ayamStrip.classList.remove("hidden");
+        }
+      }
+
+      const sempolSisaEl = document.getElementById("sempolSisaLine");
+      if (sempolSisaEl) {
+        if (entry.sempol === null) {
+          sempolSisaEl.classList.add("hidden");
+          sempolSisaEl.textContent = "";
+        } else {
+          const soldS = getDailySempolSoldCount(activeDate);
+          const sisaS = entry.sempol - soldS;
+          sempolSisaEl.textContent = `Sisa: ${sisaS.toLocaleString("id-ID")} / ${entry.sempol.toLocaleString("id-ID")}`;
+          sempolSisaEl.classList.remove("hidden");
+        }
+      }
+    }
+
+    async function saveDailyStockToSpreadsheet(payload, attempt = 1) {
+      const cleanPayload = {
+        date: normalizeDateYMD(payload.date),
+        ayamKrispy: parseNullableStockInput(payload.ayamKrispy),
+        ayamBawang: parseNullableStockInput(payload.ayamBawang),
+        sempol: parseNullableStockInput(payload.sempol)
+      };
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 20000);
+      try {
+        const res = await fetch(GAS_URL, {
+          method: "POST",
+          redirect: "follow",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            action: "save_stok",
+            appToken: APP_TOKEN,
+            sheetName: "Stok_Harian",
+            stok: cleanPayload
+          })
+        });
+        clearTimeout(timeoutId);
+        const text = await res.text();
+        const status = parseServerResponseStatus(text);
+        if (status === "BUSY" && attempt < 3) {
+          await new Promise(r => setTimeout(r, 1400 * attempt));
+          return saveDailyStockToSpreadsheet(payload, attempt + 1);
+        }
+        if (status === "STOK_SAVED") {
+          return "STOK_SAVED";
+        }
+      } catch (e) {
+        clearTimeout(timeoutId);
+      }
+
+      const getUrl = GAS_URL + "?action=save_stok&token=" + APP_TOKEN + "&data=" + encodeURIComponent(JSON.stringify(cleanPayload)) + "&t=" + Date.now();
+      const getRes = await fetch(getUrl, { method: "GET", redirect: "follow" });
+      const getText = await getRes.text();
+      const getStatus = parseServerResponseStatus(getText);
+      if (getStatus === "BUSY" && attempt < 3) {
+        await new Promise(r => setTimeout(r, 1400 * attempt));
+        return saveDailyStockToSpreadsheet(payload, attempt + 1);
+      }
+      if (getStatus === "STOK_SAVED") {
+        return "STOK_SAVED";
+      }
+      throw new Error("Gagal simpan stok harian: " + getText);
+    }
+
+    async function updateSempolPaymentInSpreadsheet(smp, attempt = 1) {
+      const cleanPayload = {
+        id: smp.id || "",
+        date: smp.date || "",
+        time: smp.time || "",
+        qty: getSempolItemQty(smp),
+        totalSempol: getSempolItemQty(smp),
+        paymentMethod: normalizePaymentMethod(smp.paymentMethod)
+      };
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 20000);
+      try {
+        const res = await fetch(GAS_URL, {
+          method: "POST",
+          redirect: "follow",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            action: "update_sempol_payment",
+            appToken: APP_TOKEN,
+            sheetName: "Sempol",
+            sempol: cleanPayload
+          })
+        });
+        clearTimeout(timeoutId);
+        const text = await res.text();
+        const status = parseServerResponseStatus(text);
+        if (status === "BUSY" && attempt < 3) {
+          await new Promise(r => setTimeout(r, 1400 * attempt));
+          return updateSempolPaymentInSpreadsheet(smp, attempt + 1);
+        }
+        if (status === "UPDATED" || status === "NOT_FOUND") {
+          return status;
+        }
+      } catch (e) {
+        clearTimeout(timeoutId);
+      }
+
+      const getUrl = GAS_URL + "?action=update_sempol_payment&token=" + APP_TOKEN + "&data=" + encodeURIComponent(JSON.stringify(cleanPayload)) + "&t=" + Date.now();
+      const getRes = await fetch(getUrl, { method: "GET", redirect: "follow" });
+      const getText = await getRes.text();
+      const getStatus = parseServerResponseStatus(getText);
+      if (getStatus === "BUSY" && attempt < 3) {
+        await new Promise(r => setTimeout(r, 1400 * attempt));
+        return updateSempolPaymentInSpreadsheet(smp, attempt + 1);
+      }
+      if (getStatus === "UPDATED" || getStatus === "NOT_FOUND") {
+        return getStatus;
+      }
+      throw new Error("Gagal ubah metode bayar sempol: " + getText);
+    }
+
+    async function persistDailyStockUpdate(nextEntry, toastLabel) {
+      const dk = normalizeDateYMD(nextEntry.date || (datePicker ? datePicker.value : getTodayWIB()));
+      const now = new Date();
+      const updatedAt = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      const record = {
+        date: dk,
+        ayamKrispy: parseNullableStockInput(nextEntry.ayamKrispy),
+        ayamBawang: parseNullableStockInput(nextEntry.ayamBawang),
+        sempol: parseNullableStockInput(nextEntry.sempol),
+        updatedAt
+      };
+
+      if (record.ayamKrispy === null && record.ayamBawang === null && record.sempol === null) {
+        delete dailyStocks[dk];
+      } else {
+        dailyStocks[dk] = record;
+      }
+
+      lastLocalMutationTs = Date.now();
+      saveLocal();
+      updateStockDisplaysUI();
+      updateSyncStatusUI();
+
+      const queueItem = {
+        id: `STOK-${dk}`,
+        date: dk,
+        ayamKrispy: record.ayamKrispy,
+        ayamBawang: record.ayamBawang,
+        sempol: record.sempol
+      };
+      addOfflinePendingDelete("daily_stok", queueItem);
+      showSheetSyncToast(`Menyimpan ${toastLabel} ke Spreadsheet...`, "loading", 0);
+
+      if (navigator.onLine) {
+        try {
+          const res = await saveDailyStockToSpreadsheet(queueItem);
+          if (res === "STOK_SAVED") {
+            removeOfflinePendingDelete(queueItem.id, "daily_stok");
+            notifyRemoteChange();
+            showSheetSyncToast(`${toastLabel} disimpan ke Spreadsheet`, "success", 3000);
+          } else {
+            showSheetSyncToast(`${toastLabel} disimpan di HP • Menunggu sinkron`, "warning", 3200);
+            enqueueSyncFlush();
+          }
+        } catch (err) {
+          console.warn("Gagal simpan stok harian (dicoba ulang otomatis):", err);
+          showSheetSyncToast(`${toastLabel} disimpan di HP • Menunggu sinkron`, "warning", 3200);
+          enqueueSyncFlush();
+        }
+      } else {
+        showSheetSyncToast(`${toastLabel} disimpan di HP • Sinkron saat online`, "warning", 3200);
+      }
+    }
+
+    // Dropdown Smooth Menu Stok Awal & Daftar Pelanggan (Ayam & Sempol)
+    let isOrderLastDropdownOpen = false;
+    let dropdownMode = "menu"; // "menu" | "stok" | "pelanggan"
+    let pendingOrderAction = null; // { kind: "order"|"sempol", mode: "toggle_payment"|"delete", id, idx, nextMethod }
+
+    function getDayOrdersForUI(activeDate) {
+      const list = [];
       for (let i = ordersHistory.length - 1; i >= 0; i--) {
         const o = ordersHistory[i];
         if (!o || o._cancelledByUser || isOrderSummary(o)) continue;
         if (o.id && pendingDeleteOrderIds.has(o.id)) continue;
-        if (isSameDate(o.date, activeDate)) return { index: i, item: o };
+        if (isSameDate(o.date, activeDate)) list.push({ index: i, item: o });
       }
-      return null;
+      return list;
+    }
+
+    function getDaySempolForUI(activeDate) {
+      const list = [];
+      for (let i = sempolHistory.length - 1; i >= 0; i--) {
+        const s = sempolHistory[i];
+        if (!s || s._cancelledByUser || isSempolSummary(s)) continue;
+        if (s.id && pendingDeleteSempolIds.has(s.id)) continue;
+        if (isSameDate(s.date, activeDate)) list.push({ index: i, item: s });
+      }
+      return list;
+    }
+
+    function getLastOrderForActiveDate() {
+      const activeDate = datePicker ? datePicker.value : getTodayWIB();
+      const dayList = getDayOrdersForUI(activeDate);
+      return dayList.length > 0 ? dayList[0] : null;
+    }
+
+    function setDropdownMode(mode) {
+      dropdownMode = mode;
+      renderOrderLastDropdown();
+      if (mode === "stok") {
+        // Focus sinkron di dalam event klik user agar keyboard HP langsung muncul
+        const firstId = activeTab === "sempol" ? "inputStokSempol" : "inputStokKrispy";
+        const el = document.getElementById(firstId);
+        if (el) {
+          el.focus();
+          try {
+            const len = el.value.length;
+            el.setSelectionRange(len, len);
+          } catch (e) { }
+        }
+      }
+    }
+
+    function refreshDropdownStockMetaOnly() {
+      const activeDate = datePicker ? datePicker.value : getTodayWIB();
+      const entry = getDailyStockEntry(activeDate);
+      if (activeTab === "sempol") {
+        const soldS = getDailySempolSoldCount(activeDate);
+        const metaEl = document.getElementById("stokMetaSempol");
+        if (metaEl) {
+          metaEl.textContent = entry.sempol !== null
+            ? `Awal ${entry.sempol} • Terjual ${soldS} • Sisa ${entry.sempol - soldS}`
+            : `Terjual ${soldS}`;
+        }
+      } else {
+        const sold = getDailyAyamSoldByVariant(activeDate);
+        const metaK = document.getElementById("stokMetaKrispy");
+        const metaB = document.getElementById("stokMetaBawang");
+        if (metaK) {
+          metaK.textContent = entry.ayamKrispy !== null
+            ? `Awal ${entry.ayamKrispy} • Terjual ${sold.krispy} • Sisa ${entry.ayamKrispy - sold.krispy}`
+            : `Terjual ${sold.krispy}`;
+        }
+        if (metaB) {
+          metaB.textContent = entry.ayamBawang !== null
+            ? `Awal ${entry.ayamBawang} • Terjual ${sold.bawang} • Sisa ${entry.ayamBawang - sold.bawang}`
+            : `Terjual ${sold.bawang}`;
+        }
+      }
+    }
+
+    function handleDropdownStockPreview(kind) {
+      const activeDate = datePicker ? datePicker.value : getTodayWIB();
+      const entry = getDailyStockEntry(activeDate);
+      if (kind === "sempol") {
+        const inp = document.getElementById("inputStokSempol");
+        const metaEl = document.getElementById("stokMetaSempol");
+        if (!inp || !metaEl) return;
+        const val = parseNullableStockInput(inp.value);
+        const soldS = getDailySempolSoldCount(activeDate);
+        if (entry.sempol !== null) {
+          const next = val !== null ? entry.sempol + val : entry.sempol;
+          metaEl.textContent = val !== null
+            ? `${entry.sempol} + ${val} = ${next} • Sisa ${next - soldS}`
+            : `Awal ${entry.sempol} • Terjual ${soldS} • Sisa ${entry.sempol - soldS}`;
+        } else {
+          metaEl.textContent = val !== null
+            ? `Awal ${val} • Terjual ${soldS} • Sisa ${val - soldS}`
+            : `Terjual ${soldS}`;
+        }
+      } else if (kind === "krispy") {
+        const inp = document.getElementById("inputStokKrispy");
+        const metaEl = document.getElementById("stokMetaKrispy");
+        if (!inp || !metaEl) return;
+        const val = parseNullableStockInput(inp.value);
+        const sold = getDailyAyamSoldByVariant(activeDate);
+        if (entry.ayamKrispy !== null) {
+          const next = val !== null ? entry.ayamKrispy + val : entry.ayamKrispy;
+          metaEl.textContent = val !== null
+            ? `${entry.ayamKrispy} + ${val} = ${next} • Sisa ${next - sold.krispy}`
+            : `Awal ${entry.ayamKrispy} • Terjual ${sold.krispy} • Sisa ${entry.ayamKrispy - sold.krispy}`;
+        } else {
+          metaEl.textContent = val !== null
+            ? `Awal ${val} • Terjual ${sold.krispy} • Sisa ${val - sold.krispy}`
+            : `Terjual ${sold.krispy}`;
+        }
+      } else if (kind === "bawang") {
+        const inp = document.getElementById("inputStokBawang");
+        const metaEl = document.getElementById("stokMetaBawang");
+        if (!inp || !metaEl) return;
+        const val = parseNullableStockInput(inp.value);
+        const sold = getDailyAyamSoldByVariant(activeDate);
+        if (entry.ayamBawang !== null) {
+          const next = val !== null ? entry.ayamBawang + val : entry.ayamBawang;
+          metaEl.textContent = val !== null
+            ? `${entry.ayamBawang} + ${val} = ${next} • Sisa ${next - sold.bawang}`
+            : `Awal ${entry.ayamBawang} • Terjual ${sold.bawang} • Sisa ${entry.ayamBawang - sold.bawang}`;
+        } else {
+          metaEl.textContent = val !== null
+            ? `Awal ${val} • Terjual ${sold.bawang} • Sisa ${val - sold.bawang}`
+            : `Terjual ${sold.bawang}`;
+        }
+      }
+    }
+
+    async function submitDropdownStock(e) {
+      if (e) e.preventDefault();
+      const activeDate = datePicker ? datePicker.value : getTodayWIB();
+      const entry = getDailyStockEntry(activeDate);
+
+      if (activeTab === "sempol") {
+        const inp = document.getElementById("inputStokSempol");
+        const typed = inp ? parseNullableStockInput(inp.value) : null;
+        if (typed === null) {
+          closeOrderLastDropdown();
+          return;
+        }
+        const nextSempol = entry.sempol !== null ? (entry.sempol + typed) : typed;
+        closeOrderLastDropdown();
+        await persistDailyStockUpdate({ ...entry, date: activeDate, sempol: nextSempol }, "Stok Sempol");
+      } else {
+        const inpK = document.getElementById("inputStokKrispy");
+        const inpB = document.getElementById("inputStokBawang");
+        const typedK = inpK ? parseNullableStockInput(inpK.value) : null;
+        const typedB = inpB ? parseNullableStockInput(inpB.value) : null;
+        if (typedK === null && typedB === null) {
+          closeOrderLastDropdown();
+          return;
+        }
+        const nextK = typedK !== null
+          ? (entry.ayamKrispy !== null ? entry.ayamKrispy + typedK : typedK)
+          : entry.ayamKrispy;
+        const nextB = typedB !== null
+          ? (entry.ayamBawang !== null ? entry.ayamBawang + typedB : typedB)
+          : entry.ayamBawang;
+        closeOrderLastDropdown();
+        await persistDailyStockUpdate({ ...entry, date: activeDate, ayamKrispy: nextK, ayamBawang: nextB }, "Stok Ayam");
+      }
+    }
+
+    async function resetDropdownStockForActiveTab() {
+      const activeDate = datePicker ? datePicker.value : getTodayWIB();
+      const entry = getDailyStockEntry(activeDate);
+      closeOrderLastDropdown();
+      if (activeTab === "sempol") {
+        await persistDailyStockUpdate({ ...entry, date: activeDate, sempol: null }, "Reset Stok Sempol");
+      } else {
+        await persistDailyStockUpdate({ ...entry, date: activeDate, ayamKrispy: null, ayamBawang: null }, "Reset Stok Ayam");
+      }
     }
 
     function renderOrderLastDropdown() {
       const contentEl = document.getElementById("orderLastDropdownContent");
       if (!contentEl) return;
-      const found = getLastOrderForActiveDate();
-      if (!found) {
-        contentEl.innerHTML = `<div class="order-last-empty">Belum ada transaksi ayam pada tanggal ini.</div>`;
+      const isSempol = activeTab === "sempol";
+      const activeDate = datePicker ? datePicker.value : getTodayWIB();
+      const entry = getDailyStockEntry(activeDate);
+      const dayRecords = isSempol ? getDaySempolForUI(activeDate) : getDayOrdersForUI(activeDate);
+
+      if (dropdownMode === "menu") {
+        const qrisCount = dayRecords.filter(r => normalizePaymentMethod(r.item.paymentMethod) === "QRIS").length;
+        let stokTitle = "";
+        let stokSub = "";
+        if (isSempol) {
+          const hasStok = entry.sempol !== null;
+          stokTitle = hasStok ? "Tambah Jumlah Sempol" : "Input Jumlah Sempol Awal";
+          if (hasStok) {
+            const soldS = getDailySempolSoldCount(activeDate);
+            stokSub = `Awal: ${entry.sempol.toLocaleString("id-ID")} • Sisa: ${(entry.sempol - soldS).toLocaleString("id-ID")}`;
+          } else {
+            stokSub = "Belum diatur";
+          }
+        } else {
+          const hasK = entry.ayamKrispy !== null;
+          const hasB = entry.ayamBawang !== null;
+          const hasAny = hasK || hasB;
+          stokTitle = hasAny ? "Tambah / Atur Jumlah Ayam" : "Input Jumlah Ayam Awal";
+          if (hasAny) {
+            const sold = getDailyAyamSoldByVariant(activeDate);
+            const kTxt = hasK ? `Krispy: ${entry.ayamKrispy - sold.krispy}/${entry.ayamKrispy}` : "Krispy: -";
+            const bTxt = hasB ? `Bawang: ${entry.ayamBawang - sold.bawang}/${entry.ayamBawang}` : "Bawang: -";
+            stokSub = `${kTxt} • ${bTxt}`;
+          } else {
+            stokSub = "Krispy & Bawang belum diatur";
+          }
+        }
+
+        const custSub = dayRecords.length > 0
+          ? `${dayRecords.length} transaksi • ${qrisCount} QRIS`
+          : "Belum ada transaksi hari ini";
+
+        contentEl.innerHTML = `
+          <div class="cust-dd-menu">
+            <button type="button" class="cust-dd-choice" onclick="setDropdownMode('stok')">
+              <div class="cust-dd-choice-text">
+                <span class="cust-dd-choice-title">${stokTitle}</span>
+                <span class="cust-dd-choice-sub">${stokSub}</span>
+              </div>
+              <svg class="cust-dd-choice-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="9 18 15 12 9 6"></polyline>
+              </svg>
+            </button>
+            <button type="button" class="cust-dd-choice" onclick="setDropdownMode('pelanggan')">
+              <div class="cust-dd-choice-text">
+                <span class="cust-dd-choice-title">Lihat Pelanggan</span>
+                <span class="cust-dd-choice-sub">${custSub}</span>
+              </div>
+              <svg class="cust-dd-choice-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="9 18 15 12 9 6"></polyline>
+              </svg>
+            </button>
+          </div>
+        `;
         return;
       }
-      const o = found.item;
-      const pay = normalizePaymentMethod(o.paymentMethod);
-      const isQris = pay === "QRIS";
-      const nextMethod = isQris ? "TUNAI" : "QRIS";
-      const shortTime = String(o.time || "").replace(/^'+/, "").slice(0, 5) || "--:--";
-      let price = Number(o.totalPrice) || 0;
-      if (price === 0 && Number(o.totalPorsi) > 1000) price = Number(o.totalPorsi);
 
-      contentEl.innerHTML = `
-        <div class="order-last-head">
-          <span class="order-last-title">Transaksi Ayam Terakhir</span>
-          <div class="order-last-badges">
-            <span class="order-last-time">${escapeHtml(shortTime)}</span>
-            <span class="order-last-pay-pill ${isQris ? "is-qris" : ""}">${pay}</span>
-          </div>
-        </div>
-        <div class="order-last-body">
-          <div class="order-last-summary">${escapeHtml(o.summary || "Pesanan Ayam")}</div>
-          <div class="order-last-price">${formatRp(price)}</div>
-        </div>
-        <div class="order-last-actions">
-          <button type="button" class="btn-order-last-pay ${isQris ? "to-tunai" : ""}" onclick="openConfirmOrderAction('toggle_payment')">
-            ${isQris ? "Ganti ke Tunai" : "Ganti ke QRIS"}
-          </button>
-          <button type="button" class="btn-order-last-del" onclick="openConfirmOrderAction('delete')">
-            Hapus
-          </button>
+      if (dropdownMode === "stok") {
+        if (isSempol) {
+          const hasS = entry.sempol !== null;
+          const soldS = getDailySempolSoldCount(activeDate);
+          const metaTxt = hasS
+            ? `Awal ${entry.sempol} • Terjual ${soldS} • Sisa ${entry.sempol - soldS}`
+            : `Terjual ${soldS}`;
+          contentEl.innerHTML = `
+            <div class="cust-dd-subhead">
+              <button type="button" class="cust-dd-back-btn" onclick="setDropdownMode('menu')">← Kembali</button>
+              <span class="cust-dd-subtitle">${hasS ? "Tambah Jumlah Sempol" : "Input Sempol Awal"}</span>
+            </div>
+            <form class="cust-dd-stok-form" onsubmit="submitDropdownStock(event)">
+              <div class="cust-dd-stok-field">
+                <div class="cust-dd-stok-label-row">
+                  <label class="cust-dd-stok-label" for="inputStokSempol">${hasS ? "Tambah Sempol" : "Sempol Awal"}</label>
+                  <span class="cust-dd-stok-meta" id="stokMetaSempol">${metaTxt}</span>
+                </div>
+                <input id="inputStokSempol" class="cust-dd-stok-input" type="tel" inputmode="numeric" pattern="[0-9]*" placeholder="${hasS ? "Jumlah tambahan sempol" : "Masukkan jumlah awal"}" autocomplete="off" oninput="handleDropdownStockPreview('sempol')" />
+              </div>
+              <div class="cust-dd-stok-actions">
+                ${hasS ? `<button type="button" class="cust-dd-reset-btn" onclick="resetDropdownStockForActiveTab()">Reset</button>` : ""}
+                <button type="submit" class="cust-dd-save-btn">${hasS ? "Tambah & Simpan" : "Simpan"}</button>
+              </div>
+            </form>
+          `;
+        } else {
+          const hasK = entry.ayamKrispy !== null;
+          const hasB = entry.ayamBawang !== null;
+          const hasAny = hasK || hasB;
+          const sold = getDailyAyamSoldByVariant(activeDate);
+          const metaKTxt = hasK
+            ? `Awal ${entry.ayamKrispy} • Terjual ${sold.krispy} • Sisa ${entry.ayamKrispy - sold.krispy}`
+            : `Terjual ${sold.krispy}`;
+          const metaBTxt = hasB
+            ? `Awal ${entry.ayamBawang} • Terjual ${sold.bawang} • Sisa ${entry.ayamBawang - sold.bawang}`
+            : `Terjual ${sold.bawang}`;
+          contentEl.innerHTML = `
+            <div class="cust-dd-subhead">
+              <button type="button" class="cust-dd-back-btn" onclick="setDropdownMode('menu')">← Kembali</button>
+              <span class="cust-dd-subtitle">${hasAny ? "Tambah / Input Ayam" : "Input Ayam Awal"}</span>
+            </div>
+            <form class="cust-dd-stok-form" onsubmit="submitDropdownStock(event)">
+              <div class="cust-dd-stok-field">
+                <div class="cust-dd-stok-label-row">
+                  <label class="cust-dd-stok-label" for="inputStokKrispy">${hasK ? "Tambah Ayam Krispy" : "Ayam Krispy Awal"}</label>
+                  <span class="cust-dd-stok-meta" id="stokMetaKrispy">${metaKTxt}</span>
+                </div>
+                <input id="inputStokKrispy" class="cust-dd-stok-input" type="tel" inputmode="numeric" pattern="[0-9]*" placeholder="${hasK ? "Jumlah tambahan krispy" : "Masukkan jumlah awal"}" autocomplete="off" oninput="handleDropdownStockPreview('krispy')" />
+              </div>
+              <div class="cust-dd-stok-field">
+                <div class="cust-dd-stok-label-row">
+                  <label class="cust-dd-stok-label" for="inputStokBawang">${hasB ? "Tambah Ayam Bawang" : "Ayam Bawang Awal"}</label>
+                  <span class="cust-dd-stok-meta" id="stokMetaBawang">${metaBTxt}</span>
+                </div>
+                <input id="inputStokBawang" class="cust-dd-stok-input" type="tel" inputmode="numeric" pattern="[0-9]*" placeholder="${hasB ? "Jumlah tambahan bawang" : "Masukkan jumlah awal"}" autocomplete="off" oninput="handleDropdownStockPreview('bawang')" />
+              </div>
+              <div class="cust-dd-stok-actions">
+                ${hasAny ? `<button type="button" class="cust-dd-reset-btn" onclick="resetDropdownStockForActiveTab()">Reset</button>` : ""}
+                <button type="submit" class="cust-dd-save-btn">Simpan</button>
+              </div>
+            </form>
+          `;
+        }
+        return;
+      }
+
+      // dropdownMode === "pelanggan"
+      const kind = isSempol ? "sempol" : "order";
+      const headerHtml = `
+        <div class="cust-dd-subhead">
+          <button type="button" class="cust-dd-back-btn" onclick="setDropdownMode('menu')">← Kembali</button>
+          <span class="cust-dd-subtitle">Pelanggan ${isSempol ? "Sempol" : "Ayam"} (${dayRecords.length})</span>
         </div>
       `;
+      if (dayRecords.length === 0) {
+        contentEl.innerHTML = headerHtml + `<div class="order-last-empty">Belum ada transaksi ${isSempol ? "sempol" : "ayam"} pada tanggal ini.</div>`;
+        return;
+      }
+
+      const rowsHtml = dayRecords.map(({ index, item }) => {
+        const pay = normalizePaymentMethod(item.paymentMethod);
+        const isQris = pay === "QRIS";
+        const shortTime = String(item.time || "").replace(/^'+/, "").slice(0, 5) || "--:--";
+        let price = 0;
+        let summaryText = "";
+        if (isSempol) {
+          const qty = getSempolItemQty(item);
+          price = getSempolItemPrice(item);
+          summaryText = `${qty}x Sempol`;
+        } else {
+          price = Number(item.totalPrice) || 0;
+          if (price === 0 && Number(item.totalPorsi) > 1000) price = Number(item.totalPorsi);
+          summaryText = item.summary || "Pesanan Ayam";
+        }
+        const safeId = escapeHtml(item.id || "");
+        const localBadge = item.synced === false ? `<span class="cust-dd-row-local">Lokal</span>` : "";
+
+        return `
+          <div class="cust-dd-row">
+            <div class="cust-dd-row-info">
+              <div class="cust-dd-row-top">
+                <span class="order-last-time">${escapeHtml(shortTime)}</span>
+                <span class="order-last-pay-pill ${isQris ? "is-qris" : ""}">${pay}</span>
+                ${localBadge}
+              </div>
+              <div class="cust-dd-row-summary">${escapeHtml(summaryText)}</div>
+              <div class="cust-dd-row-price">${formatRp(price)}</div>
+            </div>
+            <div class="cust-dd-row-actions">
+              <button type="button" class="btn-order-last-pay ${isQris ? "to-tunai" : ""}" data-action="toggle_payment" data-kind="${kind}" data-id="${safeId}" data-idx="${index}">
+                ${isQris ? "Ke Tunai" : "Ke QRIS"}
+              </button>
+              <button type="button" class="btn-order-last-del" data-action="delete" data-kind="${kind}" data-id="${safeId}" data-idx="${index}">
+                Hapus
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      contentEl.innerHTML = headerHtml + `<div class="cust-dd-list">${rowsHtml}</div>`;
     }
 
     function openOrderLastDropdown() {
-      if (activeTab !== "pesanan") return;
+      if (activeTab !== "pesanan" && activeTab !== "sempol") return;
+      dropdownMode = "menu";
       renderOrderLastDropdown();
       isOrderLastDropdownOpen = true;
       const dd = document.getElementById("orderLastDropdown");
@@ -6117,6 +7050,7 @@
 
     function closeOrderLastDropdown() {
       isOrderLastDropdownOpen = false;
+      dropdownMode = "menu";
       const dd = document.getElementById("orderLastDropdown");
       const box = document.getElementById("headerCustomerCounter");
       if (dd) dd.classList.remove("is-open");
@@ -6124,7 +7058,7 @@
     }
 
     function toggleOrderLastDropdown() {
-      if (activeTab !== "pesanan") return;
+      if (activeTab !== "pesanan" && activeTab !== "sempol") return;
       if (isOrderLastDropdownOpen) {
         closeOrderLastDropdown();
       } else {
@@ -6135,9 +7069,29 @@
     const headerCustBoxEl = document.getElementById("headerCustomerCounter");
     if (headerCustBoxEl) {
       headerCustBoxEl.addEventListener("click", (e) => {
-        if (activeTab !== "pesanan") return;
+        if (activeTab !== "pesanan" && activeTab !== "sempol") return;
         e.stopPropagation();
         toggleOrderLastDropdown();
+      });
+      headerCustBoxEl.addEventListener("keydown", (e) => {
+        if (activeTab !== "pesanan" && activeTab !== "sempol") return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          toggleOrderLastDropdown();
+        }
+      });
+    }
+
+    const orderDropdownContentEl = document.getElementById("orderLastDropdownContent");
+    if (orderDropdownContentEl) {
+      orderDropdownContentEl.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-action][data-kind]");
+        if (!btn) return;
+        const action = btn.getAttribute("data-action");
+        const kind = btn.getAttribute("data-kind");
+        const id = btn.getAttribute("data-id") || "";
+        const idx = parseInt(btn.getAttribute("data-idx") || "-1", 10);
+        openConfirmOrderAction(action, { kind, id, idx });
       });
     }
 
@@ -6150,19 +7104,55 @@
       closeOrderLastDropdown();
     });
 
-    function openConfirmOrderAction(mode) {
-      const found = getLastOrderForActiveDate();
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && isOrderLastDropdownOpen) {
+        closeOrderLastDropdown();
+      }
+    });
+
+    function resolveTargetRecord(kind, id, idx) {
+      const list = kind === "sempol" ? sempolHistory : ordersHistory;
+      if (!Array.isArray(list)) return null;
+      if (id) {
+        const byId = list.findIndex(r => r && r.id === id);
+        if (byId >= 0) return { index: byId, item: list[byId] };
+      }
+      if (typeof idx === "number" && idx >= 0 && idx < list.length && list[idx]) {
+        return { index: idx, item: list[idx] };
+      }
+      return null;
+    }
+
+    function openConfirmOrderAction(mode, target) {
+      let kind = "order";
+      let found = null;
+      if (target && typeof target === "object") {
+        kind = target.kind === "sempol" ? "sempol" : "order";
+        found = resolveTargetRecord(kind, target.id || "", target.idx);
+      } else {
+        found = getLastOrderForActiveDate();
+      }
       closeOrderLastDropdown();
-      if (!found) return;
+      if (!found || !found.item) return;
 
-      const o = found.item;
-      const pay = normalizePaymentMethod(o.paymentMethod);
+      const item = found.item;
+      const isSempol = kind === "sempol";
+      const pay = normalizePaymentMethod(item.paymentMethod);
       const nextMethod = pay === "QRIS" ? "TUNAI" : "QRIS";
-      const shortTime = String(o.time || "").replace(/^'+/, "").slice(0, 5);
-      let price = Number(o.totalPrice) || 0;
-      if (price === 0 && Number(o.totalPorsi) > 1000) price = Number(o.totalPorsi);
+      const shortTime = String(item.time || "").replace(/^'+/, "").slice(0, 5);
+      let price = 0;
+      let summaryLabel = "";
+      if (isSempol) {
+        const qty = getSempolItemQty(item);
+        price = getSempolItemPrice(item);
+        summaryLabel = `${qty}x Sempol`;
+      } else {
+        price = Number(item.totalPrice) || 0;
+        if (price === 0 && Number(item.totalPorsi) > 1000) price = Number(item.totalPorsi);
+        summaryLabel = item.summary || "Pesanan Ayam";
+      }
 
-      pendingOrderAction = { mode, orderId: o.id || "", nextMethod };
+      pendingOrderAction = { kind, mode, id: item.id || "", idx: found.index, nextMethod };
 
       const titleEl = document.getElementById("confirmOrderActionTitle");
       const leadEl = document.getElementById("confirmOrderActionLead");
@@ -6171,15 +7161,15 @@
       const yesBtn = document.getElementById("btnConfirmOrderActionYes");
 
       if (detailEl) {
-        detailEl.textContent = `${o.summary || "Pesanan Ayam"} — ${formatRp(price)}${shortTime ? " (" + shortTime + ")" : ""}`;
+        detailEl.textContent = `${summaryLabel} — ${formatRp(price)}${shortTime ? " (" + shortTime + ")" : ""}`;
       }
 
       if (mode === "delete") {
         if (titleEl) {
-          titleEl.textContent = "Hapus Transaksi Ayam?";
+          titleEl.textContent = `Hapus Transaksi ${isSempol ? "Sempol" : "Ayam"}?`;
           titleEl.style.color = "var(--exp-text)";
         }
-        if (leadEl) leadEl.textContent = "Yakin ingin menghapus transaksi ayam terakhir:";
+        if (leadEl) leadEl.textContent = `Yakin ingin menghapus transaksi ${isSempol ? "sempol" : "ayam"} ini:`;
         if (noteEl) noteEl.textContent = "Data ini akan dihapus dari aplikasi, antrean lokal, dan Google Sheets.";
         if (yesBtn) {
           yesBtn.textContent = "Ya, Hapus";
@@ -6219,21 +7209,31 @@
       const act = pendingOrderAction;
       closeConfirmOrderAction();
       if (!act) return;
-      if (act.mode === "delete") {
-        await undoLastAyamOrder(act.orderId);
-      } else if (act.mode === "toggle_payment") {
-        await toggleLastAyamOrderPayment(act.orderId, act.nextMethod);
+      if (act.kind === "sempol") {
+        if (act.mode === "delete") {
+          await deleteSempolRecord(act.id, act.idx);
+        } else if (act.mode === "toggle_payment") {
+          await toggleSempolPayment(act.id, act.idx, act.nextMethod);
+        }
+      } else {
+        if (act.mode === "delete") {
+          await undoLastAyamOrder(act.id, act.idx);
+        } else if (act.mode === "toggle_payment") {
+          await toggleLastAyamOrderPayment(act.id, act.nextMethod, act.idx);
+        }
       }
     }
 
-    async function undoLastAyamOrder(expectedOrderId) {
-      const found = getLastOrderForActiveDate();
-      if (!found) return;
-      let targetIdx = found.index;
-      if (expectedOrderId && found.item.id !== expectedOrderId) {
-        const byId = ordersHistory.findIndex(o => o && o.id === expectedOrderId);
-        if (byId >= 0) targetIdx = byId;
+    async function undoLastAyamOrder(expectedOrderId, expectedIdx) {
+      let found = null;
+      if (expectedOrderId || typeof expectedIdx === "number") {
+        found = resolveTargetRecord("order", expectedOrderId, expectedIdx);
       }
+      if (!found) {
+        found = getLastOrderForActiveDate();
+      }
+      if (!found) return;
+      const targetIdx = found.index;
 
       const removed = ordersHistory.splice(targetIdx, 1)[0];
       if (!removed) return;
@@ -6297,14 +7297,16 @@
       }
     }
 
-    async function toggleLastAyamOrderPayment(expectedOrderId, nextMethod) {
-      const found = getLastOrderForActiveDate();
-      if (!found) return;
-      let targetOrder = found.item;
-      if (expectedOrderId && targetOrder.id !== expectedOrderId) {
-        const byId = ordersHistory.find(o => o && o.id === expectedOrderId);
-        if (byId) targetOrder = byId;
+    async function toggleLastAyamOrderPayment(expectedOrderId, nextMethod, expectedIdx) {
+      let found = null;
+      if (expectedOrderId || typeof expectedIdx === "number") {
+        found = resolveTargetRecord("order", expectedOrderId, expectedIdx);
       }
+      if (!found) {
+        found = getLastOrderForActiveDate();
+      }
+      if (!found) return;
+      const targetOrder = found.item;
       if (!targetOrder) return;
 
       const normalizedNext = normalizePaymentMethod(nextMethod);
@@ -6584,6 +7586,10 @@
       } else {
         if (lastTxt) lastTxt.textContent = "Belum ada";
         if (undoBtn) undoBtn.classList.add("hidden");
+      }
+
+      if (typeof updateStockDisplaysUI === "function") {
+        updateStockDisplaysUI();
       }
     }
 
@@ -6926,16 +7932,22 @@
       undoLastSempolOrder();
     }
 
-    async function undoLastSempolOrder() {
-      const activeDate = datePicker ? datePicker.value : getTodayWIB();
-      let targetIdx = -1;
-      for (let i = sempolHistory.length - 1; i >= 0; i--) {
-        if (isSameDate(sempolHistory[i].date, activeDate) && !isSempolSummary(sempolHistory[i])) {
-          targetIdx = i;
-          break;
+    async function deleteSempolRecord(expectedId, expectedIdx) {
+      let found = null;
+      if (expectedId || typeof expectedIdx === "number") {
+        found = resolveTargetRecord("sempol", expectedId, expectedIdx);
+      }
+      if (!found) {
+        const activeDate = datePicker ? datePicker.value : getTodayWIB();
+        for (let i = sempolHistory.length - 1; i >= 0; i--) {
+          if (isSameDate(sempolHistory[i].date, activeDate) && !isSempolSummary(sempolHistory[i])) {
+            found = { index: i, item: sempolHistory[i] };
+            break;
+          }
         }
       }
-      if (targetIdx === -1) return;
+      if (!found) return;
+      const targetIdx = found.index;
 
       const removed = sempolHistory.splice(targetIdx, 1)[0];
       const removedQty = getSempolItemQty(removed);
@@ -6950,6 +7962,7 @@
       lastLocalMutationTs = Date.now();
       if (removed.id) {
         addPersistentPendingSempolDelete(removed.id);
+        removeOfflinePendingDelete(removed.id, "sempol_payment");
       }
 
       // ABORT SEKETIKA: Putus request socket HTTP jika masih dalam proses kirim
@@ -6989,7 +8002,7 @@
         try {
           const res = await deleteSempolFromSpreadsheet(removed);
           if (res === "DELETED") {
-            removeOfflinePendingDelete(removed.id);
+            removeOfflinePendingDelete(removed.id, "sempol");
           }
           notifyRemoteChange();
           showSheetSyncToast(`${removedQty} Sempol dihapus dari Spreadsheet`, "success", 3500);
@@ -7000,6 +8013,66 @@
         }
       } else {
         showSheetSyncToast(`${removedQty} Sempol dihapus di HP • Akan dihapus di Spreadsheet saat online`, "warning", 3500);
+      }
+    }
+
+    async function undoLastSempolOrder() {
+      await deleteSempolRecord("", null);
+    }
+
+    async function toggleSempolPayment(expectedId, expectedIdx, nextMethod) {
+      const found = resolveTargetRecord("sempol", expectedId, expectedIdx);
+      if (!found || !found.item) return;
+      const targetSempol = found.item;
+
+      const normalizedNext = normalizePaymentMethod(nextMethod);
+      const wasEverSentToServer = Boolean(
+        targetSempol.synced ||
+        targetSempol._everAttempted ||
+        (targetSempol.id && (inFlightSyncIds.has(targetSempol.id) || confirmedSyncedIds.has(targetSempol.id)))
+      );
+
+      targetSempol.paymentMethod = normalizedNext;
+      lastLocalMutationTs = Date.now();
+      saveLocal();
+      playQrisToggle(normalizedNext === "QRIS");
+      updateCustomerCounterUI();
+      renderUI();
+
+      if (!wasEverSentToServer) {
+        showSheetSyncToast(`Metode bayar sempol di antrean diubah ke ${normalizedNext}`, "success", 3200);
+        return;
+      }
+
+      const updatePayload = {
+        id: targetSempol.id || "",
+        date: targetSempol.date || "",
+        time: targetSempol.time || "",
+        qty: getSempolItemQty(targetSempol),
+        totalSempol: getSempolItemQty(targetSempol),
+        paymentMethod: normalizedNext
+      };
+      addOfflinePendingDelete("sempol_payment", updatePayload);
+      showSheetSyncToast(`Mengubah metode bayar sempol ke ${normalizedNext} di Spreadsheet...`, "loading", 0);
+
+      if (navigator.onLine) {
+        try {
+          const res = await updateSempolPaymentInSpreadsheet(updatePayload);
+          if (res === "UPDATED") {
+            removeOfflinePendingDelete(updatePayload.id, "sempol_payment");
+            notifyRemoteChange();
+            showSheetSyncToast(`Metode bayar sempol diubah ke ${normalizedNext} di Spreadsheet`, "success", 3500);
+          } else {
+            showSheetSyncToast(`Diubah ke ${normalizedNext} di HP • Menunggu sinkron Spreadsheet`, "warning", 3500);
+            enqueueSyncFlush();
+          }
+        } catch (err) {
+          console.warn("Gagal ubah metode bayar sempol di Sheets (dicoba ulang otomatis):", err);
+          showSheetSyncToast(`Diubah ke ${normalizedNext} di HP • Menunggu sinkron Spreadsheet`, "warning", 3500);
+          enqueueSyncFlush();
+        }
+      } else {
+        showSheetSyncToast(`Diubah ke ${normalizedNext} di HP • Akan disinkronkan saat online`, "warning", 3500);
       }
     }
 
@@ -7124,6 +8197,18 @@
               if (res === "UPDATED" || res === "NOT_FOUND") {
                 removeOfflinePendingDelete(del.item.id || del._key, "order_payment");
                 if (res === "UPDATED") anySentSuccessfully = true;
+              }
+            } else if (del.type === "sempol_payment") {
+              const res = await updateSempolPaymentInSpreadsheet(del.item);
+              if (res === "UPDATED" || res === "NOT_FOUND") {
+                removeOfflinePendingDelete(del.item.id || del._key, "sempol_payment");
+                if (res === "UPDATED") anySentSuccessfully = true;
+              }
+            } else if (del.type === "daily_stok") {
+              const res = await saveDailyStockToSpreadsheet(del.item);
+              if (res === "STOK_SAVED") {
+                removeOfflinePendingDelete(del.item.id || del._key, "daily_stok");
+                anySentSuccessfully = true;
               }
             } else if (del.type === "keuangan") {
               const res = await fetch(GAS_URL, {
