@@ -2362,6 +2362,11 @@
         btn.setAttribute("aria-selected", String(isActive));
       });
 
+      if (period === "all" && !state.allLoaded && navigator.onLine && !state.isLoading) {
+        fetchLiveData({ all: true });
+        return;
+      }
+
       if (period !== "custom") {
         const range = computePeriodRange(period);
         state.startDate = range.start;
@@ -3566,6 +3571,7 @@
         if (!rawStr) return false;
         const parsed = JSON.parse(rawStr);
         if (!parsed || !parsed.raw) return false;
+        state.allLoaded = Boolean(parsed.allLoaded);
         DATASET = buildDatasetFromSheets(parsed.raw);
         renderAll();
         finishInitialSkeleton();
@@ -3575,14 +3581,16 @@
       }
     }
 
-    async function fetchLiveData() {
+    async function fetchLiveData(options = {}) {
       if (state.isLoading) return;
       state.isLoading = true;
       showSyncAlert(false);
-      setSyncStatus("loading", "Menyinkronkan data Google Sheets...");
+      const wantAll = Boolean((options && options.all) || state.period === "all" || state.period === "custom");
+      const queryParam = wantAll ? "&all=1" : "&days=90";
+      setSyncStatus("loading", wantAll ? "Memuat seluruh histori Google Sheets..." : "Menyinkronkan data 90 hari terakhir...");
 
       try {
-        const res = await fetch(`${GAS_URL}?action=list&token=${encodeURIComponent(APP_TOKEN)}&t=${Date.now()}`, {
+        const res = await fetch(`${GAS_URL}?action=list&token=${encodeURIComponent(APP_TOKEN)}${queryParam}&t=${Date.now()}`, {
           method: "GET",
           redirect: "follow"
         });
@@ -3592,19 +3600,25 @@
           throw new Error((data && data.message) || "Respon server tidak valid");
         }
 
+        const isFull = !(data.range && data.range.isPartial);
+        if (isFull) state.allLoaded = true;
+
         DATASET = buildDatasetFromSheets(data);
         const nowStr = getNowTimeWIB();
         try {
-          localStorage.setItem(CACHE_KEY, JSON.stringify({ syncedAt: nowStr, raw: data }));
+          localStorage.setItem(CACHE_KEY, JSON.stringify({ syncedAt: nowStr, raw: data, allLoaded: Boolean(state.allLoaded) }));
         } catch (storageErr) { }
 
         if (state.period === "all") {
-          setPeriod("all");
-        } else {
-          renderAll();
+          const range = computePeriodRange("all");
+          state.startDate = range.start;
+          state.endDate = range.end;
+          document.getElementById("dateStart").value = range.start;
+          document.getElementById("dateEnd").value = range.end;
         }
+        renderAll();
         finishInitialSkeleton();
-        setSyncStatus("live", nowStr ? `Terhubung · Sinkron ${nowStr} WIB` : "Terhubung · Data Terbaru");
+        setSyncStatus("live", nowStr ? `Terhubung · Sinkron ${nowStr} WIB${isFull ? "" : " (90 hari)"}` : "Terhubung · Data Terbaru");
       } catch (err) {
         const hasData = DATASET.dailySales.length > 0 || DATASET.materialLogs.length > 0;
         finishInitialSkeleton();
@@ -3615,8 +3629,8 @@
       }
     }
 
-    document.getElementById("btnRefresh").addEventListener("click", fetchLiveData);
-    document.getElementById("btnRetrySync").addEventListener("click", fetchLiveData);
+    document.getElementById("btnRefresh").addEventListener("click", () => fetchLiveData({ all: Boolean(state.allLoaded || state.period === "all") }));
+    document.getElementById("btnRetrySync").addEventListener("click", () => fetchLiveData({ all: Boolean(state.allLoaded || state.period === "all") }));
 
     // ---------- Event Listeners ----------
     document.querySelectorAll(".period-btn").forEach((btn) => {

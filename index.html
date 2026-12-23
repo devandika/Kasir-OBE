@@ -4148,15 +4148,43 @@
       });
     }
 
-    function saveLocal() {
+    function saveLocalTx() {
       try {
         localStorage.setItem("geprek_tx_v3", JSON.stringify(transactions));
+      } catch (e) { }
+    }
+
+    function saveLocalOrders() {
+      try {
         localStorage.setItem("geprek_orders_v1", JSON.stringify(stripTransientFields(ordersHistory)));
+      } catch (e) { }
+    }
+
+    function saveLocalSempol() {
+      try {
         localStorage.setItem("geprek_sempol_v1", JSON.stringify(stripTransientFields(sempolHistory)));
+      } catch (e) { }
+    }
+
+    function saveLocalStocks() {
+      try {
         localStorage.setItem("geprek_daily_stocks_v1", JSON.stringify(dailyStocks));
+      } catch (e) { }
+    }
+
+    function saveLocalDict() {
+      try {
         localStorage.setItem("geprek_ocr_dict", JSON.stringify(ocrDict));
         localStorage.setItem("geprek_word_freq", JSON.stringify(wordFreq));
       } catch (e) { }
+    }
+
+    function saveLocal() {
+      saveLocalTx();
+      saveLocalOrders();
+      saveLocalSempol();
+      saveLocalStocks();
+      saveLocalDict();
     }
 
     function formatRp(n) {
@@ -4493,7 +4521,7 @@
       return counts;
     }
 
-    function handleChatInput(raw) {
+    function handleChatInput(raw, skipLazyFetch = false) {
       checkAutoDateWIB(false);
       const clean = raw.trim();
       const lower = clean.toLowerCase();
@@ -4565,6 +4593,32 @@
         }
 
         const anchorDate = datePicker.value;
+
+        // Lazy-load bulan arsip jika rentang rekap menjangkau bulan yang belum dimuat
+        if (!skipLazyFetch && navigator.onLine && !allMonthsLoaded) {
+          let needFrom = "";
+          let needTo = "";
+          if (rangeStartDate && rangeEndDate) {
+            needFrom = rangeStartDate;
+            needTo = rangeEndDate;
+          } else if (specificTargetDate) {
+            needFrom = specificTargetDate;
+            needTo = specificTargetDate;
+          } else if (anchorDate) {
+            const dEnd = new Date(anchorDate + "T12:00:00Z");
+            const dStart = new Date(dEnd);
+            dStart.setUTCDate(dStart.getUTCDate() - maxDiff);
+            needFrom = dStart.toISOString().slice(0, 10);
+            needTo = dEnd.toISOString().slice(0, 10);
+          }
+          if (needFrom && needTo && hasMissingMonthInRange(needFrom, needTo)) {
+            showToast("Memuat data arsip untuk rekap...", 2200);
+            syncFromSheets(true, { from: needFrom, to: needTo }).then(() => {
+              handleChatInput(raw, true);
+            });
+            return;
+          }
+        }
         const isDateInRange = (itemDate) => {
           const normItem = normalizeDateYMD(itemDate);
           if (!normItem) return false;
@@ -5184,13 +5238,62 @@
       }
     }
 
-    async function syncFromSheets(silent = false) {
+    const CLIENT_ID = Math.random().toString(36).slice(2, 8);
+    const loadedMonths = new Set();
+    let allMonthsLoaded = false;
+
+    function getMonthsBetweenDates(fromYMD, toYMD) {
+      const m1 = String(fromYMD || "").slice(0, 7);
+      const m2 = String(toYMD || "").slice(0, 7);
+      if (!/^\d{4}-\d{2}$/.test(m1) || !/^\d{4}-\d{2}$/.test(m2)) return [];
+      const out = [];
+      let [y, mo] = m1.split("-").map(Number);
+      const [ey, emo] = m2.split("-").map(Number);
+      let guard = 0;
+      while ((y < ey || (y === ey && mo <= emo)) && guard < 120) {
+        out.push(`${y}-${String(mo).padStart(2, "0")}`);
+        mo++;
+        if (mo > 12) { mo = 1; y++; }
+        guard++;
+      }
+      return out;
+    }
+
+    function hasMissingMonthInRange(fromYMD, toYMD) {
+      if (allMonthsLoaded) return false;
+      const months = getMonthsBetweenDates(fromYMD, toYMD);
+      return months.some(mk => !loadedMonths.has(mk));
+    }
+
+    function isDateInRangeInclusive(d, fromYMD, toYMD) {
+      const nd = normalizeDateYMD(d);
+      if (!nd) return false;
+      if (fromYMD && nd < fromYMD) return false;
+      if (toYMD && nd > toYMD) return false;
+      return true;
+    }
+
+    async function syncFromSheets(silent = false, options = {}) {
       const btnSync = document.getElementById("btnTopLeftAction");
       if (btnSync) btnSync.classList.add("spinning");
       const syncStartedAt = Date.now();
+      const opts = options && typeof options === "object" ? options : {};
+
+      // Default kasir: tarik hanya bulan kalender berjalan agar ringan
+      let queryParams = "";
+      if (opts.all) {
+        queryParams = "&all=1";
+      } else if (opts.from && opts.to) {
+        queryParams = `&from=${encodeURIComponent(opts.from)}&to=${encodeURIComponent(opts.to)}`;
+      } else if (opts.month && /^\d{4}-\d{2}$/.test(opts.month)) {
+        queryParams = `&month=${encodeURIComponent(opts.month)}`;
+      } else {
+        const curMonth = getTodayWIB().slice(0, 7);
+        queryParams = `&month=${encodeURIComponent(curMonth)}`;
+      }
 
       try {
-        const res = await fetch(GAS_URL + "?action=list&token=" + APP_TOKEN + "&t=" + Date.now(), {
+        const res = await fetch(GAS_URL + "?action=list&token=" + APP_TOKEN + queryParams + "&t=" + Date.now(), {
           method: "GET",
           redirect: "follow"
         });
@@ -5201,11 +5304,22 @@
         if (data && (Array.isArray(data.items) || data.status === "OK")) {
           const itemsList = Array.isArray(data.items) ? data.items : [];
           const hasNewerLocalChange = (syncStartedAt < lastLocalMutationTs);
+          const rangeMeta = (data.range && typeof data.range === "object") ? data.range : { isPartial: false, from: "", to: "" };
+          const isPartial = Boolean(rangeMeta.isPartial && rangeMeta.from && rangeMeta.to);
+          const rFrom = isPartial ? rangeMeta.from : "";
+          const rTo = isPartial ? rangeMeta.to : "";
+
+          if (isPartial) {
+            getMonthsBetweenDates(rFrom, rTo).forEach(mk => loadedMonths.add(mk));
+          } else {
+            allMonthsLoaded = true;
+          }
 
           const offlineDeletes = getOfflinePendingDeletes();
           const offlineKeuanganIds = new Set(offlineDeletes.filter(d => d.type === "keuangan").map(d => d.item && d.item.id).filter(Boolean));
           const offlineSempolIds = new Set(offlineDeletes.filter(d => d.type === "sempol").map(d => d.item && d.item.id).filter(Boolean));
 
+          const outsideTx = isPartial ? transactions.filter(t => t && t.synced && !isDateInRangeInclusive(t.date, rFrom, rTo)) : [];
           const localDrafts = transactions.filter(t => !t.synced);
           const remoteItems = itemsList
             .filter(r => r && String(r.type || "").toUpperCase() !== "REKAP" && !String(r.desc || "").toUpperCase().startsWith("TOTAL PENGELUARAN") && !(r.id && offlineKeuanganIds.has(r.id)))
@@ -5224,7 +5338,7 @@
             if (!ld.id) return true;
             return !remoteItems.some(ri => ri.id && ri.id === ld.id);
           });
-          transactions = [...remoteItems, ...remainingLocalDrafts];
+          transactions = [...outsideTx, ...remoteItems, ...remainingLocalDrafts];
 
           if (Array.isArray(data.orders)) {
             const offlineOrderDeleteIds = new Set(
@@ -5243,6 +5357,9 @@
                 localOrderPayMap.set(lo.id, "QRIS");
               }
             });
+            const outsideOrders = isPartial
+              ? ordersHistory.filter(o => o && !o._cancelledByUser && o.synced && !isDateInRangeInclusive(o.date, rFrom, rTo) && !(o.id && (pendingDeleteOrderIds.has(o.id) || offlineOrderDeleteIds.has(o.id))))
+              : [];
             const remoteOrders = data.orders
               .filter(o => o && !isOrderSummary(o) && !(o.id && (pendingDeleteOrderIds.has(o.id) || offlineOrderDeleteIds.has(o.id))))
               .map(o => {
@@ -5270,23 +5387,22 @@
               });
 
             const remoteOrderIds = new Set(remoteOrders.map(ro => ro.id).filter(Boolean));
-            // Jika ada pesanan yang baru diinput user dan kini benar-benar muncul di Spreadsheet, tampilkan notif konfirmasi
             remoteOrders.forEach(ro => {
               if (ro.id && pendingUserNotifyMap.has(ro.id) && !notifiedSyncedIds.has(ro.id)) {
                 const entry = pendingUserNotifyMap.get(ro.id);
                 notifyTransactionConfirmedInSheet("order", entry ? entry.item : ro);
               }
             });
-            // Pertahankan pesanan lokal yang belum tersinkron, atau baru saja terkonfirmasi setelah snapshot GET ini dimulai
             const preservedLocalOrders = ordersHistory.filter(u => {
               if (!u || u._cancelledByUser) return false;
               if (u.id && (pendingDeleteOrderIds.has(u.id) || offlineOrderDeleteIds.has(u.id))) return false;
               if (u.id && remoteOrderIds.has(u.id)) return false;
+              if (isPartial && u.synced && !isDateInRangeInclusive(u.date, rFrom, rTo)) return false;
               if (!u.synced) return true;
               if (hasNewerLocalChange && u.id && confirmedSyncedIds.has(u.id)) return true;
               return false;
             });
-            ordersHistory = [...remoteOrders, ...preservedLocalOrders];
+            ordersHistory = [...outsideOrders, ...remoteOrders, ...preservedLocalOrders];
 
             const recomputedOrderCust = {};
             ordersHistory.forEach(o => {
@@ -5322,6 +5438,9 @@
                 localSempolPayMap.set(ls.id, "QRIS");
               }
             });
+            const outsideSempol = isPartial
+              ? sempolHistory.filter(s => s && !s._cancelledByUser && s.synced && !isDateInRangeInclusive(s.date, rFrom, rTo) && !(s.id && (pendingDeleteSempolIds.has(s.id) || offlineSempolIds.has(s.id))))
+              : [];
             const remoteSempol = rawSempolList
               .filter(s => s && !isSempolSummary(s) && !(s.id && (pendingDeleteSempolIds.has(s.id) || offlineSempolIds.has(s.id))))
               .map(s => {
@@ -5348,7 +5467,6 @@
                 };
               });
             const remoteSempolIds = new Set(remoteSempol.map(rs => rs.id).filter(Boolean));
-            // Jika ada transaksi sempol yang baru diinput user dan kini benar-benar muncul di Spreadsheet, tampilkan notif konfirmasi
             remoteSempol.forEach(rs => {
               if (rs.id && pendingUserNotifyMap.has(rs.id) && !notifiedSyncedIds.has(rs.id)) {
                 const entry = pendingUserNotifyMap.get(rs.id);
@@ -5359,11 +5477,12 @@
               if (!u) return false;
               if (u.id && (pendingDeleteSempolIds.has(u.id) || offlineSempolIds.has(u.id))) return false;
               if (u.id && remoteSempolIds.has(u.id)) return false;
+              if (isPartial && u.synced && !isDateInRangeInclusive(u.date, rFrom, rTo)) return false;
               if (!u.synced) return true;
               if (hasNewerLocalChange && u.id && confirmedSyncedIds.has(u.id)) return true;
               return false;
             });
-            sempolHistory = [...remoteSempol, ...preservedLocalSempol];
+            sempolHistory = [...outsideSempol, ...remoteSempol, ...preservedLocalSempol];
 
             const recomputedCust = {};
             const recomputedSold = {};
@@ -5403,6 +5522,14 @@
                 .filter(Boolean)
             );
             const mergedStocks = {};
+            if (isPartial) {
+              Object.keys(dailyStocks || {}).forEach(k => {
+                const dk = normalizeDateYMD(k);
+                if (dk && !isDateInRangeInclusive(dk, rFrom, rTo)) {
+                  mergedStocks[dk] = dailyStocks[k];
+                }
+              });
+            }
             Object.keys(data.dailyStocks).forEach(k => {
               const dk = normalizeDateYMD(k);
               const entry = data.dailyStocks[k];
@@ -5449,12 +5576,17 @@
       es.onmessage = (event) => {
         try {
           const payload = JSON.parse(event.data);
-          if (payload && payload.message && payload.message.includes("SHEET_CHANGED")) {
-            const now = Date.now();
-            if (now - lastPushSyncTime > 4000) {
-              lastPushSyncTime = now;
-              syncFromSheets(true);
-            }
+          const msg = payload && payload.message ? String(payload.message) : "";
+          if (!msg.includes("SHEET_CHANGED")) return;
+          // Stop self-echo dari tab sendiri
+          if (msg.includes("|" + CLIENT_ID + "|")) return;
+          // Abaikan push server jika baru saja selesai mutasi lokal & tidak ada antrean
+          if (!msg.includes("|") && (Date.now() - lastLocalMutationTs <= 5000) && getPendingSyncCount() === 0) return;
+          const now = Date.now();
+          if (now - lastPushSyncTime > 4500) {
+            lastPushSyncTime = now;
+            const activeMonth = (datePicker && datePicker.value) ? datePicker.value.slice(0, 7) : getTodayWIB().slice(0, 7);
+            syncFromSheets(true, { month: activeMonth });
           }
         } catch (e) { }
       };
@@ -5463,7 +5595,7 @@
     function notifyRemoteChange() {
       fetch(`https://ntfy.sh/${PUSH_TOPIC}`, {
         method: "POST",
-        body: "SHEET_CHANGED_" + Date.now()
+        body: "SHEET_CHANGED|" + CLIENT_ID + "|" + Date.now()
       }).catch(() => { });
     }
 
@@ -6635,7 +6767,7 @@
       }
 
       lastLocalMutationTs = Date.now();
-      saveLocal();
+      saveLocalStocks();
       updateStockDisplaysUI();
       updateSyncStatusUI();
 
@@ -7099,8 +7231,9 @@
       if (!isOrderLastDropdownOpen) return;
       const dd = document.getElementById("orderLastDropdown");
       const box = document.getElementById("headerCustomerCounter");
-      if (dd && dd.contains(e.target)) return;
-      if (box && box.contains(e.target)) return;
+      const path = typeof e.composedPath === "function" ? e.composedPath() : [];
+      if (dd && (dd.contains(e.target) || path.includes(dd))) return;
+      if (box && (box.contains(e.target) || path.includes(box))) return;
       closeOrderLastDropdown();
     });
 
@@ -7262,7 +7395,7 @@
         localStorage.setItem("geprek_server_cust_counts", JSON.stringify(serverCustomerCounts));
       } catch (e) { }
 
-      saveLocal();
+      saveLocalOrders();
       playTing();
       updateCustomerCounterUI();
       updateSyncStatusUI();
@@ -7319,7 +7452,7 @@
       // Ubah langsung di objek antrean lokal & simpan ke localStorage
       targetOrder.paymentMethod = normalizedNext;
       lastLocalMutationTs = Date.now();
-      saveLocal();
+      saveLocalOrders();
       playQrisToggle(normalizedNext === "QRIS");
       updateCustomerCounterUI();
       renderUI();
@@ -7478,7 +7611,7 @@
       } else if (serverCustomerCounts) {
         serverCustomerCounts[actDate] = 1;
       }
-      saveLocal();
+      saveLocalOrders();
       updateCustomerCounterUI();
       renderUI();
 
@@ -7875,7 +8008,7 @@
       serverSempolCustomerCounts[actDate] = (Number(serverSempolCustomerCounts[actDate]) || 0) + 1;
       serverSempolSoldCounts[actDate] = (Number(serverSempolSoldCounts[actDate]) || 0) + qty;
 
-      saveLocal();
+      saveLocalSempol();
       playCekring();
 
       updateSempolDraftUI();
@@ -7980,7 +8113,7 @@
         localStorage.setItem("geprek_server_sempol_sold_counts", JSON.stringify(serverSempolSoldCounts));
       } catch (e) { }
 
-      saveLocal();
+      saveLocalSempol();
       playTing();
       updateCustomerCounterUI();
       updateSempolDraftUI();
@@ -8034,7 +8167,7 @@
 
       targetSempol.paymentMethod = normalizedNext;
       lastLocalMutationTs = Date.now();
-      saveLocal();
+      saveLocalSempol();
       playQrisToggle(normalizedNext === "QRIS");
       updateCustomerCounterUI();
       renderUI();
@@ -8520,6 +8653,11 @@
       userManuallyChangedDate = (datePicker.value !== getTodayWIB());
       closeOrderLastDropdown();
       renderUI();
+      const targetMonth = datePicker.value ? datePicker.value.slice(0, 7) : "";
+      if (targetMonth && !allMonthsLoaded && !loadedMonths.has(targetMonth) && navigator.onLine) {
+        showToast(`Memuat data bulan ${targetMonth}...`, 2000);
+        syncFromSheets(true, { month: targetMonth });
+      }
     };
 
     function activateTab(tab) {

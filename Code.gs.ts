@@ -209,6 +209,10 @@ function simpanStokHarian(target) {
     if (!target) return { status: "INVALID" };
     const dateStr = normalizeDateStr(target.date);
     if (!dateStr) return { status: "INVALID" };
+    const mk = dateStr.slice(0, 7);
+    if (isMonthArchived(mk)) {
+        return archiveUpsertStok(mk, target);
+    }
 
     const stokSheet = getOrInitStokSheet();
     const lr = stokSheet.getLastRow();
@@ -468,6 +472,1191 @@ function normalizeDateStr(val) {
     return s;
 }
 
+function normalizeDateStrCached(val, cacheObj) {
+    if (val === null || val === undefined || val === "") return "";
+    if (typeof val === "string") {
+        if (Object.prototype.hasOwnProperty.call(cacheObj, val)) {
+            return cacheObj[val];
+        }
+        const res = normalizeDateStr(val);
+        cacheObj[val] = res;
+        return res;
+    }
+    return normalizeDateStr(val);
+}
+
+// =======================================================
+// 0. VERSI DATA, CHUNKED CACHE & ARSIP BULANAN GABUNGAN
+// =======================================================
+const MONTH_NAMES_ID = [
+    "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+    "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+];
+
+const ARCHIVE_DATA_START_ROW = 3; // Baris 1: judul blok merged, Baris 2: header kolom, Baris 3+: data
+const ARCHIVE_BLOCKS = {
+    log: { key: "log", title: "LOG TRANSAKSI", startCol: 1, numCols: TABLE_HEADERS.length, headers: TABLE_HEADERS, sepColAfter: 9 },
+    order: { key: "order", title: "AYAM", startCol: 10, numCols: ORDER_HEADERS.length, headers: ORDER_HEADERS, sepColAfter: 27 },
+    sempol: { key: "sempol", title: "SEMPOL", startCol: 28, numCols: SEMPOL_HEADERS.length, headers: SEMPOL_HEADERS, sepColAfter: 37 },
+    stok: { key: "stok", title: "STOK HARIAN", startCol: 38, numCols: STOK_HEADERS.length, headers: STOK_HEADERS, sepColAfter: 0 }
+};
+const ARCHIVE_TOTAL_COLS = 38 + STOK_HEADERS.length - 1; // 42 kolom (A..AP)
+
+function getDataVersion() {
+    try {
+        const props = PropertiesService.getScriptProperties();
+        let v = props.getProperty("DATA_VERSION");
+        if (!v) {
+            v = String(Date.now());
+            props.setProperty("DATA_VERSION", v);
+        }
+        return v;
+    } catch (e) {
+        return "0";
+    }
+}
+
+function bumpDataVersion() {
+    const v = String(Date.now());
+    try {
+        PropertiesService.getScriptProperties().setProperty("DATA_VERSION", v);
+    } catch (e) { }
+    return v;
+}
+
+function getChunkedCache(key) {
+    try {
+        const cache = CacheService.getScriptCache();
+        if (!cache) return null;
+        const metaRaw = cache.get(key + "_meta");
+        if (!metaRaw) return null;
+        const count = parseInt(metaRaw, 10);
+        if (!count || count <= 0) return null;
+        const chunkKeys = [];
+        for (let i = 0; i < count; i++) chunkKeys.push(key + "_" + i);
+        const chunks = cache.getAll(chunkKeys);
+        let out = "";
+        for (let i = 0; i < count; i++) {
+            const part = chunks[chunkKeys[i]];
+            if (part === undefined || part === null) return null;
+            out += part;
+        }
+        return out;
+    } catch (e) {
+        return null;
+    }
+}
+
+function putChunkedCache(key, str, ttlSec) {
+    try {
+        const cache = CacheService.getScriptCache();
+        if (!cache || !str) return;
+        const CHUNK_SIZE = 90000;
+        const count = Math.ceil(str.length / CHUNK_SIZE);
+        if (count > 20) return; // Batasi agar tidak membebani kuota CacheService
+        const obj = {};
+        obj[key + "_meta"] = String(count);
+        for (let i = 0; i < count; i++) {
+            obj[key + "_" + i] = str.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
+        }
+        cache.putAll(obj, ttlSec || 300);
+    } catch (e) { }
+}
+
+function getCurrentMonthWIB() {
+    return Utilities.formatDate(new Date(), TIMEZONE_WIB, "yyyy-MM");
+}
+
+function getMonthRange(monthKey) {
+    const m = String(monthKey || "").match(/^(\d{4})-(\d{2})$/);
+    if (!m) return null;
+    const y = parseInt(m[1], 10);
+    const mo = parseInt(m[2], 10);
+    const lastDay = new Date(y, mo, 0).getDate();
+    return {
+        from: m[1] + "-" + m[2] + "-01",
+        to: m[1] + "-" + m[2] + "-" + String(lastDay).padStart(2, "0")
+    };
+}
+
+function getArchiveTabName(monthKey) {
+    const m = String(monthKey || "").match(/^(\d{4})-(\d{2})$/);
+    if (!m) return "";
+    const moIdx = parseInt(m[2], 10) - 1;
+    if (moIdx < 0 || moIdx > 11) return "";
+    return MONTH_NAMES_ID[moIdx] + " " + m[1];
+}
+
+function parseMonthFromArchiveTabName(tabName) {
+    const s = String(tabName || "").trim();
+    const m = s.match(/^([A-Za-z]+)\s+(\d{4})$/);
+    if (!m) return "";
+    const idx = MONTH_NAMES_ID.findIndex(function (nm) {
+        return nm.toLowerCase() === m[1].toLowerCase();
+    });
+    if (idx < 0) return "";
+    return m[2] + "-" + String(idx + 1).padStart(2, "0");
+}
+
+function isArchiveTabName(tabName) {
+    return Boolean(parseMonthFromArchiveTabName(tabName));
+}
+
+function isMonthArchived(monthKey) {
+    const mk = String(monthKey || "").slice(0, 7);
+    if (!/^\d{4}-\d{2}$/.test(mk)) return false;
+    return mk < getCurrentMonthWIB();
+}
+
+function listArchiveSheetsSorted() {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheets = ss.getSheets();
+    const out = [];
+    for (let i = 0; i < sheets.length; i++) {
+        const name = sheets[i].getName();
+        const mk = parseMonthFromArchiveTabName(name);
+        if (mk) out.push({ monthKey: mk, name: name, sheet: sheets[i] });
+    }
+    out.sort(function (a, b) { return a.monthKey < b.monthKey ? -1 : (a.monthKey > b.monthKey ? 1 : 0); });
+    return out;
+}
+
+function findArchiveSheet(monthKey) {
+    const name = getArchiveTabName(monthKey);
+    if (!name) return null;
+    return SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
+}
+
+function getOrInitArchiveSheet(monthKey) {
+    const name = getArchiveTabName(monthKey);
+    if (!name) return null;
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    let sheet = ss.getSheetByName(name);
+    if (sheet) return sheet;
+
+    sheet = ss.insertSheet(name);
+    // Pastikan kolom cukup sampai AP (42)
+    const curMaxCols = sheet.getMaxColumns();
+    if (curMaxCols < ARCHIVE_TOTAL_COLS) {
+        sheet.insertColumnsAfter(curMaxCols, ARCHIVE_TOTAL_COLS - curMaxCols);
+    }
+
+    const blockList = [ARCHIVE_BLOCKS.log, ARCHIVE_BLOCKS.order, ARCHIVE_BLOCKS.sempol, ARCHIVE_BLOCKS.stok];
+    for (let i = 0; i < blockList.length; i++) {
+        const b = blockList[i];
+        // Baris 1: Banner Judul Merged
+        const banner = sheet.getRange(1, b.startCol, 1, b.numCols);
+        banner.merge();
+        banner.setValue(b.title + " — " + name.toUpperCase())
+            .setFontWeight("bold")
+            .setFontSize(11)
+            .setBackground("#18181B")
+            .setFontColor("#FFFFFF")
+            .setHorizontalAlignment("center")
+            .setVerticalAlignment("middle");
+
+        // Baris 2: Header Kolom Asli
+        const hdr = sheet.getRange(2, b.startCol, 1, b.numCols);
+        hdr.setValues([b.headers])
+            .setFontWeight("bold")
+            .setFontSize(10)
+            .setBackground("#27272A")
+            .setFontColor("#FFFFFF")
+            .setHorizontalAlignment("center")
+            .setVerticalAlignment("middle")
+            .setWrap(true);
+
+        // Lebar kolom default rapi
+        for (let c = 0; c < b.numCols; c++) {
+            let w = 100;
+            if (c === 0) w = 108;
+            else if (c === 1) w = 86;
+            else if (c === 2 && (b.key === "order" || b.key === "sempol")) w = 220;
+            else if (c === 3 && b.key === "log") w = 210;
+            else if (b.key === "stok") w = 130;
+            sheet.setColumnWidth(b.startCol + c, w);
+        }
+
+        if (b.sepColAfter > 0) {
+            sheet.setColumnWidth(b.sepColAfter, 28);
+            sheet.getRange(1, b.sepColAfter, 2, 1).setBackground("#F4F4F5");
+        }
+    }
+
+    sheet.setRowHeight(1, 30);
+    sheet.setRowHeight(2, 34);
+    sheet.setFrozenRows(2);
+    return sheet;
+}
+
+function getArchiveBlockData(sheet, block) {
+    if (!sheet) return { dispRows: [], notes: [], lastDataRow: ARCHIVE_DATA_START_ROW - 1 };
+    const sheetLastRow = sheet.getLastRow();
+    if (sheetLastRow < ARCHIVE_DATA_START_ROW) {
+        return { dispRows: [], notes: [], lastDataRow: ARCHIVE_DATA_START_ROW - 1 };
+    }
+    const rowCount = sheetLastRow - ARCHIVE_DATA_START_ROW + 1;
+    const dispRows = sheet.getRange(ARCHIVE_DATA_START_ROW, block.startCol, rowCount, block.numCols).getDisplayValues();
+    const notes = block.key === "stok"
+        ? []
+        : sheet.getRange(ARCHIVE_DATA_START_ROW, block.startCol + 1, rowCount, 1).getNotes();
+
+    let trimLen = dispRows.length;
+    while (trimLen > 0) {
+        const r = dispRows[trimLen - 1];
+        const hasVal = r.some(function (cell) { return String(cell || "").trim() !== ""; });
+        const hasNote = notes.length > 0 && String((notes[trimLen - 1] && notes[trimLen - 1][0]) || "").trim() !== "";
+        if (hasVal || hasNote) break;
+        trimLen--;
+    }
+    return {
+        dispRows: dispRows.slice(0, trimLen),
+        notes: notes.slice(0, trimLen),
+        lastDataRow: ARCHIVE_DATA_START_ROW + trimLen - 1
+    };
+}
+
+function clearArchiveBlockTail(sheet, block, newRowCount) {
+    const sheetLastRow = sheet.getLastRow();
+    const clearStart = ARCHIVE_DATA_START_ROW + newRowCount;
+    if (sheetLastRow >= clearStart) {
+        const clearCount = sheetLastRow - clearStart + 1;
+        const tailRange = sheet.getRange(clearStart, block.startCol, clearCount, block.numCols);
+        tailRange.clearContent();
+        tailRange.clearFormat();
+        tailRange.clearNote();
+    }
+}
+
+function writeArchiveBlockValues(sheet, block, values, notesCol, bgColors, fontWeights, fontColors) {
+    if (!sheet) return;
+    const rowCount = values.length;
+    if (rowCount > 0) {
+        const maxRows = sheet.getMaxRows();
+        const neededRows = ARCHIVE_DATA_START_ROW + rowCount - 1;
+        if (maxRows < neededRows) {
+            sheet.insertRowsAfter(maxRows, neededRows - maxRows);
+        }
+        const rng = sheet.getRange(ARCHIVE_DATA_START_ROW, block.startCol, rowCount, block.numCols);
+        // Set kolom tanggal & waktu sebagai teks supaya tidak auto-convert locale
+        sheet.getRange(ARCHIVE_DATA_START_ROW, block.startCol, rowCount, 1).setNumberFormat("@");
+        if (block.key !== "stok") {
+            sheet.getRange(ARCHIVE_DATA_START_ROW, block.startCol + 1, rowCount, 1).setNumberFormat("@");
+        } else {
+            sheet.getRange(ARCHIVE_DATA_START_ROW, block.startCol + 4, rowCount, 1).setNumberFormat("@");
+        }
+        rng.setValues(values);
+        if (bgColors && bgColors.length === rowCount) rng.setBackgrounds(bgColors);
+        if (fontWeights && fontWeights.length === rowCount) rng.setFontWeights(fontWeights);
+        if (fontColors && fontColors.length === rowCount) rng.setFontColors(fontColors);
+        rng.setVerticalAlignment("middle");
+        if (notesCol && notesCol.length === rowCount && block.key !== "stok") {
+            sheet.getRange(ARCHIVE_DATA_START_ROW, block.startCol + 1, rowCount, 1).setNotes(notesCol);
+        }
+    }
+    clearArchiveBlockTail(sheet, block, rowCount);
+}
+
+// ---------- Writer Terstruktur per Blok di Tab Arsip ----------
+function writeArchiveLogBlock(sheet, cleanItems) {
+    const b = ARCHIVE_BLOCKS.log;
+    const sorted = cleanItems.slice().sort(function (a, bIt) {
+        if (a.date !== bIt.date) return a.date < bIt.date ? -1 : 1;
+        return String(a.time || "").localeCompare(String(bIt.time || ""));
+    });
+    const values = [];
+    const notes = [];
+    const bgs = [];
+    const fws = [];
+    const fcs = [];
+
+    let curDate = "";
+    let dayOut = 0;
+    for (let i = 0; i < sorted.length; i++) {
+        const it = sorted[i];
+        if (curDate && it.date !== curDate) {
+            values.push([curDate, "", "REKAP", "TOTAL PENGELUARAN HARIAN", "", dayOut, "", dayOut]);
+            notes.push([""]);
+            bgs.push(new Array(b.numCols).fill("#F4F4F5"));
+            fws.push(new Array(b.numCols).fill("bold"));
+            fcs.push(new Array(b.numCols).fill("#18181B"));
+            values.push(new Array(b.numCols).fill(""));
+            notes.push([""]);
+            bgs.push(new Array(b.numCols).fill("#FFFFFF"));
+            fws.push(new Array(b.numCols).fill("normal"));
+            fcs.push(new Array(b.numCols).fill("#18181B"));
+            dayOut = 0;
+        }
+        curDate = it.date;
+        const typeUp = String(it.type || "KELUAR").toUpperCase();
+        const amt = Number(it.amount) || 0;
+        if (typeUp === "KELUAR") dayOut += amt;
+        values.push([it.date, it.time || "", typeUp, it.desc || "", it.weight || "", amt, it.nota || "-", ""]);
+        notes.push([it.id || ""]);
+        bgs.push(new Array(b.numCols).fill("#FFFFFF"));
+        fws.push(new Array(b.numCols).fill("normal"));
+        fcs.push(new Array(b.numCols).fill("#18181B"));
+    }
+    if (curDate) {
+        values.push([curDate, "", "REKAP", "TOTAL PENGELUARAN HARIAN", "", dayOut, "", dayOut]);
+        notes.push([""]);
+        bgs.push(new Array(b.numCols).fill("#F4F4F5"));
+        fws.push(new Array(b.numCols).fill("bold"));
+        fcs.push(new Array(b.numCols).fill("#18181B"));
+    }
+    writeArchiveBlockValues(sheet, b, values, notes, bgs, fws, fcs);
+}
+
+function writeArchiveOrderBlock(sheet, cleanOrders) {
+    const b = ARCHIVE_BLOCKS.order;
+    const sorted = cleanOrders.slice().sort(function (a, bIt) {
+        if (a.date !== bIt.date) return a.date < bIt.date ? -1 : 1;
+        return String(a.time || "").localeCompare(String(bIt.time || ""));
+    });
+    const values = [];
+    const notes = [];
+    const bgs = [];
+    const fws = [];
+    const fcs = [];
+
+    let curDate = "";
+    let dayRp = 0;
+    for (let i = 0; i < sorted.length; i++) {
+        const o = sorted[i];
+        if (curDate && o.date !== curDate) {
+            const sumRow = new Array(b.numCols).fill("");
+            sumRow[0] = curDate;
+            sumRow[2] = "TOTAL PEMASUKAN HARIAN";
+            sumRow[14] = dayRp;
+            sumRow[15] = dayRp;
+            values.push(sumRow);
+            notes.push([""]);
+            bgs.push(new Array(b.numCols).fill("#F4F4F5"));
+            fws.push(new Array(b.numCols).fill("bold"));
+            fcs.push(new Array(b.numCols).fill("#18181B"));
+            values.push(new Array(b.numCols).fill(""));
+            notes.push([""]);
+            bgs.push(new Array(b.numCols).fill("#FFFFFF"));
+            fws.push(new Array(b.numCols).fill("normal"));
+            fcs.push(new Array(b.numCols).fill("#18181B"));
+            dayRp = 0;
+        }
+        curDate = o.date;
+        const pay = normalizePaymentMethod(o.paymentMethod);
+        const price = Number(o.totalPrice) || 0;
+        dayRp += price;
+        values.push([
+            o.date, o.time || "", o.summary || "",
+            Number(o.nasi_krispy || 0), Number(o.nasi_bawang || 0),
+            Number(o.ayam_krispy_aja_geprek || 0), Number(o.ayam_bawang_aja_geprek || 0),
+            Number(o.ayam_krispy_aja_utuh || 0), Number(o.ayam_bawang_aja_utuh || 0),
+            Number(o.menu_usus || 0), Number(o.menu_kulit || 0),
+            Number(o.extra_sambel || 0), Number(o.nasi_putih || 0),
+            Number(o.totalPorsi || 0), price, "", pay
+        ]);
+        notes.push([o.id || ""]);
+        const rowBg = new Array(b.numCols).fill("#FFFFFF");
+        const rowFw = new Array(b.numCols).fill("normal");
+        const rowFc = new Array(b.numCols).fill("#18181B");
+        if (pay === "QRIS") {
+            rowBg[b.numCols - 1] = "#E0F2FE";
+            rowFw[b.numCols - 1] = "bold";
+            rowFc[b.numCols - 1] = "#0369A1";
+        }
+        bgs.push(rowBg);
+        fws.push(rowFw);
+        fcs.push(rowFc);
+    }
+    if (curDate) {
+        const sumRow = new Array(b.numCols).fill("");
+        sumRow[0] = curDate;
+        sumRow[2] = "TOTAL PEMASUKAN HARIAN";
+        sumRow[14] = dayRp;
+        sumRow[15] = dayRp;
+        values.push(sumRow);
+        notes.push([""]);
+        bgs.push(new Array(b.numCols).fill("#F4F4F5"));
+        fws.push(new Array(b.numCols).fill("bold"));
+        fcs.push(new Array(b.numCols).fill("#18181B"));
+    }
+    writeArchiveBlockValues(sheet, b, values, notes, bgs, fws, fcs);
+}
+
+function writeArchiveSempolBlock(sheet, cleanSempol) {
+    const b = ARCHIVE_BLOCKS.sempol;
+    const sorted = cleanSempol.slice().sort(function (a, bIt) {
+        if (a.date !== bIt.date) return a.date < bIt.date ? -1 : 1;
+        return String(a.time || "").localeCompare(String(bIt.time || ""));
+    });
+    const values = [];
+    const notes = [];
+    const bgs = [];
+    const fws = [];
+    const fcs = [];
+
+    let curDate = "";
+    let dayQty = 0;
+    let dayRp = 0;
+    for (let i = 0; i < sorted.length; i++) {
+        const s = sorted[i];
+        if (curDate && s.date !== curDate) {
+            values.push([curDate, "", "TOTAL SEMPOL HARIAN", dayQty, SEMPOL_PRICE, dayRp, dayQty, dayRp, ""]);
+            notes.push([""]);
+            bgs.push(new Array(b.numCols).fill("#F4F4F5"));
+            fws.push(new Array(b.numCols).fill("bold"));
+            fcs.push(new Array(b.numCols).fill("#18181B"));
+            values.push(new Array(b.numCols).fill(""));
+            notes.push([""]);
+            bgs.push(new Array(b.numCols).fill("#FFFFFF"));
+            fws.push(new Array(b.numCols).fill("normal"));
+            fcs.push(new Array(b.numCols).fill("#18181B"));
+            dayQty = 0;
+            dayRp = 0;
+        }
+        curDate = s.date;
+        const pay = normalizePaymentMethod(s.paymentMethod);
+        const qty = Number(s.qty || s.totalSempol || 0);
+        const price = Number(s.totalPrice) || (qty * SEMPOL_PRICE);
+        dayQty += qty;
+        dayRp += price;
+        values.push([s.date, s.time || "", s.summary || (qty + "x Sempol"), qty, SEMPOL_PRICE, price, "", "", pay]);
+        notes.push([s.id || ""]);
+        const rowBg = new Array(b.numCols).fill("#FFFFFF");
+        const rowFw = new Array(b.numCols).fill("normal");
+        const rowFc = new Array(b.numCols).fill("#18181B");
+        if (pay === "QRIS") {
+            rowBg[b.numCols - 1] = "#E0F2FE";
+            rowFw[b.numCols - 1] = "bold";
+            rowFc[b.numCols - 1] = "#0369A1";
+        }
+        bgs.push(rowBg);
+        fws.push(rowFw);
+        fcs.push(rowFc);
+    }
+    if (curDate) {
+        values.push([curDate, "", "TOTAL SEMPOL HARIAN", dayQty, SEMPOL_PRICE, dayRp, dayQty, dayRp, ""]);
+        notes.push([""]);
+        bgs.push(new Array(b.numCols).fill("#F4F4F5"));
+        fws.push(new Array(b.numCols).fill("bold"));
+        fcs.push(new Array(b.numCols).fill("#18181B"));
+    }
+    writeArchiveBlockValues(sheet, b, values, notes, bgs, fws, fcs);
+}
+
+function writeArchiveStokBlock(sheet, stokMap) {
+    const b = ARCHIVE_BLOCKS.stok;
+    const dates = Object.keys(stokMap || {}).sort();
+    const values = [];
+    const bgs = [];
+    const fws = [];
+    const fcs = [];
+    for (let i = 0; i < dates.length; i++) {
+        const d = dates[i];
+        const e = stokMap[d];
+        if (!e) continue;
+        if (e.ayamKrispy === null && e.ayamBawang === null && e.sempol === null) continue;
+        values.push([
+            d,
+            e.ayamKrispy === null ? "" : e.ayamKrispy,
+            e.ayamBawang === null ? "" : e.ayamBawang,
+            e.sempol === null ? "" : e.sempol,
+            e.updatedAt || ""
+        ]);
+        bgs.push(new Array(b.numCols).fill("#FFFFFF"));
+        fws.push(new Array(b.numCols).fill("normal"));
+        fcs.push(new Array(b.numCols).fill("#18181B"));
+    }
+    writeArchiveBlockValues(sheet, b, values, null, bgs, fws, fcs);
+    if (values.length > 0) {
+        sheet.getRange(ARCHIVE_DATA_START_ROW, b.startCol, values.length, b.numCols).setHorizontalAlignment("center");
+    }
+}
+
+// ---------- Parser Blok Generik (Dipakai doGet, Arsip & Hybrid Write) ----------
+function parseLogRows(dispRows, notes, dateCache, filterFrom, filterTo) {
+    const out = [];
+    for (let i = 0; i < dispRows.length; i++) {
+        if (isLogSummaryRow(null, dispRows[i])) continue;
+        const dateStr = normalizeDateStrCached(dispRows[i][0], dateCache);
+        const descStr = String(dispRows[i][3] || "").trim();
+        if (!dateStr && !descStr) continue;
+        if (filterFrom && dateStr && dateStr < filterFrom) continue;
+        if (filterTo && dateStr && dateStr > filterTo) continue;
+        out.push({
+            id: (notes[i] && notes[i][0]) ? String(notes[i][0]).trim() : "",
+            date: dateStr,
+            time: String(dispRows[i][1] || "").replace(/^'+/, "").trim(),
+            type: String(dispRows[i][2] || "KELUAR").trim().toUpperCase(),
+            desc: descStr,
+            weight: String(dispRows[i][4] || "").trim(),
+            amount: Number(String(dispRows[i][5] || "").replace(/\D/g, "")) || 0,
+            nota: String(dispRows[i][6] || "-")
+        });
+    }
+    return out;
+}
+
+function getOrderColumnIndexes(headerVals) {
+    let idxNk = -1, idxNb = -1, idxAkg = -1, idxAbg = -1, idxAku = -1, idxAbu = -1;
+    let idxUss = -1, idxKlt = -1, idxSmb = -1, idxNsp = -1, porsiIdx = -1, priceIdx = -1, payIdx = -1;
+    for (let c = 0; c < headerVals.length; c++) {
+        const h = String(headerVals[c] || "").trim().toLowerCase();
+        if (!h) continue;
+        if (h.includes("metode") || h.includes("pembayaran") || h.includes("qris")) payIdx = c;
+        else if (h.includes("nasi") && h.includes("krispy")) idxNk = c;
+        else if (h.includes("nasi") && h.includes("bawang")) idxNb = c;
+        else if (h.includes("nasi putih") || h === "+ nasi" || h === "nasi" || h === "+ nasi putih") idxNsp = c;
+        else if (!h.includes("nasi")) {
+            if (h.includes("krispy") && h.includes("geprek")) idxAkg = c;
+            else if (h.includes("bawang") && h.includes("geprek")) idxAbg = c;
+            else if (h.includes("krispy") && h.includes("utuh")) idxAku = c;
+            else if (h.includes("bawang") && h.includes("utuh")) idxAbu = c;
+            else if (h.includes("usus")) idxUss = c;
+            else if (h.includes("kulit")) idxKlt = c;
+            else if (h.includes("sambel") || h.includes("sambal")) idxSmb = c;
+            else if (h.includes("total bayar") || h.includes("total harga") || h.includes("total nominal") || (h.includes("bayar") && !h.includes("harian"))) priceIdx = c;
+            else if (h.includes("total porsi") || h.includes("jumlah porsi") || (h.includes("porsi") && !h.includes("nasi"))) porsiIdx = c;
+        }
+    }
+    if (idxNk === -1) idxNk = 3;
+    if (idxNb === -1) idxNb = 4;
+    if (idxAkg === -1) idxAkg = 5;
+    if (idxAbg === -1) idxAbg = 6;
+    if (idxAku === -1) idxAku = 7;
+    if (idxAbu === -1) idxAbu = 8;
+    if (idxSmb === -1) idxSmb = idxUss >= 0 ? 11 : 9;
+    if (idxNsp === -1) idxNsp = idxUss >= 0 ? 12 : 10;
+    if (porsiIdx === -1) porsiIdx = idxUss >= 0 ? 13 : 11;
+    if (priceIdx === -1) priceIdx = idxUss >= 0 ? 14 : 12;
+    return { idxNk, idxNb, idxAkg, idxAbg, idxAku, idxAbu, idxUss, idxKlt, idxSmb, idxNsp, porsiIdx, priceIdx, payIdx };
+}
+
+function parseOrderRows(dispOrders, orderNotes, colIdx, dateCache, filterFrom, filterTo) {
+    const out = [];
+    for (let j = 0; j < dispOrders.length; j++) {
+        if (isOrderSummaryRow(null, dispOrders[j])) continue;
+        const oDate = normalizeDateStrCached(dispOrders[j][0], dateCache);
+        const oSummary = String(dispOrders[j][2] || "").trim();
+        if (!oDate || !oSummary) continue;
+        if (filterFrom && oDate < filterFrom) continue;
+        if (filterTo && oDate > filterTo) continue;
+
+        let price = Number(String(dispOrders[j][colIdx.priceIdx] || "").replace(/\D/g, "")) || 0;
+        let porsi = Number(String(dispOrders[j][colIdx.porsiIdx] || "").replace(/\D/g, "")) || 0;
+        if (price === 0 && porsi > 1000) {
+            price = porsi;
+            porsi = 1;
+        }
+        let valUss = colIdx.idxUss >= 0 ? (Number(String(dispOrders[j][colIdx.idxUss] || "").replace(/\D/g, "")) || 0) : 0;
+        let valKlt = colIdx.idxKlt >= 0 ? (Number(String(dispOrders[j][colIdx.idxKlt] || "").replace(/\D/g, "")) || 0) : 0;
+        if (colIdx.idxUss === -1 && oSummary) {
+            const mUss = oSummary.match(/\b(\d+)\s*x\s*\+?\s*usus\b/i);
+            if (mUss) valUss = parseInt(mUss[1], 10) || 0;
+        }
+        if (colIdx.idxKlt === -1 && oSummary) {
+            const mKlt = oSummary.match(/\b(\d+)\s*x\s*\+?\s*kulit\b/i);
+            if (mKlt) valKlt = parseInt(mKlt[1], 10) || 0;
+        }
+        out.push({
+            id: (orderNotes[j] && orderNotes[j][0]) ? String(orderNotes[j][0]).trim() : "",
+            date: oDate,
+            time: String(dispOrders[j][1] || "").replace(/^'+/, "").trim(),
+            summary: oSummary,
+            nasi_krispy: Number(String(dispOrders[j][colIdx.idxNk] || "").replace(/\D/g, "")) || 0,
+            nasi_bawang: Number(String(dispOrders[j][colIdx.idxNb] || "").replace(/\D/g, "")) || 0,
+            ayam_krispy_aja_geprek: Number(String(dispOrders[j][colIdx.idxAkg] || "").replace(/\D/g, "")) || 0,
+            ayam_bawang_aja_geprek: Number(String(dispOrders[j][colIdx.idxAbg] || "").replace(/\D/g, "")) || 0,
+            ayam_krispy_aja_utuh: Number(String(dispOrders[j][colIdx.idxAku] || "").replace(/\D/g, "")) || 0,
+            ayam_bawang_aja_utuh: Number(String(dispOrders[j][colIdx.idxAbu] || "").replace(/\D/g, "")) || 0,
+            menu_usus: valUss,
+            menu_kulit: valKlt,
+            extra_sambel: Number(String(dispOrders[j][colIdx.idxSmb] || "").replace(/\D/g, "")) || 0,
+            nasi_putih: Number(String(dispOrders[j][colIdx.idxNsp] || "").replace(/\D/g, "")) || 0,
+            totalPorsi: porsi,
+            totalPrice: price,
+            paymentMethod: colIdx.payIdx >= 0 ? normalizePaymentMethod(dispOrders[j][colIdx.payIdx]) : "TUNAI"
+        });
+    }
+    return out;
+}
+
+function parseSempolRows(dispSempol, sempolNotes, sempolPayIdx, dateCache, filterFrom, filterTo) {
+    const out = [];
+    for (let k = 0; k < dispSempol.length; k++) {
+        if (isSempolSummaryRow(null, dispSempol[k])) continue;
+        const sDate = normalizeDateStrCached(dispSempol[k][0], dateCache);
+        let sSummary = String(dispSempol[k][2] || "").trim();
+        let qty = Number(String(dispSempol[k][3] || "").replace(/\D/g, "")) || 0;
+        let totalPrice = Number(String(dispSempol[k][5] || "").replace(/\D/g, "")) || 0;
+        if (!sDate && !sSummary && qty === 0) continue;
+        if (qty === 0 && sSummary) {
+            const m = sSummary.match(/(\d+)\s*x/i);
+            if (m) qty = parseInt(m[1], 10) || 0;
+        }
+        if (qty === 0 && totalPrice >= SEMPOL_PRICE) qty = Math.round(totalPrice / SEMPOL_PRICE);
+        if (totalPrice === 0 && qty > 0) totalPrice = qty * SEMPOL_PRICE;
+        if (!sSummary && qty > 0) sSummary = qty + "x Sempol";
+        if (!sDate || qty <= 0) continue;
+        if (filterFrom && sDate < filterFrom) continue;
+        if (filterTo && sDate > filterTo) continue;
+        out.push({
+            id: (sempolNotes[k] && sempolNotes[k][0]) ? String(sempolNotes[k][0]).trim() : "",
+            date: sDate,
+            time: String(dispSempol[k][1] || "").replace(/^'+/, "").trim(),
+            summary: sSummary,
+            qty: qty,
+            totalSempol: qty,
+            pricePerItem: SEMPOL_PRICE,
+            totalPrice: totalPrice,
+            paymentMethod: sempolPayIdx >= 0 ? normalizePaymentMethod(dispSempol[k][sempolPayIdx]) : "TUNAI"
+        });
+    }
+    return out;
+}
+
+function parseStokRowsIntoMap(dispRows, outMap, dateCache, filterFrom, filterTo) {
+    for (let i = 0; i < dispRows.length; i++) {
+        const dStr = normalizeDateStrCached(dispRows[i][0], dateCache);
+        if (!dStr) continue;
+        if (filterFrom && dStr < filterFrom) continue;
+        if (filterTo && dStr > filterTo) continue;
+        const ayamKrispy = parseNullableStockVal(dispRows[i][1]);
+        const ayamBawang = parseNullableStockVal(dispRows[i][2]);
+        const sempol = parseNullableStockVal(dispRows[i][3]);
+        if (ayamKrispy === null && ayamBawang === null && sempol === null) continue;
+        outMap[dStr] = {
+            ayamKrispy: ayamKrispy,
+            ayamBawang: ayamBawang,
+            sempol: sempol,
+            updatedAt: String(dispRows[i][4] || "").replace(/^'+/, "").trim()
+        };
+    }
+}
+
+// ---------- Operasi Hybrid pada Tab Arsip ----------
+function archiveReadCleanLog(sheet) {
+    const d = getArchiveBlockData(sheet, ARCHIVE_BLOCKS.log);
+    return parseLogRows(d.dispRows, d.notes, {}, "", "");
+}
+function archiveReadCleanOrder(sheet) {
+    const d = getArchiveBlockData(sheet, ARCHIVE_BLOCKS.order);
+    return parseOrderRows(d.dispRows, d.notes, getOrderColumnIndexes(ORDER_HEADERS), {}, "", "");
+}
+function archiveReadCleanSempol(sheet) {
+    const d = getArchiveBlockData(sheet, ARCHIVE_BLOCKS.sempol);
+    return parseSempolRows(d.dispRows, d.notes, SEMPOL_HEADERS.length - 1, {}, "", "");
+}
+function archiveReadCleanStok(sheet) {
+    const d = getArchiveBlockData(sheet, ARCHIVE_BLOCKS.stok);
+    const m = {};
+    parseStokRowsIntoMap(d.dispRows, m, {}, "", "");
+    return m;
+}
+
+function archiveUpsertStok(monthKey, target) {
+    const sheet = getOrInitArchiveSheet(monthKey);
+    const stokMap = archiveReadCleanStok(sheet);
+    const dateStr = normalizeDateStr(target.date);
+    const cur = stokMap[dateStr] || { ayamKrispy: null, ayamBawang: null, sempol: null };
+    const nextKrispy = Object.prototype.hasOwnProperty.call(target, "ayamKrispy") ? parseNullableStockVal(target.ayamKrispy) : cur.ayamKrispy;
+    const nextBawang = Object.prototype.hasOwnProperty.call(target, "ayamBawang") ? parseNullableStockVal(target.ayamBawang) : cur.ayamBawang;
+    const nextSempol = Object.prototype.hasOwnProperty.call(target, "sempol") ? parseNullableStockVal(target.sempol) : cur.sempol;
+    const updatedAt = Utilities.formatDate(new Date(), TIMEZONE_WIB, "HH:mm");
+    if (nextKrispy === null && nextBawang === null && nextSempol === null) {
+        delete stokMap[dateStr];
+    } else {
+        stokMap[dateStr] = { ayamKrispy: nextKrispy, ayamBawang: nextBawang, sempol: nextSempol, updatedAt: updatedAt };
+    }
+    writeArchiveStokBlock(sheet, stokMap);
+    SpreadsheetApp.flush();
+    return { status: "STOK_SAVED", date: dateStr, ayamKrispy: nextKrispy, ayamBawang: nextBawang, sempol: nextSempol, updatedAt: updatedAt };
+}
+
+function archiveDeleteLogInSheet(sheet, target) {
+    if (!sheet) return { status: "NOT_FOUND" };
+    const items = archiveReadCleanLog(sheet);
+    const targetId = String(target.id || "").trim();
+    const targetDate = normalizeDateStr(target.date);
+    const targetTime = String(target.time || "").replace(/^'+/, "").trim();
+    const targetDesc = String(target.desc || "").trim().toLowerCase();
+    const targetAmt = Number(String(target.amount || "").replace(/\D/g, "")) || 0;
+    let idx = -1;
+    if (targetId) {
+        idx = items.findIndex(function (x) { return x.id && x.id === targetId; });
+    } else {
+        for (let i = items.length - 1; i >= 0; i--) {
+            const x = items[i];
+            if (x.desc.toLowerCase() === targetDesc && x.amount === targetAmt && (!targetDate || x.date === targetDate) && (!targetTime || !x.time || x.time === targetTime)) {
+                idx = i;
+                break;
+            }
+        }
+    }
+    if (idx < 0) return { status: "NOT_FOUND" };
+    items.splice(idx, 1);
+    writeArchiveLogBlock(sheet, items);
+    SpreadsheetApp.flush();
+    return { status: "DELETED" };
+}
+
+function archiveUpdateLogInSheet(sheet, oldIt, newIt) {
+    if (!sheet) return { status: "NOT_FOUND" };
+    const items = archiveReadCleanLog(sheet);
+    const targetId = String(oldIt.id || newIt.id || "").trim();
+    const oldDate = normalizeDateStr(oldIt.date);
+    const oldTime = String(oldIt.time || "").replace(/^'+/, "").trim();
+    const oldDesc = String(oldIt.desc || "").trim().toLowerCase();
+    const oldAmt = Number(String(oldIt.amount || "").replace(/\D/g, "")) || 0;
+    let idx = -1;
+    if (targetId) {
+        idx = items.findIndex(function (x) { return x.id && x.id === targetId; });
+    } else {
+        for (let i = items.length - 1; i >= 0; i--) {
+            const x = items[i];
+            if (x.desc.toLowerCase() === oldDesc && x.amount === oldAmt && (!oldDate || x.date === oldDate) && (!oldTime || !x.time || x.time === oldTime)) {
+                idx = i;
+                break;
+            }
+        }
+    }
+    if (idx < 0) return { status: "NOT_FOUND" };
+    if (newIt.type) items[idx].type = String(newIt.type).trim().toUpperCase();
+    items[idx].desc = sanitizeSpreadsheetText(newIt.desc);
+    items[idx].weight = sanitizeSpreadsheetText(newIt.weight || "");
+    items[idx].amount = Number(newIt.amount) || 0;
+    writeArchiveLogBlock(sheet, items);
+    SpreadsheetApp.flush();
+    return { status: "UPDATED" };
+}
+
+function archiveDeleteOrderInSheet(sheet, target) {
+    if (!sheet) return { status: "NOT_FOUND" };
+    const orders = archiveReadCleanOrder(sheet);
+    const targetId = String(target.id || target.orderId || "").trim();
+    const targetDate = normalizeDateStr(target.date);
+    const targetTime = String(target.time || "").replace(/^'+/, "").replace(/\./g, ":").trim();
+    const targetSummary = String(target.summary || "").trim().toLowerCase();
+    const targetPrice = Number(target.totalPrice || 0);
+    let idx = -1;
+    if (targetId) idx = orders.findIndex(function (x) { return x.id && x.id === targetId; });
+    if (idx < 0) {
+        for (let i = orders.length - 1; i >= 0; i--) {
+            const o = orders[i];
+            const dateMatch = (!targetDate || o.date === targetDate);
+            const timeMatch = (!targetTime || !o.time || o.time === targetTime || o.time.slice(0, 5) === targetTime.slice(0, 5));
+            const priceMatch = (targetPrice === 0 || o.totalPrice === targetPrice);
+            const sumMatch = (!targetSummary || o.summary.toLowerCase() === targetSummary);
+            if (dateMatch && timeMatch && (priceMatch || sumMatch)) { idx = i; break; }
+        }
+    }
+    if (idx < 0) return { status: "NOT_FOUND" };
+    orders.splice(idx, 1);
+    writeArchiveOrderBlock(sheet, orders);
+    SpreadsheetApp.flush();
+    return { status: "DELETED", id: targetId };
+}
+
+function archiveUpdateOrderPaymentInSheet(sheet, target) {
+    if (!sheet) return { status: "NOT_FOUND" };
+    const orders = archiveReadCleanOrder(sheet);
+    const targetId = String(target.id || target.orderId || "").trim();
+    const targetDate = normalizeDateStr(target.date);
+    const targetTime = String(target.time || "").replace(/^'+/, "").replace(/\./g, ":").trim();
+    const targetSummary = String(target.summary || "").trim().toLowerCase();
+    const targetPrice = Number(target.totalPrice || 0);
+    let idx = -1;
+    if (targetId) idx = orders.findIndex(function (x) { return x.id && x.id === targetId; });
+    if (idx < 0) {
+        for (let i = orders.length - 1; i >= 0; i--) {
+            const o = orders[i];
+            const dateMatch = (!targetDate || o.date === targetDate);
+            const timeMatch = (!targetTime || !o.time || o.time === targetTime || o.time.slice(0, 5) === targetTime.slice(0, 5));
+            const priceMatch = (targetPrice === 0 || o.totalPrice === targetPrice);
+            const sumMatch = (!targetSummary || o.summary.toLowerCase() === targetSummary);
+            if (dateMatch && timeMatch && (priceMatch || sumMatch)) { idx = i; break; }
+        }
+    }
+    if (idx < 0) return { status: "NOT_FOUND" };
+    const nextMethod = normalizePaymentMethod(target.paymentMethod || target.metodeBayar);
+    orders[idx].paymentMethod = nextMethod;
+    writeArchiveOrderBlock(sheet, orders);
+    SpreadsheetApp.flush();
+    return { status: "UPDATED", id: targetId, paymentMethod: nextMethod };
+}
+
+function archiveDeleteSempolInSheet(sheet, target) {
+    if (!sheet) return { status: "NOT_FOUND" };
+    const list = archiveReadCleanSempol(sheet);
+    const targetId = String(target.id || "").trim();
+    const targetDate = normalizeDateStr(target.date);
+    const targetTime = String(target.time || "").replace(/^'+/, "").replace(/\./g, ":").trim();
+    const targetQty = Number(target.qty || target.totalSempol || 0);
+    let idx = -1;
+    if (targetId) idx = list.findIndex(function (x) { return x.id && x.id === targetId; });
+    if (idx < 0) {
+        for (let i = list.length - 1; i >= 0; i--) {
+            const s = list[i];
+            const dateMatch = (!targetDate || s.date === targetDate);
+            const timeMatch = (!targetTime || !s.time || s.time === targetTime || s.time.slice(0, 5) === targetTime.slice(0, 5));
+            if (dateMatch && timeMatch && (targetQty === 0 || s.qty === targetQty)) { idx = i; break; }
+        }
+    }
+    if (idx < 0) return { status: "NOT_FOUND" };
+    list.splice(idx, 1);
+    writeArchiveSempolBlock(sheet, list);
+    SpreadsheetApp.flush();
+    return { status: "DELETED", id: targetId };
+}
+
+function archiveUpdateSempolPaymentInSheet(sheet, target) {
+    if (!sheet) return { status: "NOT_FOUND" };
+    const list = archiveReadCleanSempol(sheet);
+    const targetId = String(target.id || "").trim();
+    const targetDate = normalizeDateStr(target.date);
+    const targetTime = String(target.time || "").replace(/^'+/, "").replace(/\./g, ":").trim();
+    const targetQty = Number(target.qty || target.totalSempol || 0);
+    let idx = -1;
+    if (targetId) idx = list.findIndex(function (x) { return x.id && x.id === targetId; });
+    if (idx < 0) {
+        for (let i = list.length - 1; i >= 0; i--) {
+            const s = list[i];
+            const dateMatch = (!targetDate || s.date === targetDate);
+            const timeMatch = (!targetTime || !s.time || s.time === targetTime || s.time.slice(0, 5) === targetTime.slice(0, 5));
+            if (dateMatch && timeMatch && (targetQty === 0 || s.qty === targetQty)) { idx = i; break; }
+        }
+    }
+    if (idx < 0) return { status: "NOT_FOUND" };
+    const nextMethod = normalizePaymentMethod(target.paymentMethod || target.metodeBayar);
+    list[idx].paymentMethod = nextMethod;
+    writeArchiveSempolBlock(sheet, list);
+    SpreadsheetApp.flush();
+    return { status: "UPDATED", id: targetId, paymentMethod: nextMethod };
+}
+
+function archiveSaveOrder(monthKey, ord) {
+    const sheet = getOrInitArchiveSheet(monthKey);
+    const orders = archiveReadCleanOrder(sheet);
+    const orderId = String(ord.id || ord.orderId || "").trim();
+    if (orderId && orders.some(function (x) { return x.id === orderId; })) {
+        return { status: "ALREADY_SAVED", id: orderId };
+    }
+    const oDate = normalizeDateStr(ord.date);
+    const wibNowTime = Utilities.formatDate(new Date(), TIMEZONE_WIB, "HH:mm:ss");
+    const nk = Number(ord.nasi_krispy || 0), nb = Number(ord.nasi_bawang || 0);
+    const akg = Number(ord.ayam_krispy_aja_geprek || 0), abg = Number(ord.ayam_bawang_aja_geprek || 0);
+    const aku = Number(ord.ayam_krispy_aja_utuh || 0), abu = Number(ord.ayam_bawang_aja_utuh || 0);
+    orders.push({
+        id: orderId,
+        date: oDate,
+        time: String(ord.time || wibNowTime).replace(/^'+/, "").trim(),
+        summary: sanitizeSpreadsheetText(ord.summary || ""),
+        nasi_krispy: nk, nasi_bawang: nb,
+        ayam_krispy_aja_geprek: akg, ayam_bawang_aja_geprek: abg,
+        ayam_krispy_aja_utuh: aku, ayam_bawang_aja_utuh: abu,
+        menu_usus: Number(ord.menu_usus || 0), menu_kulit: Number(ord.menu_kulit || 0),
+        extra_sambel: Number(ord.extra_sambel || 0), nasi_putih: Number(ord.nasi_putih || 0),
+        totalPorsi: Number(ord.totalPorsi || 0) || (nk + nb + akg + abg + aku + abu),
+        totalPrice: Number(ord.totalPrice || 0),
+        paymentMethod: normalizePaymentMethod(ord.paymentMethod || ord.metodeBayar)
+    });
+    writeArchiveOrderBlock(sheet, orders);
+    SpreadsheetApp.flush();
+    return { status: "ORDER_SAVED", id: orderId, archived: true };
+}
+
+function archiveSaveSempol(monthKey, rec) {
+    const sheet = getOrInitArchiveSheet(monthKey);
+    const list = archiveReadCleanSempol(sheet);
+    const sempolId = String(rec.id || rec.sempolId || "").trim();
+    if (sempolId && list.some(function (x) { return x.id === sempolId; })) {
+        return { status: "ALREADY_SAVED", id: sempolId };
+    }
+    const wibNowTime = Utilities.formatDate(new Date(), TIMEZONE_WIB, "HH:mm:ss");
+    let qty = Number(rec.qty || rec.totalSempol || rec.jumlah || 0);
+    let totalPrice = Number(rec.totalPrice || rec.total || rec.amount || 0);
+    if (qty === 0 && totalPrice >= SEMPOL_PRICE) qty = Math.round(totalPrice / SEMPOL_PRICE);
+    if (totalPrice === 0 && qty > 0) totalPrice = qty * SEMPOL_PRICE;
+    list.push({
+        id: sempolId,
+        date: normalizeDateStr(rec.date),
+        time: String(rec.time || wibNowTime).replace(/^'+/, "").trim(),
+        summary: sanitizeSpreadsheetText(rec.summary || (qty + "x Sempol")),
+        qty: qty, totalSempol: qty,
+        pricePerItem: SEMPOL_PRICE, totalPrice: totalPrice,
+        paymentMethod: normalizePaymentMethod(rec.paymentMethod || rec.metodeBayar)
+    });
+    writeArchiveSempolBlock(sheet, list);
+    SpreadsheetApp.flush();
+    return { status: "SEMPOL_SAVED", id: sempolId, archived: true };
+}
+
+function archiveSaveLogItems(monthKey, items, driveUrl) {
+    const sheet = getOrInitArchiveSheet(monthKey);
+    const existing = archiveReadCleanLog(sheet);
+    const existingIds = new Set(existing.map(function (x) { return x.id; }).filter(Boolean));
+    const wibNowTime = Utilities.formatDate(new Date(), TIMEZONE_WIB, "HH:mm:ss");
+    let added = 0;
+    for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        const tid = String(it.id || "").trim();
+        if (tid && existingIds.has(tid)) continue;
+        existing.push({
+            id: tid,
+            date: normalizeDateStr(it.date),
+            time: String(it.time || wibNowTime).replace(/^'+/, "").trim(),
+            type: String(it.type || "KELUAR").trim().toUpperCase(),
+            desc: sanitizeSpreadsheetText(it.desc || ""),
+            weight: sanitizeSpreadsheetText(it.weight || ""),
+            amount: Number(it.amount) || 0,
+            nota: driveUrl || it.nota || "-"
+        });
+        if (tid) existingIds.add(tid);
+        added++;
+    }
+    if (added > 0) {
+        writeArchiveLogBlock(sheet, existing);
+        SpreadsheetApp.flush();
+    }
+    return added;
+}
+
+// ---------- Arsip Otomatis Bulanan (Tgl 1 Dini Hari + Menu Manual) ----------
+function arsipkanBulanLama() {
+    const lock = LockService.getScriptLock();
+    if (!lock.tryLock(30000)) {
+        return { status: "BUSY", message: "Proses lain sedang berjalan" };
+    }
+    try {
+        const currentMonth = getCurrentMonthWIB();
+        const dateCache = {};
+        const logSheet = getOrInitSheet();
+        const orderSheet = getOrInitOrderSheet();
+        const sempolSheet = getOrInitSempolSheet();
+        const stokSheet = getOrInitStokSheet();
+
+        // Baca semua baris aktif (displayValues + notes saja)
+        const activeLog = logSheet.getLastRow() > 1
+            ? parseLogRows(
+                logSheet.getRange(2, 1, logSheet.getLastRow() - 1, 7).getDisplayValues(),
+                logSheet.getRange(2, 2, logSheet.getLastRow() - 1, 1).getNotes(),
+                dateCache, "", ""
+            ) : [];
+
+        const orderReadCols = Math.max(orderSheet.getLastColumn(), ORDER_HEADERS.length);
+        const orderHeader = orderSheet.getRange(1, 1, 1, orderReadCols).getDisplayValues()[0];
+        const activeOrders = orderSheet.getLastRow() > 1
+            ? parseOrderRows(
+                orderSheet.getRange(2, 1, orderSheet.getLastRow() - 1, orderReadCols).getDisplayValues(),
+                orderSheet.getRange(2, 2, orderSheet.getLastRow() - 1, 1).getNotes(),
+                getOrderColumnIndexes(orderHeader),
+                dateCache, "", ""
+            ) : [];
+
+        const sempolReadCols = Math.max(sempolSheet.getLastColumn(), SEMPOL_HEADERS.length);
+        const sempolHeader = sempolSheet.getRange(1, 1, 1, sempolReadCols).getDisplayValues()[0];
+        let sempolPayIdx = -1;
+        for (let c = 0; c < sempolHeader.length; c++) {
+            const h = String(sempolHeader[c] || "").trim().toLowerCase();
+            if (h.includes("metode") || h.includes("pembayaran") || h.includes("qris")) { sempolPayIdx = c; break; }
+        }
+        const activeSempol = sempolSheet.getLastRow() > 1
+            ? parseSempolRows(
+                sempolSheet.getRange(2, 1, sempolSheet.getLastRow() - 1, sempolReadCols).getDisplayValues(),
+                sempolSheet.getRange(2, 2, sempolSheet.getLastRow() - 1, 1).getNotes(),
+                sempolPayIdx,
+                dateCache, "", ""
+            ) : [];
+
+        const activeStokMap = {};
+        if (stokSheet.getLastRow() > 1) {
+            parseStokRowsIntoMap(
+                stokSheet.getRange(2, 1, stokSheet.getLastRow() - 1, STOK_HEADERS.length).getDisplayValues(),
+                activeStokMap, dateCache, "", ""
+            );
+        }
+
+        // Kelompokkan bulan < currentMonth
+        const bucketMap = {};
+        function ensureBucket(mk) {
+            if (!bucketMap[mk]) bucketMap[mk] = { log: [], order: [], sempol: [], stok: {} };
+            return bucketMap[mk];
+        }
+        const keepLog = [], keepOrders = [], keepSempol = [], keepStok = {};
+
+        for (let i = 0; i < activeLog.length; i++) {
+            const mk = String(activeLog[i].date || "").slice(0, 7);
+            if (/^\d{4}-\d{2}$/.test(mk) && mk < currentMonth) ensureBucket(mk).log.push(activeLog[i]);
+            else keepLog.push(activeLog[i]);
+        }
+        for (let i = 0; i < activeOrders.length; i++) {
+            const mk = String(activeOrders[i].date || "").slice(0, 7);
+            if (/^\d{4}-\d{2}$/.test(mk) && mk < currentMonth) ensureBucket(mk).order.push(activeOrders[i]);
+            else keepOrders.push(activeOrders[i]);
+        }
+        for (let i = 0; i < activeSempol.length; i++) {
+            const mk = String(activeSempol[i].date || "").slice(0, 7);
+            if (/^\d{4}-\d{2}$/.test(mk) && mk < currentMonth) ensureBucket(mk).sempol.push(activeSempol[i]);
+            else keepSempol.push(activeSempol[i]);
+        }
+        Object.keys(activeStokMap).forEach(function (d) {
+            const mk = d.slice(0, 7);
+            if (/^\d{4}-\d{2}$/.test(mk) && mk < currentMonth) ensureBucket(mk).stok[d] = activeStokMap[d];
+            else keepStok[d] = activeStokMap[d];
+        });
+
+        const oldMonths = Object.keys(bucketMap).sort();
+        if (!oldMonths.length) {
+            return { status: "NO_OLD_DATA", currentMonth: currentMonth, months: [] };
+        }
+
+        // Salin dulu + verifikasi jumlah baris di tab arsip
+        const counts = {};
+        for (let m = 0; m < oldMonths.length; m++) {
+            const mk = oldMonths[m];
+            const bk = bucketMap[mk];
+            const archSheet = getOrInitArchiveSheet(mk);
+
+            // Merge non-duplikat dengan data arsip yang mungkin sudah ada
+            const mergedLog = archiveReadCleanLog(archSheet);
+            const logIds = new Set(mergedLog.map(function (x) { return x.id; }).filter(Boolean));
+            const logKeys = new Set(mergedLog.map(function (x) { return x.date + "|" + x.time + "|" + x.desc + "|" + x.amount; }));
+            bk.log.forEach(function (x) {
+                const k = x.date + "|" + x.time + "|" + x.desc + "|" + x.amount;
+                if ((x.id && logIds.has(x.id)) || (!x.id && logKeys.has(k))) return;
+                mergedLog.push(x);
+                if (x.id) logIds.add(x.id);
+                logKeys.add(k);
+            });
+
+            const mergedOrders = archiveReadCleanOrder(archSheet);
+            const ordIds = new Set(mergedOrders.map(function (x) { return x.id; }).filter(Boolean));
+            const ordKeys = new Set(mergedOrders.map(function (x) { return x.date + "|" + x.time + "|" + x.summary + "|" + x.totalPrice; }));
+            bk.order.forEach(function (x) {
+                const k = x.date + "|" + x.time + "|" + x.summary + "|" + x.totalPrice;
+                if ((x.id && ordIds.has(x.id)) || (!x.id && ordKeys.has(k))) return;
+                mergedOrders.push(x);
+                if (x.id) ordIds.add(x.id);
+                ordKeys.add(k);
+            });
+
+            const mergedSempol = archiveReadCleanSempol(archSheet);
+            const smpIds = new Set(mergedSempol.map(function (x) { return x.id; }).filter(Boolean));
+            const smpKeys = new Set(mergedSempol.map(function (x) { return x.date + "|" + x.time + "|" + x.qty + "|" + x.totalPrice; }));
+            bk.sempol.forEach(function (x) {
+                const k = x.date + "|" + x.time + "|" + x.qty + "|" + x.totalPrice;
+                if ((x.id && smpIds.has(x.id)) || (!x.id && smpKeys.has(k))) return;
+                mergedSempol.push(x);
+                if (x.id) smpIds.add(x.id);
+                smpKeys.add(k);
+            });
+
+            const mergedStok = archiveReadCleanStok(archSheet);
+            Object.keys(bk.stok).forEach(function (d) { mergedStok[d] = bk.stok[d]; });
+
+            writeArchiveLogBlock(archSheet, mergedLog);
+            writeArchiveOrderBlock(archSheet, mergedOrders);
+            writeArchiveSempolBlock(archSheet, mergedSempol);
+            writeArchiveStokBlock(archSheet, mergedStok);
+            SpreadsheetApp.flush();
+
+            // Verifikasi jumlah baris arsip cocok sebelum hapus di sheet aktif
+            if (archiveReadCleanLog(archSheet).length < mergedLog.length ||
+                archiveReadCleanOrder(archSheet).length < mergedOrders.length ||
+                archiveReadCleanSempol(archSheet).length < mergedSempol.length) {
+                throw new Error("Verifikasi arsip bulan " + mk + " gagal; sheet aktif tidak diubah.");
+            }
+            counts[getArchiveTabName(mk)] = {
+                log: bk.log.length,
+                order: bk.order.length,
+                sempol: bk.sempol.length,
+                stok: Object.keys(bk.stok).length
+            };
+        }
+
+        // Bersihkan sheet aktif & tulis ulang hanya bulan berjalan
+        if (keepLog.length !== activeLog.length) {
+            safeClearDataRows(logSheet, TABLE_HEADERS.length);
+            if (keepLog.length > 0) {
+                const rowsLog = keepLog.map(function (x) { return [x.date, x.time, x.type, x.desc, x.weight, x.amount, x.nota, ""]; });
+                logSheet.getRange(2, 1, rowsLog.length, 1).setNumberFormat("@");
+                logSheet.getRange(2, 2, rowsLog.length, 1).setNumberFormat("@");
+                logSheet.getRange(2, 1, rowsLog.length, TABLE_HEADERS.length).setValues(rowsLog);
+                logSheet.getRange(2, 2, rowsLog.length, 1).setNotes(keepLog.map(function (x) { return [x.id || ""]; }));
+            }
+            rapikanJedaHarianLog(logSheet);
+        }
+
+        if (keepOrders.length !== activeOrders.length) {
+            safeClearDataRows(orderSheet, ORDER_HEADERS.length);
+            if (keepOrders.length > 0) {
+                const rowsOrd = keepOrders.map(function (o) {
+                    return [
+                        o.date, o.time, o.summary,
+                        o.nasi_krispy, o.nasi_bawang, o.ayam_krispy_aja_geprek, o.ayam_bawang_aja_geprek,
+                        o.ayam_krispy_aja_utuh, o.ayam_bawang_aja_utuh, o.menu_usus, o.menu_kulit,
+                        o.extra_sambel, o.nasi_putih, o.totalPorsi, o.totalPrice, "", normalizePaymentMethod(o.paymentMethod)
+                    ];
+                });
+                orderSheet.getRange(2, 1, rowsOrd.length, 1).setNumberFormat("@");
+                orderSheet.getRange(2, 2, rowsOrd.length, 1).setNumberFormat("@");
+                orderSheet.getRange(2, 1, rowsOrd.length, ORDER_HEADERS.length).setValues(rowsOrd);
+                orderSheet.getRange(2, 2, rowsOrd.length, 1).setNotes(keepOrders.map(function (o) { return [o.id || ""]; }));
+            }
+            rapikanJedaHarianPesanan(orderSheet, true);
+        }
+
+        if (keepSempol.length !== activeSempol.length) {
+            safeClearDataRows(sempolSheet, SEMPOL_HEADERS.length);
+            if (keepSempol.length > 0) {
+                const rowsSmp = keepSempol.map(function (s) {
+                    return [s.date, s.time, s.summary, s.qty, SEMPOL_PRICE, s.totalPrice, "", "", normalizePaymentMethod(s.paymentMethod)];
+                });
+                sempolSheet.getRange(2, 1, rowsSmp.length, 1).setNumberFormat("@");
+                sempolSheet.getRange(2, 2, rowsSmp.length, 1).setNumberFormat("@");
+                sempolSheet.getRange(2, 1, rowsSmp.length, SEMPOL_HEADERS.length).setValues(rowsSmp);
+                sempolSheet.getRange(2, 2, rowsSmp.length, 1).setNotes(keepSempol.map(function (s) { return [s.id || ""]; }));
+            }
+            rapikanJedaHarianSempol(sempolSheet, true);
+        }
+
+        const keepStokDates = Object.keys(keepStok).sort();
+        if (keepStokDates.length !== Object.keys(activeStokMap).length) {
+            safeClearDataRows(stokSheet, STOK_HEADERS.length);
+            if (keepStokDates.length > 0) {
+                const rowsStk = keepStokDates.map(function (d) {
+                    const e = keepStok[d];
+                    return [d, e.ayamKrispy === null ? "" : e.ayamKrispy, e.ayamBawang === null ? "" : e.ayamBawang, e.sempol === null ? "" : e.sempol, e.updatedAt || ""];
+                });
+                stokSheet.getRange(2, 1, rowsStk.length, 1).setNumberFormat("@");
+                stokSheet.getRange(2, 5, rowsStk.length, 1).setNumberFormat("@");
+                stokSheet.getRange(2, 1, rowsStk.length, STOK_HEADERS.length).setValues(rowsStk);
+                stokSheet.getRange(2, 1, rowsStk.length, STOK_HEADERS.length).setHorizontalAlignment("center").setVerticalAlignment("middle");
+            }
+        }
+
+        SpreadsheetApp.flush();
+        bumpDataVersion();
+        return { status: "ARCHIVED", currentMonth: currentMonth, months: oldMonths, counts: counts };
+    } finally {
+        lock.releaseLock();
+    }
+}
+
+function pasangTriggerArsipBulanan() {
+    const triggers = ScriptApp.getProjectTriggers();
+    for (let i = 0; i < triggers.length; i++) {
+        if (triggers[i].getHandlerFunction() === "arsipkanBulanLama") {
+            ScriptApp.deleteTrigger(triggers[i]);
+        }
+    }
+    ScriptApp.newTrigger("arsipkanBulanLama")
+        .timeBased()
+        .onMonthDay(1)
+        .atHour(2)
+        .create();
+    return { status: "TRIGGER_INSTALLED", schedule: "Setiap tanggal 1 pukul 02:00 WIB" };
+}
+
 function sanitizeSpreadsheetText(val) {
     if (val === null || val === undefined) return "";
     const str = String(val).trim();
@@ -693,6 +1882,31 @@ function simpanKeLogTransaksi(payload) {
             }
         }
     }
+
+    // Hybrid routing: pisahkan item bulan arsip (< bulan berjalan) vs bulan aktif
+    const archivedGroups = {};
+    const activeOnlyItems = [];
+    const wibNowDateCheck = Utilities.formatDate(new Date(), TIMEZONE_WIB, "yyyy-MM-dd");
+    for (let i = 0; i < filteredItems.length; i++) {
+        const dStr = normalizeDateStr(filteredItems[i].date) || wibNowDateCheck;
+        const mk = dStr.slice(0, 7);
+        if (isMonthArchived(mk)) {
+            if (!archivedGroups[mk]) archivedGroups[mk] = [];
+            archivedGroups[mk].push(filteredItems[i]);
+        } else {
+            activeOnlyItems.push(filteredItems[i]);
+        }
+    }
+    let archivedSaved = 0;
+    const archKeys = Object.keys(archivedGroups);
+    for (let i = 0; i < archKeys.length; i++) {
+        archivedSaved += archiveSaveLogItems(archKeys[i], archivedGroups[archKeys[i]], driveUrl);
+    }
+    if (!activeOnlyItems.length) {
+        return { status: "OK", saved: archivedSaved, driveUrl: driveUrl, archived: true };
+    }
+    filteredItems.length = 0;
+    for (let i = 0; i < activeOnlyItems.length; i++) filteredItems.push(activeOnlyItems[i]);
 
     const wibNowDate = Utilities.formatDate(new Date(), TIMEZONE_WIB, "yyyy-MM-dd");
     const wibNowTime = Utilities.formatDate(new Date(), TIMEZONE_WIB, "HH:mm:ss");
@@ -1223,6 +2437,16 @@ function simpanKeSheetPesanan(ord) {
         }
     }
 
+    const wibCheckDate = Utilities.formatDate(new Date(), TIMEZONE_WIB, "yyyy-MM-dd");
+    const targetMonthOrd = (normalizeDateStr(ord.date) || wibCheckDate).slice(0, 7);
+    if (isMonthArchived(targetMonthOrd)) {
+        const archRes = archiveSaveOrder(targetMonthOrd, ord);
+        if (orderId && cache && (archRes.status === "ORDER_SAVED" || archRes.status === "ALREADY_SAVED")) {
+            cache.put("ORD_" + orderId, "1", 21600);
+        }
+        return archRes;
+    }
+
     const orderSheet = getOrInitOrderSheet();
     let lastRow = orderSheet.getLastRow();
     let lastCol = orderSheet.getLastColumn();
@@ -1519,45 +2743,86 @@ function findOrderRowIndex(orderSheet, target) {
 
 function hapusTransaksiPesanan(target) {
     if (!target) return { status: "NOT_FOUND" };
-    const orderSheet = getOrInitOrderSheet();
-    const rowIdx = findOrderRowIndex(orderSheet, target);
-    if (rowIdx <= 1) return { status: "NOT_FOUND" };
-
+    const tDate = normalizeDateStr(target.date);
+    const tMonth = tDate ? tDate.slice(0, 7) : "";
     const targetId = String(target.id || target.orderId || "").trim();
-    const rowId = String(orderSheet.getRange(rowIdx, 2).getNote() || "").trim();
     const cache = CacheService.getScriptCache();
 
-    safeDeleteSingleRow(orderSheet, rowIdx, ORDER_HEADERS.length);
-    if (cache && rowId) cache.remove("ORD_" + rowId);
-    if (cache && targetId) cache.remove("ORD_" + targetId);
-    rapikanJedaHarianPesanan(orderSheet, true);
-    SpreadsheetApp.flush();
-    return { status: "DELETED", row: rowIdx, id: targetId || rowId };
+    // Hybrid: coba tab arsip dulu jika tanggal berada di bulan arsip
+    if (tMonth && isMonthArchived(tMonth)) {
+        const archSheet = findArchiveSheet(tMonth);
+        const archRes = archiveDeleteOrderInSheet(archSheet, target);
+        if (archRes.status === "DELETED") {
+            if (cache && targetId) cache.remove("ORD_" + targetId);
+            return archRes;
+        }
+    }
+
+    const orderSheet = getOrInitOrderSheet();
+    const rowIdx = findOrderRowIndex(orderSheet, target);
+    if (rowIdx > 1) {
+        const rowId = String(orderSheet.getRange(rowIdx, 2).getNote() || "").trim();
+        safeDeleteSingleRow(orderSheet, rowIdx, ORDER_HEADERS.length);
+        if (cache && rowId) cache.remove("ORD_" + rowId);
+        if (cache && targetId) cache.remove("ORD_" + targetId);
+        rapikanJedaHarianPesanan(orderSheet, true);
+        SpreadsheetApp.flush();
+        return { status: "DELETED", row: rowIdx, id: targetId || rowId };
+    }
+
+    // Fallback: cari di tab arsip jika tidak ada tanggal atau meleset
+    if (targetId) {
+        const archSheets = listArchiveSheetsSorted();
+        for (let i = archSheets.length - 1; i >= 0; i--) {
+            if (archSheets[i].monthKey === tMonth) continue;
+            const res = archiveDeleteOrderInSheet(archSheets[i].sheet, target);
+            if (res.status === "DELETED") {
+                if (cache) cache.remove("ORD_" + targetId);
+                return res;
+            }
+        }
+    }
+    return { status: "NOT_FOUND" };
 }
 
 function ubahMetodeBayarPesanan(target) {
     if (!target) return { status: "NOT_FOUND" };
+    const tDate = normalizeDateStr(target.date);
+    const tMonth = tDate ? tDate.slice(0, 7) : "";
+    const targetId = String(target.id || target.orderId || "").trim();
+
+    if (tMonth && isMonthArchived(tMonth)) {
+        const archSheet = findArchiveSheet(tMonth);
+        const archRes = archiveUpdateOrderPaymentInSheet(archSheet, target);
+        if (archRes.status === "UPDATED") return archRes;
+    }
+
     const orderSheet = getOrInitOrderSheet();
     const rowIdx = findOrderRowIndex(orderSheet, target);
-    if (rowIdx <= 1) return { status: "NOT_FOUND" };
-
-    const nextMethod = normalizePaymentMethod(target.paymentMethod || target.metodeBayar);
-    const payCell = orderSheet.getRange(rowIdx, ORDER_HEADERS.length);
-    payCell.setValue(nextMethod);
-    payCell.setHorizontalAlignment("center");
-    payCell.setNumberFormat("@");
-    if (nextMethod === "QRIS") {
-        payCell.setBackground("#E0F2FE").setFontWeight("bold").setFontColor("#0369A1");
-    } else {
-        payCell.setBackground("#FFFFFF").setFontWeight("normal").setFontColor("#71717A");
+    if (rowIdx > 1) {
+        const nextMethod = normalizePaymentMethod(target.paymentMethod || target.metodeBayar);
+        const payCell = orderSheet.getRange(rowIdx, ORDER_HEADERS.length);
+        payCell.setValue(nextMethod);
+        payCell.setHorizontalAlignment("center");
+        payCell.setNumberFormat("@");
+        if (nextMethod === "QRIS") {
+            payCell.setBackground("#E0F2FE").setFontWeight("bold").setFontColor("#0369A1");
+        } else {
+            payCell.setBackground("#FFFFFF").setFontWeight("normal").setFontColor("#71717A");
+        }
+        SpreadsheetApp.flush();
+        return { status: "UPDATED", row: rowIdx, id: targetId, paymentMethod: nextMethod };
     }
-    SpreadsheetApp.flush();
-    return {
-        status: "UPDATED",
-        row: rowIdx,
-        id: String(target.id || target.orderId || "").trim(),
-        paymentMethod: nextMethod
-    };
+
+    if (targetId) {
+        const archSheets = listArchiveSheetsSorted();
+        for (let i = archSheets.length - 1; i >= 0; i--) {
+            if (archSheets[i].monthKey === tMonth) continue;
+            const res = archiveUpdateOrderPaymentInSheet(archSheets[i].sheet, target);
+            if (res.status === "UPDATED") return res;
+        }
+    }
+    return { status: "NOT_FOUND" };
 }
 
 // =======================================================
@@ -1817,6 +3082,16 @@ function simpanKeSheetSempol(rec) {
         }
     }
 
+    const wibCheckDateS = Utilities.formatDate(new Date(), TIMEZONE_WIB, "yyyy-MM-dd");
+    const targetMonthSmp = (normalizeDateStr(rec.date) || wibCheckDateS).slice(0, 7);
+    if (isMonthArchived(targetMonthSmp)) {
+        const archRes = archiveSaveSempol(targetMonthSmp, rec);
+        if (sempolId && cache && (archRes.status === "SEMPOL_SAVED" || archRes.status === "ALREADY_SAVED")) {
+            cache.put("SMP_" + sempolId, "1", 21600);
+        }
+        return archRes;
+    }
+
     const sempolSheet = getOrInitSempolSheet();
     const lastRow = sempolSheet.getLastRow();
 
@@ -2005,68 +3280,86 @@ function simpanKeSheetSempol(rec) {
 
 function hapusTransaksiSempol(target) {
     if (!target) return { status: "NOT_FOUND" };
-    const sempolSheet = getOrInitSempolSheet();
-    const lr = sempolSheet.getLastRow();
-    if (lr <= 1) return { status: "NOT_FOUND" };
-
     const targetId = String(target.id || "").trim();
     const targetDate = normalizeDateStr(target.date);
-    const targetTime = String(target.time || "").replace(/^'+/, "").replace(/\./g, ":").trim();
-    const targetQty = Number(target.qty || target.totalSempol || 0);
+    const tMonth = targetDate ? targetDate.slice(0, 7) : "";
     const cache = CacheService.getScriptCache();
 
-    const rawVals = sempolSheet.getRange(2, 1, lr - 1, 6).getValues();
-    const dispVals = sempolSheet.getRange(2, 1, lr - 1, 6).getDisplayValues();
-    const notes = sempolSheet.getRange(2, 2, lr - 1, 1).getNotes();
+    if (tMonth && isMonthArchived(tMonth)) {
+        const archSheet = findArchiveSheet(tMonth);
+        const archRes = archiveDeleteSempolInSheet(archSheet, target);
+        if (archRes.status === "DELETED") {
+            if (cache && targetId) cache.remove("SMP_" + targetId);
+            return archRes;
+        }
+    }
 
-    // Pass 1: Cari berdasarkan ID unik (SMP-...) dari baris paling bawah
-    if (targetId) {
-        for (let i = rawVals.length - 1; i >= 0; i--) {
-            if (isSempolSummaryRow(rawVals[i], dispVals[i])) continue;
-            const rowId = (notes[i] && notes[i][0]) ? String(notes[i][0]).trim() : "";
-            if (rowId && targetId === rowId) {
+    const sempolSheet = getOrInitSempolSheet();
+    const lr = sempolSheet.getLastRow();
+    if (lr > 1) {
+        const targetTime = String(target.time || "").replace(/^'+/, "").replace(/\./g, ":").trim();
+        const targetQty = Number(target.qty || target.totalSempol || 0);
+
+        const dispVals = sempolSheet.getRange(2, 1, lr - 1, 6).getDisplayValues();
+        const notes = sempolSheet.getRange(2, 2, lr - 1, 1).getNotes();
+
+        if (targetId) {
+            for (let i = dispVals.length - 1; i >= 0; i--) {
+                if (isSempolSummaryRow(null, dispVals[i])) continue;
+                const rowId = (notes[i] && notes[i][0]) ? String(notes[i][0]).trim() : "";
+                if (rowId && targetId === rowId) {
+                    safeDeleteSingleRow(sempolSheet, i + 2, SEMPOL_HEADERS.length);
+                    if (cache) cache.remove("SMP_" + targetId);
+                    rapikanJedaHarianSempol(sempolSheet, true);
+                    SpreadsheetApp.flush();
+                    return { status: "DELETED", row: i + 2, id: targetId };
+                }
+            }
+        }
+
+        for (let i = dispVals.length - 1; i >= 0; i--) {
+            if (isSempolSummaryRow(null, dispVals[i])) continue;
+            const rDate = normalizeDateStr(dispVals[i][0]);
+            const rTime = String(dispVals[i][1] || "").replace(/^'+/, "").replace(/\./g, ":").trim();
+            const rQty = Number(String(dispVals[i][3] || "").replace(/\D/g, "")) || 0;
+            const dateMatch = (!targetDate || rDate === targetDate);
+            const timeMatch = (!targetTime || !rTime || rTime === targetTime || rTime.slice(0, 5) === targetTime.slice(0, 5));
+            if (dateMatch && timeMatch && (targetQty === 0 || rQty === targetQty)) {
+                const rowId = (notes[i] && notes[i][0]) ? String(notes[i][0]).trim() : "";
                 safeDeleteSingleRow(sempolSheet, i + 2, SEMPOL_HEADERS.length);
-                if (cache) cache.remove("SMP_" + targetId);
+                if (cache && rowId) cache.remove("SMP_" + rowId);
+                if (cache && targetId) cache.remove("SMP_" + targetId);
                 rapikanJedaHarianSempol(sempolSheet, true);
                 SpreadsheetApp.flush();
-                return { status: "DELETED", row: i + 2, id: targetId };
+                return { status: "DELETED", row: i + 2 };
+            }
+        }
+
+        for (let i = dispVals.length - 1; i >= 0; i--) {
+            if (isSempolSummaryRow(null, dispVals[i])) continue;
+            const rDate = normalizeDateStr(dispVals[i][0]);
+            const rQty = Number(String(dispVals[i][3] || "").replace(/\D/g, "")) || 0;
+            if ((!targetDate || rDate === targetDate) && (targetQty === 0 || rQty === targetQty)) {
+                const rowId = (notes[i] && notes[i][0]) ? String(notes[i][0]).trim() : "";
+                safeDeleteSingleRow(sempolSheet, i + 2, SEMPOL_HEADERS.length);
+                if (cache && rowId) cache.remove("SMP_" + rowId);
+                if (cache && targetId) cache.remove("SMP_" + targetId);
+                rapikanJedaHarianSempol(sempolSheet, true);
+                SpreadsheetApp.flush();
+                return { status: "DELETED", row: i + 2 };
             }
         }
     }
 
-    // Pass 2: Cari berdasarkan Tanggal + Waktu + Jumlah dari baris paling bawah
-    for (let i = rawVals.length - 1; i >= 0; i--) {
-        if (isSempolSummaryRow(rawVals[i], dispVals[i])) continue;
-        const rDate = normalizeDateStr(rawVals[i][0] || dispVals[i][0]);
-        const rTime = String(dispVals[i][1] || "").replace(/^'+/, "").replace(/\./g, ":").trim();
-        const rQty = Number(String(dispVals[i][3] || "").replace(/\D/g, "")) || 0;
-        const dateMatch = (!targetDate || rDate === targetDate);
-        const timeMatch = (!targetTime || !rTime || rTime === targetTime || rTime.slice(0, 5) === targetTime.slice(0, 5));
-
-        if (dateMatch && timeMatch && (targetQty === 0 || rQty === targetQty)) {
-            const rowId = (notes[i] && notes[i][0]) ? String(notes[i][0]).trim() : "";
-            safeDeleteSingleRow(sempolSheet, i + 2, SEMPOL_HEADERS.length);
-            if (cache && rowId) cache.remove("SMP_" + rowId);
-            if (cache && targetId) cache.remove("SMP_" + targetId);
-            rapikanJedaHarianSempol(sempolSheet, true);
-            SpreadsheetApp.flush();
-            return { status: "DELETED", row: i + 2 };
-        }
-    }
-
-    // Pass 3: Cari baris terakhir pada tanggal tersebut dengan jumlah sempol yang sama
-    for (let i = rawVals.length - 1; i >= 0; i--) {
-        if (isSempolSummaryRow(rawVals[i], dispVals[i])) continue;
-        const rDate = normalizeDateStr(rawVals[i][0] || dispVals[i][0]);
-        const rQty = Number(String(dispVals[i][3] || "").replace(/\D/g, "")) || 0;
-        if ((!targetDate || rDate === targetDate) && (targetQty === 0 || rQty === targetQty)) {
-            const rowId = (notes[i] && notes[i][0]) ? String(notes[i][0]).trim() : "";
-            safeDeleteSingleRow(sempolSheet, i + 2, SEMPOL_HEADERS.length);
-            if (cache && rowId) cache.remove("SMP_" + rowId);
-            if (cache && targetId) cache.remove("SMP_" + targetId);
-            rapikanJedaHarianSempol(sempolSheet, true);
-            SpreadsheetApp.flush();
-            return { status: "DELETED", row: i + 2 };
+    if (targetId) {
+        const archSheets = listArchiveSheetsSorted();
+        for (let i = archSheets.length - 1; i >= 0; i--) {
+            if (archSheets[i].monthKey === tMonth) continue;
+            const res = archiveDeleteSempolInSheet(archSheets[i].sheet, target);
+            if (res.status === "DELETED") {
+                if (cache) cache.remove("SMP_" + targetId);
+                return res;
+            }
         }
     }
 
@@ -2114,27 +3407,42 @@ function findSempolRowIndex(sempolSheet, target) {
 
 function ubahMetodeBayarSempol(target) {
     if (!target) return { status: "NOT_FOUND" };
+    const targetId = String(target.id || "").trim();
+    const tDate = normalizeDateStr(target.date);
+    const tMonth = tDate ? tDate.slice(0, 7) : "";
+
+    if (tMonth && isMonthArchived(tMonth)) {
+        const archSheet = findArchiveSheet(tMonth);
+        const archRes = archiveUpdateSempolPaymentInSheet(archSheet, target);
+        if (archRes.status === "UPDATED") return archRes;
+    }
+
     const sempolSheet = getOrInitSempolSheet();
     const rowIdx = findSempolRowIndex(sempolSheet, target);
-    if (rowIdx <= 1) return { status: "NOT_FOUND" };
-
-    const nextMethod = normalizePaymentMethod(target.paymentMethod || target.metodeBayar);
-    const payCell = sempolSheet.getRange(rowIdx, SEMPOL_HEADERS.length);
-    payCell.setValue(nextMethod);
-    payCell.setHorizontalAlignment("center");
-    payCell.setNumberFormat("@");
-    if (nextMethod === "QRIS") {
-        payCell.setBackground("#E0F2FE").setFontWeight("bold").setFontColor("#0369A1");
-    } else {
-        payCell.setBackground("#FFFFFF").setFontWeight("normal").setFontColor("#71717A");
+    if (rowIdx > 1) {
+        const nextMethod = normalizePaymentMethod(target.paymentMethod || target.metodeBayar);
+        const payCell = sempolSheet.getRange(rowIdx, SEMPOL_HEADERS.length);
+        payCell.setValue(nextMethod);
+        payCell.setHorizontalAlignment("center");
+        payCell.setNumberFormat("@");
+        if (nextMethod === "QRIS") {
+            payCell.setBackground("#E0F2FE").setFontWeight("bold").setFontColor("#0369A1");
+        } else {
+            payCell.setBackground("#FFFFFF").setFontWeight("normal").setFontColor("#71717A");
+        }
+        SpreadsheetApp.flush();
+        return { status: "UPDATED", row: rowIdx, id: targetId, paymentMethod: nextMethod };
     }
-    SpreadsheetApp.flush();
-    return {
-        status: "UPDATED",
-        row: rowIdx,
-        id: String(target.id || "").trim(),
-        paymentMethod: nextMethod
-    };
+
+    if (targetId) {
+        const archSheets = listArchiveSheetsSorted();
+        for (let i = archSheets.length - 1; i >= 0; i--) {
+            if (archSheets[i].monthKey === tMonth) continue;
+            const res = archiveUpdateSempolPaymentInSheet(archSheets[i].sheet, target);
+            if (res.status === "UPDATED") return res;
+        }
+    }
+    return { status: "NOT_FOUND" };
 }
 
 // =======================================================
@@ -2225,6 +3533,7 @@ function setelGeminiApiKeyDialog() {
 }
 
 function notifyAppOnSheetChange() {
+    bumpDataVersion();
     try {
         UrlFetchApp.fetch("https://ntfy.sh/" + PUSH_TOPIC, {
             method: "post",
@@ -2379,221 +3688,172 @@ function doGet(e) {
             return jsonResponse(res || { status: "INVALID" });
         }
 
-        const sheet = getOrInitSheet();
-        const orderSheet = getOrInitOrderSheet();
-        const sempolSheet = getOrInitSempolSheet();
+        if (e && e.parameter && e.parameter.action === "version") {
+            return jsonResponse({ status: "OK", version: getDataVersion() });
+        }
 
-        // 1. Baca Log_Transaksi
-        const lastRow = sheet.getLastRow();
-        const items = [];
-        if (lastRow > 1) {
-            const rawValues = sheet.getRange(2, 1, lastRow - 1, 7).getValues();
-            const dispValues = sheet.getRange(2, 1, lastRow - 1, 7).getDisplayValues();
-            const itemNotes = sheet.getRange(2, 2, lastRow - 1, 1).getNotes();
-            for (let i = 0; i < rawValues.length; i++) {
-                if (isLogSummaryRow(rawValues[i], dispValues[i])) continue;
-                const dateStr = normalizeDateStr(rawValues[i][0] || dispValues[i][0]);
-                const descStr = String(dispValues[i][3] || "").trim();
-                if (!dateStr && !descStr) continue;
-                items.push({
-                    id: (itemNotes[i] && itemNotes[i][0]) ? String(itemNotes[i][0]).trim() : "",
-                    date: dateStr,
-                    time: String(dispValues[i][1] || "").replace(/^'+/, "").trim(),
-                    type: String(dispValues[i][2] || "KELUAR").trim().toUpperCase(),
-                    desc: descStr,
-                    weight: String(dispValues[i][4] || "").trim(),
-                    amount: Number(String(dispValues[i][5]).replace(/\D/g, "")) || 0,
-                    nota: String(dispValues[i][6] || "-")
-                });
+        if (e && e.parameter && e.parameter.action === "archive_old_months") {
+            const archRes = arsipkanBulanLama();
+            return jsonResponse(archRes);
+        }
+
+        // Tentukan rentang pembacaan: month=YYYY-MM | from+to | days=N | all=1 (default semua)
+        const p = (e && e.parameter) ? e.parameter : {};
+        const reqMonth = String(p.month || "").trim();
+        const reqFrom = normalizeDateStr(p.from || "");
+        const reqTo = normalizeDateStr(p.to || "");
+        const reqDays = parseInt(p.days || "0", 10);
+        const reqAll = String(p.all || "") === "1";
+        const todayWIB = Utilities.formatDate(new Date(), TIMEZONE_WIB, "yyyy-MM-dd");
+        const currentMonth = todayWIB.slice(0, 7);
+
+        let filterFrom = "";
+        let filterTo = "";
+        let rangeMode = "all";
+        let cacheKeySuffix = "ALL";
+        let isPartial = false;
+
+        if (!reqAll && /^\d{4}-\d{2}$/.test(reqMonth)) {
+            const mr = getMonthRange(reqMonth);
+            if (mr) {
+                filterFrom = mr.from;
+                filterTo = mr.to;
+                rangeMode = "month";
+                cacheKeySuffix = "M_" + reqMonth;
+                isPartial = true;
+            }
+        } else if (!reqAll && reqFrom && reqTo) {
+            filterFrom = reqFrom <= reqTo ? reqFrom : reqTo;
+            filterTo = reqFrom <= reqTo ? reqTo : reqFrom;
+            rangeMode = "range";
+            cacheKeySuffix = "R_" + filterFrom + "_" + filterTo;
+            isPartial = true;
+        } else if (!reqAll && reqDays > 0 && isFinite(reqDays)) {
+            const base = new Date(todayWIB + "T12:00:00Z");
+            base.setUTCDate(base.getUTCDate() - (reqDays - 1));
+            filterFrom = Utilities.formatDate(base, "UTC", "yyyy-MM-dd");
+            filterTo = todayWIB;
+            rangeMode = "days";
+            cacheKeySuffix = "D_" + reqDays + "_" + todayWIB;
+            isPartial = true;
+        }
+
+        const dataVer = getDataVersion();
+        const cacheKey = "LIST_" + cacheKeySuffix + "_v" + dataVer;
+        const cachedJson = getChunkedCache(cacheKey);
+        if (cachedJson) {
+            return ContentService.createTextOutput(cachedJson).setMimeType(ContentService.MimeType.JSON);
+        }
+
+        const dateCache = {};
+        const fromMonth = filterFrom ? filterFrom.slice(0, 7) : "";
+        const toMonth = filterTo ? filterTo.slice(0, 7) : "";
+        const needActive = (!isPartial || !toMonth || toMonth >= currentMonth);
+
+        let items = [];
+        let orders = [];
+        let sempol = [];
+        const dailyStocks = {};
+
+        // A. Baca tab arsip hanya jika rentang menyentuh bulan < currentMonth
+        const archSheets = listArchiveSheetsSorted();
+        for (let a = 0; a < archSheets.length; a++) {
+            const arch = archSheets[a];
+            if (fromMonth && arch.monthKey < fromMonth) continue;
+            if (toMonth && arch.monthKey > toMonth) continue;
+            const s = arch.sheet;
+            const dLog = getArchiveBlockData(s, ARCHIVE_BLOCKS.log);
+            if (dLog.dispRows.length) {
+                items = items.concat(parseLogRows(dLog.dispRows, dLog.notes, dateCache, filterFrom, filterTo));
+            }
+            const dOrd = getArchiveBlockData(s, ARCHIVE_BLOCKS.order);
+            if (dOrd.dispRows.length) {
+                orders = orders.concat(parseOrderRows(dOrd.dispRows, dOrd.notes, getOrderColumnIndexes(ORDER_HEADERS), dateCache, filterFrom, filterTo));
+            }
+            const dSmp = getArchiveBlockData(s, ARCHIVE_BLOCKS.sempol);
+            if (dSmp.dispRows.length) {
+                sempol = sempol.concat(parseSempolRows(dSmp.dispRows, dSmp.notes, SEMPOL_HEADERS.length - 1, dateCache, filterFrom, filterTo));
+            }
+            const dStk = getArchiveBlockData(s, ARCHIVE_BLOCKS.stok);
+            if (dStk.dispRows.length) {
+                parseStokRowsIntoMap(dStk.dispRows, dailyStocks, dateCache, filterFrom, filterTo);
             }
         }
 
-        // 2. Baca Pesanan
-        const lastOrderRow = orderSheet.getLastRow();
-        const lastOrderCol = orderSheet.getLastColumn();
-        const orders = [];
-        const customerCounts = {};
+        // B. Baca sheet aktif (getDisplayValues() + getNotes() saja — tanpa double-read getValues()!)
+        if (needActive) {
+            const sheet = getOrInitSheet();
+            const orderSheet = getOrInitOrderSheet();
+            const sempolSheet = getOrInitSempolSheet();
+            const stokSheet = getOrInitStokSheet();
 
-        if (lastOrderRow > 1) {
-            const headerVals = orderSheet.getRange(1, 1, 1, Math.max(lastOrderCol, ORDER_HEADERS.length)).getDisplayValues()[0];
-            let idxNk = -1;
-            let idxNb = -1;
-            let idxAkg = -1;
-            let idxAbg = -1;
-            let idxAku = -1;
-            let idxAbu = -1;
-            let idxUss = -1;
-            let idxKlt = -1;
-            let idxSmb = -1;
-            let idxNsp = -1;
-            let porsiIdx = -1;
-            let priceIdx = -1;
-            let payIdx = -1;
-            for (let c = 0; c < headerVals.length; c++) {
-                const h = String(headerVals[c] || "").trim().toLowerCase();
-                if (!h) continue;
-                if (h.includes("metode") || h.includes("pembayaran") || h.includes("qris")) {
-                    payIdx = c;
-                } else if (h.includes("nasi") && h.includes("krispy")) {
-                    idxNk = c;
-                } else if (h.includes("nasi") && h.includes("bawang")) {
-                    idxNb = c;
-                } else if (h.includes("nasi putih") || h === "+ nasi" || h === "nasi" || h === "+ nasi putih") {
-                    idxNsp = c;
-                } else if (!h.includes("nasi")) {
-                    if (h.includes("krispy") && h.includes("geprek")) {
-                        idxAkg = c;
-                    } else if (h.includes("bawang") && h.includes("geprek")) {
-                        idxAbg = c;
-                    } else if (h.includes("krispy") && h.includes("utuh")) {
-                        idxAku = c;
-                    } else if (h.includes("bawang") && h.includes("utuh")) {
-                        idxAbu = c;
-                    } else if (h.includes("usus")) {
-                        idxUss = c;
-                    } else if (h.includes("kulit")) {
-                        idxKlt = c;
-                    } else if (h.includes("sambel") || h.includes("sambal")) {
-                        idxSmb = c;
-                    } else if (h.includes("total bayar") || h.includes("total harga") || h.includes("total nominal") || (h.includes("bayar") && !h.includes("harian"))) {
-                        priceIdx = c;
-                    } else if (h.includes("total porsi") || h.includes("jumlah porsi") || (h.includes("porsi") && !h.includes("nasi"))) {
-                        porsiIdx = c;
+            const lastRow = sheet.getLastRow();
+            if (lastRow > 1) {
+                const dispValues = sheet.getRange(2, 1, lastRow - 1, 7).getDisplayValues();
+                const itemNotes = sheet.getRange(2, 2, lastRow - 1, 1).getNotes();
+                items = items.concat(parseLogRows(dispValues, itemNotes, dateCache, filterFrom, filterTo));
+            }
+
+            const lastOrderRow = orderSheet.getLastRow();
+            if (lastOrderRow > 1) {
+                const lastOrderCol = orderSheet.getLastColumn();
+                const readCols = Math.max(lastOrderCol, ORDER_HEADERS.length);
+                const headerVals = orderSheet.getRange(1, 1, 1, readCols).getDisplayValues()[0];
+                const dispOrders = orderSheet.getRange(2, 1, lastOrderRow - 1, readCols).getDisplayValues();
+                const orderNotes = orderSheet.getRange(2, 2, lastOrderRow - 1, 1).getNotes();
+                orders = orders.concat(parseOrderRows(dispOrders, orderNotes, getOrderColumnIndexes(headerVals), dateCache, filterFrom, filterTo));
+            }
+
+            const lastSempolRow = sempolSheet.getLastRow();
+            if (lastSempolRow > 1) {
+                const lastSempolCol = sempolSheet.getLastColumn();
+                const readSempolCols = Math.max(lastSempolCol, SEMPOL_HEADERS.length);
+                const sempolHeaderVals = sempolSheet.getRange(1, 1, 1, readSempolCols).getDisplayValues()[0];
+                let sempolPayIdx = -1;
+                for (let c = 0; c < sempolHeaderVals.length; c++) {
+                    const h = String(sempolHeaderVals[c] || "").trim().toLowerCase();
+                    if (h.includes("metode") || h.includes("pembayaran") || h.includes("qris")) {
+                        sempolPayIdx = c;
+                        break;
                     }
                 }
+                const dispSempol = sempolSheet.getRange(2, 1, lastSempolRow - 1, readSempolCols).getDisplayValues();
+                const sempolNotes = sempolSheet.getRange(2, 2, lastSempolRow - 1, 1).getNotes();
+                sempol = sempol.concat(parseSempolRows(dispSempol, sempolNotes, sempolPayIdx, dateCache, filterFrom, filterTo));
             }
-            if (idxNk === -1) idxNk = 3;
-            if (idxNb === -1) idxNb = 4;
-            if (idxAkg === -1) idxAkg = 5;
-            if (idxAbg === -1) idxAbg = 6;
-            if (idxAku === -1) idxAku = 7;
-            if (idxAbu === -1) idxAbu = 8;
-            if (idxSmb === -1) idxSmb = idxUss >= 0 ? 11 : 9;
-            if (idxNsp === -1) idxNsp = idxUss >= 0 ? 12 : 10;
-            if (porsiIdx === -1) porsiIdx = idxUss >= 0 ? 13 : 11;
-            if (priceIdx === -1) priceIdx = idxUss >= 0 ? 14 : 12;
 
-            const readCols = Math.max(lastOrderCol, priceIdx + 1, porsiIdx + 1, ORDER_HEADERS.length);
-            const rawOrders = orderSheet.getRange(2, 1, lastOrderRow - 1, readCols).getValues();
-            const dispOrders = orderSheet.getRange(2, 1, lastOrderRow - 1, readCols).getDisplayValues();
-            const orderNotes = orderSheet.getRange(2, 2, lastOrderRow - 1, 1).getNotes();
-
-            for (let j = 0; j < rawOrders.length; j++) {
-                if (isOrderSummaryRow(rawOrders[j], dispOrders[j])) continue;
-                const oDate = normalizeDateStr(rawOrders[j][0] || dispOrders[j][0]);
-                const oSummary = String(dispOrders[j][2] || "").trim();
-                if (!oDate || !oSummary) continue;
-
-                customerCounts[oDate] = (customerCounts[oDate] || 0) + 1;
-
-                let price = Number(String(dispOrders[j][priceIdx] || "").replace(/\D/g, "")) || 0;
-                let porsi = Number(String(dispOrders[j][porsiIdx] || "").replace(/\D/g, "")) || 0;
-
-                if (price === 0 && porsi > 1000) {
-                    price = porsi;
-                    porsi = 1;
-                }
-
-                let valUss = idxUss >= 0 ? (Number(String(dispOrders[j][idxUss] || "").replace(/\D/g, "")) || 0) : 0;
-                let valKlt = idxKlt >= 0 ? (Number(String(dispOrders[j][idxKlt] || "").replace(/\D/g, "")) || 0) : 0;
-                if (idxUss === -1 && oSummary) {
-                    const mUss = oSummary.match(/\b(\d+)\s*x\s*\+?\s*usus\b/i);
-                    if (mUss) valUss = parseInt(mUss[1], 10) || 0;
-                }
-                if (idxKlt === -1 && oSummary) {
-                    const mKlt = oSummary.match(/\b(\d+)\s*x\s*\+?\s*kulit\b/i);
-                    if (mKlt) valKlt = parseInt(mKlt[1], 10) || 0;
-                }
-
-                orders.push({
-                    id: (orderNotes[j] && orderNotes[j][0]) ? String(orderNotes[j][0]).trim() : "",
-                    date: oDate,
-                    time: String(dispOrders[j][1] || "").replace(/^'+/, "").trim(),
-                    summary: oSummary,
-                    nasi_krispy: Number(String(dispOrders[j][idxNk] || "").replace(/\D/g, "")) || 0,
-                    nasi_bawang: Number(String(dispOrders[j][idxNb] || "").replace(/\D/g, "")) || 0,
-                    ayam_krispy_aja_geprek: Number(String(dispOrders[j][idxAkg] || "").replace(/\D/g, "")) || 0,
-                    ayam_bawang_aja_geprek: Number(String(dispOrders[j][idxAbg] || "").replace(/\D/g, "")) || 0,
-                    ayam_krispy_aja_utuh: Number(String(dispOrders[j][idxAku] || "").replace(/\D/g, "")) || 0,
-                    ayam_bawang_aja_utuh: Number(String(dispOrders[j][idxAbu] || "").replace(/\D/g, "")) || 0,
-                    menu_usus: valUss,
-                    menu_kulit: valKlt,
-                    extra_sambel: Number(String(dispOrders[j][idxSmb] || "").replace(/\D/g, "")) || 0,
-                    nasi_putih: Number(String(dispOrders[j][idxNsp] || "").replace(/\D/g, "")) || 0,
-                    totalPorsi: porsi,
-                    totalPrice: price,
-                    paymentMethod: payIdx >= 0 ? normalizePaymentMethod(dispOrders[j][payIdx]) : "TUNAI"
-                });
+            const lastStokRow = stokSheet.getLastRow();
+            if (lastStokRow > 1) {
+                const dispStok = stokSheet.getRange(2, 1, lastStokRow - 1, STOK_HEADERS.length).getDisplayValues();
+                parseStokRowsIntoMap(dispStok, dailyStocks, dateCache, filterFrom, filterTo);
             }
         }
 
-        // 3. Baca Sempol
-        const lastSempolRow = sempolSheet.getLastRow();
-        const lastSempolCol = sempolSheet.getLastColumn();
-        const sempol = [];
+        const customerCounts = {};
+        for (let i = 0; i < orders.length; i++) {
+            const d = orders[i].date;
+            if (d) customerCounts[d] = (customerCounts[d] || 0) + 1;
+        }
         const sempolCustomerCounts = {};
         const sempolSoldCounts = {};
-
-        if (lastSempolRow > 1) {
-            const readSempolCols = Math.max(lastSempolCol, SEMPOL_HEADERS.length);
-            const sempolHeaderVals = sempolSheet.getRange(1, 1, 1, readSempolCols).getDisplayValues()[0];
-            let sempolPayIdx = -1;
-            for (let c = 0; c < sempolHeaderVals.length; c++) {
-                const h = String(sempolHeaderVals[c] || "").trim().toLowerCase();
-                if (h.includes("metode") || h.includes("pembayaran") || h.includes("qris")) {
-                    sempolPayIdx = c;
-                    break;
-                }
-            }
-            const rawSempol = sempolSheet.getRange(2, 1, lastSempolRow - 1, readSempolCols).getValues();
-            const dispSempol = sempolSheet.getRange(2, 1, lastSempolRow - 1, readSempolCols).getDisplayValues();
-            const sempolNotes = sempolSheet.getRange(2, 2, lastSempolRow - 1, 1).getNotes();
-
-            for (let k = 0; k < rawSempol.length; k++) {
-                if (isSempolSummaryRow(rawSempol[k], dispSempol[k])) continue;
-                const sDate = normalizeDateStr(rawSempol[k][0] || dispSempol[k][0]);
-                let sSummary = String(dispSempol[k][2] || "").trim();
-                let qty = Number(String(dispSempol[k][3] || "").replace(/\D/g, "")) || 0;
-                let totalPrice = Number(String(dispSempol[k][5] || "").replace(/\D/g, "")) || 0;
-
-                if (!sDate && !sSummary && qty === 0) continue;
-
-                if (qty === 0 && sSummary) {
-                    const m = sSummary.match(/(\d+)\s*x/i);
-                    if (m) qty = parseInt(m[1], 10) || 0;
-                }
-                if (qty === 0 && totalPrice >= SEMPOL_PRICE) {
-                    qty = Math.round(totalPrice / SEMPOL_PRICE);
-                }
-                if (totalPrice === 0 && qty > 0) {
-                    totalPrice = qty * SEMPOL_PRICE;
-                }
-                if (!sSummary && qty > 0) {
-                    sSummary = qty + "x Sempol";
-                }
-                if (!sDate || qty <= 0) continue;
-
-                sempolCustomerCounts[sDate] = (sempolCustomerCounts[sDate] || 0) + 1;
-                sempolSoldCounts[sDate] = (sempolSoldCounts[sDate] || 0) + qty;
-
-                sempol.push({
-                    id: (sempolNotes[k] && sempolNotes[k][0]) ? String(sempolNotes[k][0]).trim() : "",
-                    date: sDate,
-                    time: String(dispSempol[k][1] || "").replace(/^'+/, "").trim(),
-                    summary: sSummary,
-                    qty: qty,
-                    totalSempol: qty,
-                    pricePerItem: SEMPOL_PRICE,
-                    totalPrice: totalPrice,
-                    paymentMethod: sempolPayIdx >= 0 ? normalizePaymentMethod(dispSempol[k][sempolPayIdx]) : "TUNAI"
-                });
+        for (let i = 0; i < sempol.length; i++) {
+            const d = sempol[i].date;
+            if (d) {
+                sempolCustomerCounts[d] = (sempolCustomerCounts[d] || 0) + 1;
+                sempolSoldCounts[d] = (sempolSoldCounts[d] || 0) + Number(sempol[i].qty || 0);
             }
         }
 
-        const dailyStocks = bacaStokHarian(getOrInitStokSheet());
-
-        return jsonResponse({
+        const responsePayload = {
             status: "OK",
+            version: dataVer,
+            range: {
+                mode: rangeMode,
+                month: rangeMode === "month" ? reqMonth : "",
+                from: filterFrom,
+                to: filterTo,
+                isPartial: isPartial
+            },
             items: items,
             orders: orders,
             customerCounts: customerCounts,
@@ -2601,7 +3861,10 @@ function doGet(e) {
             sempolCustomerCounts: sempolCustomerCounts,
             sempolSoldCounts: sempolSoldCounts,
             dailyStocks: dailyStocks
-        });
+        };
+        const outJson = JSON.stringify(responsePayload);
+        putChunkedCache(cacheKey, outJson, 300);
+        return ContentService.createTextOutput(outJson).setMimeType(ContentService.MimeType.JSON);
     } catch (err) {
         return jsonResponse({
             status: "ERROR",
@@ -2693,121 +3956,161 @@ function doPost(e) {
             responseObj = res || { status: "OK" };
             shouldNotify = Boolean(responseObj.saved && responseObj.saved > 0);
         }
-        // 5. Hapus Catatan Keuangan -> Sheet "Log_Transaksi"
+        // 5. Hapus Catatan Keuangan -> Sheet "Log_Transaksi" (atau Tab Arsip Hybrid)
         else if (action === "delete" && payload.item) {
-            const sheet = getOrInitSheet();
             const target = payload.item;
             const targetId = String(target.id || "").trim();
             const targetDate = normalizeDateStr(target.date);
+            const tMonth = targetDate ? targetDate.slice(0, 7) : "";
             const targetTime = String(target.time || "").replace(/^'+/, "").trim();
             const targetDesc = String(target.desc || "").trim().toLowerCase();
             const targetAmt = Number(String(target.amount).replace(/\D/g, ""));
-
             responseObj = { status: "NOT_FOUND" };
-            const lr = sheet.getLastRow();
-            if (lr > 1) {
-                const rawVals = sheet.getRange(2, 1, lr - 1, 7).getValues();
-                const dispVals = sheet.getRange(2, 1, lr - 1, 7).getDisplayValues();
-                const itemNotes = sheet.getRange(2, 2, lr - 1, 1).getNotes();
 
-                // Pass 1: Cari berdasarkan ID jika tersedia (Strict ID Match)
-                if (targetId) {
-                    for (let i = rawVals.length - 1; i >= 0; i--) {
-                        if (isLogSummaryRow(rawVals[i], dispVals[i])) continue;
-                        const rowId = (itemNotes[i] && itemNotes[i][0]) ? String(itemNotes[i][0]).trim() : "";
-                        if (rowId && rowId === targetId) {
-                            safeDeleteSingleRow(sheet, i + 2, 8);
-                            rapikanJedaHarianLog(sheet);
-                            const cache = CacheService.getScriptCache();
-                            if (cache) cache.remove("TRX_" + targetId);
-                            SpreadsheetApp.flush();
-                            responseObj = { status: "DELETED", row: i + 2 };
-                            shouldNotify = true;
-                            break;
+            if (tMonth && isMonthArchived(tMonth)) {
+                const archRes = archiveDeleteLogInSheet(findArchiveSheet(tMonth), target);
+                if (archRes.status === "DELETED") {
+                    const cache = CacheService.getScriptCache();
+                    if (cache && targetId) cache.remove("TRX_" + targetId);
+                    responseObj = archRes;
+                    shouldNotify = true;
+                }
+            }
+
+            if (responseObj.status !== "DELETED") {
+                const sheet = getOrInitSheet();
+                const lr = sheet.getLastRow();
+                if (lr > 1) {
+                    const dispVals = sheet.getRange(2, 1, lr - 1, 7).getDisplayValues();
+                    const itemNotes = sheet.getRange(2, 2, lr - 1, 1).getNotes();
+                    if (targetId) {
+                        for (let i = dispVals.length - 1; i >= 0; i--) {
+                            if (isLogSummaryRow(null, dispVals[i])) continue;
+                            const rowId = (itemNotes[i] && itemNotes[i][0]) ? String(itemNotes[i][0]).trim() : "";
+                            if (rowId && rowId === targetId) {
+                                safeDeleteSingleRow(sheet, i + 2, 8);
+                                rapikanJedaHarianLog(sheet);
+                                const cache = CacheService.getScriptCache();
+                                if (cache) cache.remove("TRX_" + targetId);
+                                SpreadsheetApp.flush();
+                                responseObj = { status: "DELETED", row: i + 2 };
+                                shouldNotify = true;
+                                break;
+                            }
                         }
-                    }
-                } else {
-                    // Pass 2: Fallback hanya jika item lawas benar-benar tanpa ID
-                    for (let i = rawVals.length - 1; i >= 0; i--) {
-                        if (isLogSummaryRow(rawVals[i], dispVals[i])) continue;
-                        const rDate = normalizeDateStr(rawVals[i][0] || dispVals[i][0]);
-                        const rTime = String(dispVals[i][1] || "").replace(/^'+/, "").trim();
-                        const rDesc = String(dispVals[i][3] || "").trim().toLowerCase();
-                        const rAmt = Number(String(dispVals[i][5]).replace(/\D/g, ""));
-                        const dateMatch = (!targetDate || rDate === targetDate);
-                        const timeMatch = (!targetTime || !rTime || rTime === targetTime);
-                        if (rDesc === targetDesc && rAmt === targetAmt && dateMatch && timeMatch) {
-                            safeDeleteSingleRow(sheet, i + 2, 8);
-                            rapikanJedaHarianLog(sheet);
-                            SpreadsheetApp.flush();
-                            responseObj = { status: "DELETED", row: i + 2 };
-                            shouldNotify = true;
-                            break;
+                    } else {
+                        for (let i = dispVals.length - 1; i >= 0; i--) {
+                            if (isLogSummaryRow(null, dispVals[i])) continue;
+                            const rDate = normalizeDateStr(dispVals[i][0]);
+                            const rTime = String(dispVals[i][1] || "").replace(/^'+/, "").trim();
+                            const rDesc = String(dispVals[i][3] || "").trim().toLowerCase();
+                            const rAmt = Number(String(dispVals[i][5]).replace(/\D/g, ""));
+                            const dateMatch = (!targetDate || rDate === targetDate);
+                            const timeMatch = (!targetTime || !rTime || rTime === targetTime);
+                            if (rDesc === targetDesc && rAmt === targetAmt && dateMatch && timeMatch) {
+                                safeDeleteSingleRow(sheet, i + 2, 8);
+                                rapikanJedaHarianLog(sheet);
+                                SpreadsheetApp.flush();
+                                responseObj = { status: "DELETED", row: i + 2 };
+                                shouldNotify = true;
+                                break;
+                            }
                         }
                     }
                 }
             }
+
+            if (responseObj.status !== "DELETED" && targetId) {
+                const archSheets = listArchiveSheetsSorted();
+                for (let i = archSheets.length - 1; i >= 0; i--) {
+                    if (archSheets[i].monthKey === tMonth) continue;
+                    const archRes = archiveDeleteLogInSheet(archSheets[i].sheet, target);
+                    if (archRes.status === "DELETED") {
+                        const cache = CacheService.getScriptCache();
+                        if (cache) cache.remove("TRX_" + targetId);
+                        responseObj = archRes;
+                        shouldNotify = true;
+                        break;
+                    }
+                }
+            }
         }
-        // 6. Update / Edit Catatan Keuangan -> Sheet "Log_Transaksi"
+        // 6. Update / Edit Catatan Keuangan -> Sheet "Log_Transaksi" (atau Tab Arsip Hybrid)
         else if (action === "update" && payload.oldItem && payload.newItem) {
-            const sheet = getOrInitSheet();
             const oldIt = payload.oldItem;
             const newIt = payload.newItem;
             const targetId = String(oldIt.id || newIt.id || "").trim();
             const oldDate = normalizeDateStr(oldIt.date);
+            const tMonth = oldDate ? oldDate.slice(0, 7) : "";
             const oldTime = String(oldIt.time || "").replace(/^'+/, "").trim();
             const oldDesc = String(oldIt.desc || "").trim().toLowerCase();
             const oldAmt = Number(String(oldIt.amount).replace(/\D/g, ""));
-
             responseObj = { status: "NOT_FOUND" };
-            const lr = sheet.getLastRow();
-            if (lr > 1) {
-                const rawVals = sheet.getRange(2, 1, lr - 1, 7).getValues();
-                const dispVals = sheet.getRange(2, 1, lr - 1, 7).getDisplayValues();
-                const itemNotes = sheet.getRange(2, 2, lr - 1, 1).getNotes();
 
-                // Pass 1: Cari berdasarkan ID jika tersedia (Strict ID Match)
-                if (targetId) {
-                    for (let i = rawVals.length - 1; i >= 0; i--) {
-                        if (isLogSummaryRow(rawVals[i], dispVals[i])) continue;
-                        const rowId = (itemNotes[i] && itemNotes[i][0]) ? String(itemNotes[i][0]).trim() : "";
-                        if (rowId && rowId === targetId) {
-                            if (newIt.type) {
-                                sheet.getRange(i + 2, 3).setValue(String(newIt.type).trim().toUpperCase());
+            if (tMonth && isMonthArchived(tMonth)) {
+                const archRes = archiveUpdateLogInSheet(findArchiveSheet(tMonth), oldIt, newIt);
+                if (archRes.status === "UPDATED") {
+                    responseObj = archRes;
+                    shouldNotify = true;
+                }
+            }
+
+            if (responseObj.status !== "UPDATED") {
+                const sheet = getOrInitSheet();
+                const lr = sheet.getLastRow();
+                if (lr > 1) {
+                    const dispVals = sheet.getRange(2, 1, lr - 1, 7).getDisplayValues();
+                    const itemNotes = sheet.getRange(2, 2, lr - 1, 1).getNotes();
+                    if (targetId) {
+                        for (let i = dispVals.length - 1; i >= 0; i--) {
+                            if (isLogSummaryRow(null, dispVals[i])) continue;
+                            const rowId = (itemNotes[i] && itemNotes[i][0]) ? String(itemNotes[i][0]).trim() : "";
+                            if (rowId && rowId === targetId) {
+                                if (newIt.type) sheet.getRange(i + 2, 3).setValue(String(newIt.type).trim().toUpperCase());
+                                sheet.getRange(i + 2, 4).setValue(sanitizeSpreadsheetText(newIt.desc));
+                                sheet.getRange(i + 2, 5).setValue(sanitizeSpreadsheetText(newIt.weight || ""));
+                                sheet.getRange(i + 2, 6).setValue(Number(newIt.amount));
+                                rapikanJedaHarianLog(sheet);
+                                SpreadsheetApp.flush();
+                                responseObj = { status: "UPDATED", row: i + 2 };
+                                shouldNotify = true;
+                                break;
                             }
-                            sheet.getRange(i + 2, 4).setValue(sanitizeSpreadsheetText(newIt.desc));
-                            sheet.getRange(i + 2, 5).setValue(sanitizeSpreadsheetText(newIt.weight || ""));
-                            sheet.getRange(i + 2, 6).setValue(Number(newIt.amount));
-                            rapikanJedaHarianLog(sheet);
-                            SpreadsheetApp.flush();
-                            responseObj = { status: "UPDATED", row: i + 2 };
-                            shouldNotify = true;
-                            break;
+                        }
+                    } else {
+                        for (let i = dispVals.length - 1; i >= 0; i--) {
+                            if (isLogSummaryRow(null, dispVals[i])) continue;
+                            const rDate = normalizeDateStr(dispVals[i][0]);
+                            const rTime = String(dispVals[i][1] || "").replace(/^'+/, "").trim();
+                            const rDesc = String(dispVals[i][3] || "").trim().toLowerCase();
+                            const rAmt = Number(String(dispVals[i][5]).replace(/\D/g, ""));
+                            const dateMatch = (!oldDate || rDate === oldDate);
+                            const timeMatch = (!oldTime || !rTime || rTime === oldTime);
+                            if (rDesc === oldDesc && rAmt === oldAmt && dateMatch && timeMatch) {
+                                if (newIt.type) sheet.getRange(i + 2, 3).setValue(String(newIt.type).trim().toUpperCase());
+                                sheet.getRange(i + 2, 4).setValue(sanitizeSpreadsheetText(newIt.desc));
+                                sheet.getRange(i + 2, 5).setValue(sanitizeSpreadsheetText(newIt.weight || ""));
+                                sheet.getRange(i + 2, 6).setValue(Number(newIt.amount));
+                                rapikanJedaHarianLog(sheet);
+                                SpreadsheetApp.flush();
+                                responseObj = { status: "UPDATED" };
+                                shouldNotify = true;
+                                break;
+                            }
                         }
                     }
-                } else {
-                    // Pass 2: Fallback hanya jika item lawas tanpa ID
-                    for (let i = rawVals.length - 1; i >= 0; i--) {
-                        if (isLogSummaryRow(rawVals[i], dispVals[i])) continue;
-                        const rDate = normalizeDateStr(rawVals[i][0] || dispVals[i][0]);
-                        const rTime = String(dispVals[i][1] || "").replace(/^'+/, "").trim();
-                        const rDesc = String(dispVals[i][3] || "").trim().toLowerCase();
-                        const rAmt = Number(String(dispVals[i][5]).replace(/\D/g, ""));
-                        const dateMatch = (!oldDate || rDate === oldDate);
-                        const timeMatch = (!oldTime || !rTime || rTime === oldTime);
-                        if (rDesc === oldDesc && rAmt === oldAmt && dateMatch && timeMatch) {
-                            if (newIt.type) {
-                                sheet.getRange(i + 2, 3).setValue(String(newIt.type).trim().toUpperCase());
-                            }
-                            sheet.getRange(i + 2, 4).setValue(sanitizeSpreadsheetText(newIt.desc));
-                            sheet.getRange(i + 2, 5).setValue(sanitizeSpreadsheetText(newIt.weight || ""));
-                            sheet.getRange(i + 2, 6).setValue(Number(newIt.amount));
-                            rapikanJedaHarianLog(sheet);
-                            SpreadsheetApp.flush();
-                            responseObj = { status: "UPDATED" };
-                            shouldNotify = true;
-                            break;
-                        }
+                }
+            }
+
+            if (responseObj.status !== "UPDATED" && targetId) {
+                const archSheets = listArchiveSheetsSorted();
+                for (let i = archSheets.length - 1; i >= 0; i--) {
+                    if (archSheets[i].monthKey === tMonth) continue;
+                    const archRes = archiveUpdateLogInSheet(archSheets[i].sheet, oldIt, newIt);
+                    if (archRes.status === "UPDATED") {
+                        responseObj = archRes;
+                        shouldNotify = true;
+                        break;
                     }
                 }
             }
@@ -2861,6 +4164,8 @@ function onOpen() {
         SpreadsheetApp.getUi()
             .createMenu("Kasir OBE")
             .addItem("Perbarui Format & Warna Tabel (Log, Ayam & Sempol)", "buatHeaderTabel")
+            .addItem("Arsipkan Bulan Lama ke Tab Bulanan", "arsipkanBulanLama")
+            .addItem("Pasang Trigger Arsip Otomatis (Tgl 1)", "pasangTriggerArsipBulanan")
             .addItem("Setel GEMINI_API_KEY (Scan Nota AI)", "setelGeminiApiKeyDialog")
             .addToUi();
     } catch (e) { }
