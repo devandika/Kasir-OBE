@@ -537,36 +537,37 @@
     .cust-dd-subhead {
       display: flex;
       align-items: center;
-      gap: 8px;
-      padding-bottom: 2px;
+      gap: 10px;
+      min-height: 48px;
+      padding: 2px 0 8px;
       border-bottom: 1px solid var(--border);
+      position: relative;
     }
 
     .cust-dd-back-btn {
-      min-height: 36px;
-      padding: 0 10px;
-      border-radius: 9px;
-      border: 1.5px solid var(--border);
-      background: var(--bg-canvas);
-      color: var(--text-bright);
-      font-size: 12.5px;
-      font-weight: 700;
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      border-radius: 10px;
+      border: none;
+      background: var(--accent);
+      color: #FFFFFF;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      justify-content: center;
       flex-shrink: 0;
-      transition-property: background-color, transform;
-      transition-duration: 150ms;
-      transition-timing-function: ease-out;
+      transition-property: transform, background-color;
+      transition-duration: 180ms;
+      transition-timing-function: var(--spring);
     }
 
     .cust-dd-back-btn:active {
-      transform: scale(0.96);
+      transform: scale(1.08);
     }
 
     .cust-dd-subtitle {
-      font-size: 12.5px;
+      font-size: 14px;
       font-weight: 800;
       color: var(--text-bright);
       flex: 1;
@@ -574,6 +575,97 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+
+    .cust-dd-more-wrap {
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .cust-dd-more-btn {
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: var(--bg-canvas);
+      color: var(--text-bright);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition-property: transform, background-color, border-color;
+      transition-duration: 150ms;
+      transition-timing-function: ease-out;
+    }
+
+    .cust-dd-more-btn:active {
+      transform: scale(0.95);
+    }
+
+    .cust-dd-more-menu {
+      position: absolute;
+      top: 44px;
+      right: 0;
+      z-index: 60;
+      min-width: 152px;
+      padding: 6px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: var(--bg-card);
+      box-shadow: 0 12px 28px rgba(24, 24, 27, 0.16);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .cust-dd-more-menu.hidden {
+      display: none !important;
+    }
+
+    .cust-dd-more-item {
+      width: 100%;
+      min-height: 40px;
+      padding: 0 10px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text-bright);
+      font-size: 13px;
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      transition-property: background-color, transform;
+      transition-duration: 120ms;
+      transition-timing-function: ease-out;
+    }
+
+    .cust-dd-more-item:active {
+      transform: scale(0.97);
+      background: var(--bg-subtle);
+    }
+
+    .cust-dd-more-item.is-active {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .cust-dd-more-item.is-danger {
+      color: #DC2626;
+    }
+
+    .cust-dd-more-item.is-danger:active {
+      background: #FEF2F2;
+    }
+
+    .cust-dd-more-sep {
+      height: 1px;
+      background: var(--border);
+      margin: 2px 4px;
     }
 
     .cust-dd-stok-form {
@@ -5357,7 +5449,7 @@
 
           if (isPartial) {
             getMonthsBetweenDates(rFrom, rTo).forEach(mk => loadedMonths.add(mk));
-          } else {
+          } else if (data.range && typeof data.range === "object") {
             allMonthsLoaded = true;
           }
 
@@ -5584,7 +5676,8 @@
                 ayamKrispy: parseNullableStockInput(entry.ayamKrispy),
                 ayamBawang: parseNullableStockInput(entry.ayamBawang),
                 sempol: parseNullableStockInput(entry.sempol),
-                updatedAt: String(entry.updatedAt || "")
+                updatedAt: String(entry.updatedAt || ""),
+                synced: true
               };
             });
             pendingStokDates.forEach(dk => {
@@ -6357,6 +6450,7 @@
       } catch (e) { }
       if (text.includes("ORDER_SAVED")) return { status: "ORDER_SAVED", row: null, verified: false };
       if (text.includes("SEMPOL_SAVED")) return { status: "SEMPOL_SAVED", row: null, verified: false };
+      if (text.includes("STOK_SAVED")) return { status: "STOK_SAVED", row: null, verified: false };
       if (text.includes("ALREADY_SAVED")) return { status: "ALREADY_SAVED", row: null, verified: false };
       if (text.includes("BUSY")) return { status: "BUSY", row: null, verified: false };
       if (text.includes("UNKNOWN_ACTION")) return { status: "UNKNOWN_ACTION", row: null, verified: false };
@@ -6723,8 +6817,12 @@
         if (status === "STOK_SAVED") {
           return "STOK_SAVED";
         }
+        if (status === "UNKNOWN_ACTION") {
+          throw new Error("Backend Apps Script belum di-deploy versi baru (UNKNOWN_ACTION)");
+        }
       } catch (e) {
         clearTimeout(timeoutId);
+        if (e && e.message && e.message.includes("UNKNOWN_ACTION")) throw e;
       }
 
       const getUrl = GAS_URL + "?action=save_stok&token=" + APP_TOKEN + "&data=" + encodeURIComponent(JSON.stringify(cleanPayload)) + "&t=" + Date.now();
@@ -6738,7 +6836,7 @@
       if (getStatus === "STOK_SAVED") {
         return "STOK_SAVED";
       }
-      throw new Error("Gagal simpan stok harian: " + getText);
+      throw new Error("Backend Apps Script belum di-deploy versi baru atau gagal simpan stok harian");
     }
 
     async function updateSempolPaymentInSpreadsheet(smp, attempt = 1) {
@@ -6794,7 +6892,7 @@
       throw new Error("Gagal ubah metode bayar sempol: " + getText);
     }
 
-    async function persistDailyStockUpdate(nextEntry, toastLabel) {
+    async function persistDailyStockUpdate(nextEntry, toastLabel, options = {}) {
       const dk = normalizeDateYMD(nextEntry.date || (datePicker ? datePicker.value : getTodayWIB()));
       const now = new Date();
       const updatedAt = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
@@ -6803,10 +6901,12 @@
         ayamKrispy: parseNullableStockInput(nextEntry.ayamKrispy),
         ayamBawang: parseNullableStockInput(nextEntry.ayamBawang),
         sempol: parseNullableStockInput(nextEntry.sempol),
-        updatedAt
+        updatedAt,
+        synced: false
       };
 
-      if (record.ayamKrispy === null && record.ayamBawang === null && record.sempol === null) {
+      const isAllNull = (record.ayamKrispy === null && record.ayamBawang === null && record.sempol === null);
+      if (isAllNull) {
         delete dailyStocks[dk];
       } else {
         dailyStocks[dk] = record;
@@ -6824,6 +6924,17 @@
         ayamBawang: record.ayamBawang,
         sempol: record.sempol
       };
+
+      // Reset khusus: hapus dulu antrean input lama yang masih tertahan di localStorage
+      if (options && options.isReset) {
+        removeOfflinePendingDelete(queueItem.id, "daily_stok");
+        if (!options.wasSyncedOnServer) {
+          updateSyncStatusUI();
+          showSheetSyncToast(`${toastLabel} (antrean lokal dihapus)`, "success", 3200);
+          return;
+        }
+      }
+
       addOfflinePendingDelete("daily_stok", queueItem);
       showSheetSyncToast(`Menyimpan ${toastLabel} ke Spreadsheet...`, "loading", 0);
 
@@ -6832,16 +6943,27 @@
           const res = await saveDailyStockToSpreadsheet(queueItem);
           if (res === "STOK_SAVED") {
             removeOfflinePendingDelete(queueItem.id, "daily_stok");
+            if (dailyStocks[dk]) {
+              dailyStocks[dk].synced = true;
+              saveLocalStocks();
+            }
             notifyRemoteChange();
-            showSheetSyncToast(`${toastLabel} disimpan ke Spreadsheet`, "success", 3000);
+            showSheetSyncToast(`${toastLabel} disimpan ke Spreadsheet`, "success", 3200);
           } else {
-            showSheetSyncToast(`${toastLabel} disimpan di HP • Menunggu sinkron`, "warning", 3200);
+            showSheetSyncToast(`${toastLabel} disimpan di HP • Menunggu sinkron`, "warning", 3500);
             enqueueSyncFlush();
           }
         } catch (err) {
           console.warn("Gagal simpan stok harian (dicoba ulang otomatis):", err);
-          showSheetSyncToast(`${toastLabel} disimpan di HP • Menunggu sinkron`, "warning", 3200);
-          enqueueSyncFlush();
+          const isOldServer = err && err.message && err.message.includes("Apps Script");
+          showSheetSyncToast(
+            isOldServer
+              ? `${toastLabel} tertahan di HP • Deploy ulang Apps Script`
+              : `${toastLabel} disimpan di HP • Menunggu sinkron`,
+            "warning",
+            4000
+          );
+          if (!isOldServer) enqueueSyncFlush();
         }
       } else {
         showSheetSyncToast(`${toastLabel} disimpan di HP • Sinkron saat online`, "warning", 3200);
@@ -6851,7 +6973,9 @@
     // Dropdown Smooth Menu Stok Awal & Daftar Pelanggan (Ayam & Sempol)
     let isOrderLastDropdownOpen = false;
     let dropdownMode = "menu"; // "menu" | "stok" | "pelanggan"
-    let pendingOrderAction = null; // { kind: "order"|"sempol", mode: "toggle_payment"|"delete", id, idx, nextMethod }
+    let stokInputMode = "tambah"; // "tambah" | "ganti"
+    let isStokMoreMenuOpen = false;
+    let pendingOrderAction = null; // { kind: "order"|"sempol"|"stok", mode: "toggle_payment"|"delete"|"reset_stok", id, idx, nextMethod }
 
     function getDayOrdersForUI(activeDate) {
       const list = [];
@@ -6881,20 +7005,70 @@
       return dayList.length > 0 ? dayList[0] : null;
     }
 
+    function getDropdownBackBtnHtml() {
+      return `<button type="button" class="cust-dd-back-btn" aria-label="Kembali" onclick="bounceBackToDropdownMenu(this)">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="19" y1="12" x2="5" y2="12"></line>
+          <polyline points="12 19 5 12 12 5"></polyline>
+        </svg>
+      </button>`;
+    }
+
+    function bounceBackToDropdownMenu(btnEl) {
+      closeStokMoreMenu();
+      if (btnEl) {
+        btnEl.classList.remove("zoom-anim");
+        void btnEl.offsetWidth;
+        btnEl.classList.add("zoom-anim");
+      }
+      setTimeout(() => {
+        setDropdownMode("menu");
+      }, 110);
+    }
+
+    function closeStokMoreMenu() {
+      isStokMoreMenuOpen = false;
+      const menuEl = document.getElementById("custDdMoreMenu");
+      if (menuEl) menuEl.classList.add("hidden");
+    }
+
+    function toggleStokMoreMenu(e) {
+      if (e) e.stopPropagation();
+      isStokMoreMenuOpen = !isStokMoreMenuOpen;
+      const menuEl = document.getElementById("custDdMoreMenu");
+      if (menuEl) menuEl.classList.toggle("hidden", !isStokMoreMenuOpen);
+    }
+
+    function focusDropdownFirstStockInput() {
+      const firstId = activeTab === "sempol" ? "inputStokSempol" : "inputStokKrispy";
+      const el = document.getElementById(firstId);
+      if (el) {
+        el.focus();
+        try {
+          const len = el.value.length;
+          el.setSelectionRange(len, len);
+        } catch (e) { }
+      }
+    }
+
+    function selectStokInputMode(mode) {
+      stokInputMode = mode === "ganti" ? "ganti" : "tambah";
+      closeStokMoreMenu();
+      renderOrderLastDropdown();
+      focusDropdownFirstStockInput();
+      showToast(stokInputMode === "ganti" ? "Mode: Ganti total stok" : "Mode: Tambah stok", 1600);
+    }
+
     function setDropdownMode(mode) {
+      closeStokMoreMenu();
       dropdownMode = mode;
+      if (mode === "stok") {
+        stokInputMode = "tambah";
+      }
       renderOrderLastDropdown();
       if (mode === "stok") {
         // Focus sinkron di dalam event klik user agar keyboard HP langsung muncul
-        const firstId = activeTab === "sempol" ? "inputStokSempol" : "inputStokKrispy";
-        const el = document.getElementById(firstId);
-        if (el) {
-          el.focus();
-          try {
-            const len = el.value.length;
-            el.setSelectionRange(len, len);
-          } catch (e) { }
-        }
+        focusDropdownFirstStockInput();
       }
     }
 
@@ -6929,13 +7103,18 @@
     function handleDropdownStockPreview(kind) {
       const activeDate = datePicker ? datePicker.value : getTodayWIB();
       const entry = getDailyStockEntry(activeDate);
+      const isGanti = stokInputMode === "ganti";
       if (kind === "sempol") {
         const inp = document.getElementById("inputStokSempol");
         const metaEl = document.getElementById("stokMetaSempol");
         if (!inp || !metaEl) return;
         const val = parseNullableStockInput(inp.value);
         const soldS = getDailySempolSoldCount(activeDate);
-        if (entry.sempol !== null) {
+        if (isGanti) {
+          metaEl.textContent = val !== null
+            ? `Total baru ${val} • Terjual ${soldS} • Sisa ${val - soldS}`
+            : (entry.sempol !== null ? `Saat ini ${entry.sempol} • Terjual ${soldS}` : `Terjual ${soldS}`);
+        } else if (entry.sempol !== null) {
           const next = val !== null ? entry.sempol + val : entry.sempol;
           metaEl.textContent = val !== null
             ? `${entry.sempol} + ${val} = ${next} • Sisa ${next - soldS}`
@@ -6951,7 +7130,11 @@
         if (!inp || !metaEl) return;
         const val = parseNullableStockInput(inp.value);
         const sold = getDailyAyamSoldByVariant(activeDate);
-        if (entry.ayamKrispy !== null) {
+        if (isGanti) {
+          metaEl.textContent = val !== null
+            ? `Total baru ${val} • Terjual ${sold.krispy} • Sisa ${val - sold.krispy}`
+            : (entry.ayamKrispy !== null ? `Saat ini ${entry.ayamKrispy} • Terjual ${sold.krispy}` : `Terjual ${sold.krispy}`);
+        } else if (entry.ayamKrispy !== null) {
           const next = val !== null ? entry.ayamKrispy + val : entry.ayamKrispy;
           metaEl.textContent = val !== null
             ? `${entry.ayamKrispy} + ${val} = ${next} • Sisa ${next - sold.krispy}`
@@ -6967,7 +7150,11 @@
         if (!inp || !metaEl) return;
         const val = parseNullableStockInput(inp.value);
         const sold = getDailyAyamSoldByVariant(activeDate);
-        if (entry.ayamBawang !== null) {
+        if (isGanti) {
+          metaEl.textContent = val !== null
+            ? `Total baru ${val} • Terjual ${sold.bawang} • Sisa ${val - sold.bawang}`
+            : (entry.ayamBawang !== null ? `Saat ini ${entry.ayamBawang} • Terjual ${sold.bawang}` : `Terjual ${sold.bawang}`);
+        } else if (entry.ayamBawang !== null) {
           const next = val !== null ? entry.ayamBawang + val : entry.ayamBawang;
           metaEl.textContent = val !== null
             ? `${entry.ayamBawang} + ${val} = ${next} • Sisa ${next - sold.bawang}`
@@ -6984,6 +7171,7 @@
       if (e) e.preventDefault();
       const activeDate = datePicker ? datePicker.value : getTodayWIB();
       const entry = getDailyStockEntry(activeDate);
+      const isGanti = stokInputMode === "ganti";
 
       if (activeTab === "sempol") {
         const inp = document.getElementById("inputStokSempol");
@@ -6992,9 +7180,14 @@
           closeOrderLastDropdown();
           return;
         }
-        const nextSempol = entry.sempol !== null ? (entry.sempol + typed) : typed;
+        const nextSempol = isGanti
+          ? typed
+          : (entry.sempol !== null ? (entry.sempol + typed) : typed);
+        const label = isGanti
+          ? `Stok Sempol diganti ke ${nextSempol}`
+          : (entry.sempol !== null ? `Stok Sempol ditambah jadi ${nextSempol}` : `Stok Sempol Awal (${nextSempol})`);
         closeOrderLastDropdown();
-        await persistDailyStockUpdate({ ...entry, date: activeDate, sempol: nextSempol }, "Stok Sempol");
+        await persistDailyStockUpdate({ ...entry, date: activeDate, sempol: nextSempol }, label);
       } else {
         const inpK = document.getElementById("inputStokKrispy");
         const inpB = document.getElementById("inputStokBawang");
@@ -7005,24 +7198,80 @@
           return;
         }
         const nextK = typedK !== null
-          ? (entry.ayamKrispy !== null ? entry.ayamKrispy + typedK : typedK)
+          ? (isGanti ? typedK : (entry.ayamKrispy !== null ? entry.ayamKrispy + typedK : typedK))
           : entry.ayamKrispy;
         const nextB = typedB !== null
-          ? (entry.ayamBawang !== null ? entry.ayamBawang + typedB : typedB)
+          ? (isGanti ? typedB : (entry.ayamBawang !== null ? entry.ayamBawang + typedB : typedB))
           : entry.ayamBawang;
+        const label = isGanti
+          ? `Stok Ayam diganti`
+          : ((entry.ayamKrispy !== null || entry.ayamBawang !== null) ? `Stok Ayam ditambah` : `Stok Ayam Awal`);
         closeOrderLastDropdown();
-        await persistDailyStockUpdate({ ...entry, date: activeDate, ayamKrispy: nextK, ayamBawang: nextB }, "Stok Ayam");
+        await persistDailyStockUpdate({ ...entry, date: activeDate, ayamKrispy: nextK, ayamBawang: nextB }, label);
       }
     }
 
-    async function resetDropdownStockForActiveTab() {
+    function openConfirmResetStock() {
+      const isSempol = activeTab === "sempol";
       const activeDate = datePicker ? datePicker.value : getTodayWIB();
       const entry = getDailyStockEntry(activeDate);
+      closeStokMoreMenu();
       closeOrderLastDropdown();
-      if (activeTab === "sempol") {
-        await persistDailyStockUpdate({ ...entry, date: activeDate, sempol: null }, "Reset Stok Sempol");
+
+      const hasData = isSempol ? (entry.sempol !== null) : (entry.ayamKrispy !== null || entry.ayamBawang !== null);
+      if (!hasData) {
+        removeOfflinePendingDelete(`STOK-${normalizeDateYMD(activeDate)}`, "daily_stok");
+        showToast(`Belum ada stok ${isSempol ? "sempol" : "ayam"} untuk direset`, 2000);
+        return;
+      }
+
+      pendingOrderAction = { kind: "stok", mode: "reset_stok", targetTab: isSempol ? "sempol" : "pesanan", date: activeDate };
+
+      const titleEl = document.getElementById("confirmOrderActionTitle");
+      const leadEl = document.getElementById("confirmOrderActionLead");
+      const detailEl = document.getElementById("confirmOrderActionDetail");
+      const noteEl = document.getElementById("confirmOrderActionNote");
+      const yesBtn = document.getElementById("btnConfirmOrderActionYes");
+
+      if (titleEl) {
+        titleEl.textContent = `Reset Stok ${isSempol ? "Sempol" : "Ayam"}?`;
+        titleEl.style.color = "var(--exp-text)";
+      }
+      if (leadEl) leadEl.textContent = `Yakin ingin mereset stok ${isSempol ? "sempol" : "ayam"} tanggal ${activeDate}:`;
+      if (detailEl) {
+        detailEl.textContent = isSempol
+          ? `Sempol Awal: ${entry.sempol}`
+          : `Krispy: ${entry.ayamKrispy === null ? "-" : entry.ayamKrispy} • Bawang: ${entry.ayamBawang === null ? "-" : entry.ayamBawang}`;
+      }
+      if (noteEl) noteEl.textContent = "Data stok beserta antrean yang belum terkirim di HP akan ikut dihapus.";
+      if (yesBtn) {
+        yesBtn.textContent = "Ya, Reset";
+        yesBtn.className = "btn-danger";
+      }
+
+      const modal = document.getElementById("confirmOrderActionModal");
+      if (modal) modal.classList.remove("hidden");
+    }
+
+    async function resetDropdownStockForActiveTab(targetTab, targetDate) {
+      const tabToReset = targetTab || activeTab;
+      const activeDate = normalizeDateYMD(targetDate || (datePicker ? datePicker.value : getTodayWIB()));
+      const rawExisting = (dailyStocks && dailyStocks[activeDate]) ? dailyStocks[activeDate] : null;
+      const wasSyncedOnServer = Boolean(rawExisting && rawExisting.synced === true);
+      const entry = getDailyStockEntry(activeDate);
+
+      if (tabToReset === "sempol") {
+        await persistDailyStockUpdate(
+          { ...entry, date: activeDate, sempol: null },
+          "Stok Sempol berhasil direset",
+          { isReset: true, wasSyncedOnServer }
+        );
       } else {
-        await persistDailyStockUpdate({ ...entry, date: activeDate, ayamKrispy: null, ayamBawang: null }, "Reset Stok Ayam");
+        await persistDailyStockUpdate(
+          { ...entry, date: activeDate, ayamKrispy: null, ayamBawang: null },
+          "Stok Ayam berhasil direset",
+          { isReset: true, wasSyncedOnServer }
+        );
       }
     }
 
@@ -7092,28 +7341,61 @@
       }
 
       if (dropdownMode === "stok") {
+        const isGanti = stokInputMode === "ganti";
+        const moreMenuHtml = `
+          <div class="cust-dd-more-wrap">
+            <button type="button" class="cust-dd-more-btn" aria-label="Opsi stok" onclick="toggleStokMoreMenu(event)">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <circle cx="12" cy="5" r="2"></circle>
+                <circle cx="12" cy="12" r="2"></circle>
+                <circle cx="12" cy="19" r="2"></circle>
+              </svg>
+            </button>
+            <div id="custDdMoreMenu" class="cust-dd-more-menu ${isStokMoreMenuOpen ? "" : "hidden"}" role="menu">
+              <button type="button" class="cust-dd-more-item ${!isGanti ? "is-active" : ""}" role="menuitem" onclick="selectStokInputMode('tambah')">
+                <span>Tambah</span>
+                ${!isGanti ? `<span>✓</span>` : ""}
+              </button>
+              <button type="button" class="cust-dd-more-item ${isGanti ? "is-active" : ""}" role="menuitem" onclick="selectStokInputMode('ganti')">
+                <span>Ganti</span>
+                ${isGanti ? `<span>✓</span>` : ""}
+              </button>
+              <div class="cust-dd-more-sep"></div>
+              <button type="button" class="cust-dd-more-item is-danger" role="menuitem" onclick="openConfirmResetStock()">
+                <span>Reset</span>
+              </button>
+            </div>
+          </div>
+        `;
+
         if (isSempol) {
           const hasS = entry.sempol !== null;
           const soldS = getDailySempolSoldCount(activeDate);
           const metaTxt = hasS
             ? `Awal ${entry.sempol} • Terjual ${soldS} • Sisa ${entry.sempol - soldS}`
             : `Terjual ${soldS}`;
+          const prefillS = (isGanti && hasS) ? String(entry.sempol) : "";
+          const headTitle = isGanti ? "Ganti Total Sempol" : (hasS ? "Tambah Jumlah Sempol" : "Input Sempol Awal");
+          const lblTxt = isGanti ? "Total Sempol Baru" : (hasS ? "Tambah Sempol" : "Sempol Awal");
+          const phTxt = isGanti ? "Masukkan total baru" : (hasS ? "Jumlah tambahan sempol" : "Masukkan jumlah awal");
+          const btnTxt = isGanti ? "Ganti & Simpan" : (hasS ? "Tambah & Simpan" : "Simpan");
+
           contentEl.innerHTML = `
             <div class="cust-dd-subhead">
-              <button type="button" class="cust-dd-back-btn" onclick="setDropdownMode('menu')">← Kembali</button>
-              <span class="cust-dd-subtitle">${hasS ? "Tambah Jumlah Sempol" : "Input Sempol Awal"}</span>
+              ${getDropdownBackBtnHtml()}
+              <span class="cust-dd-subtitle">${headTitle}</span>
+              ${moreMenuHtml}
             </div>
-            <form class="cust-dd-stok-form" onsubmit="submitDropdownStock(event)">
+            <form class="cust-dd-stok-form" novalidate onsubmit="submitDropdownStock(event)">
               <div class="cust-dd-stok-field">
                 <div class="cust-dd-stok-label-row">
-                  <label class="cust-dd-stok-label" for="inputStokSempol">${hasS ? "Tambah Sempol" : "Sempol Awal"}</label>
+                  <label class="cust-dd-stok-label" for="inputStokSempol">${lblTxt}</label>
                   <span class="cust-dd-stok-meta" id="stokMetaSempol">${metaTxt}</span>
                 </div>
-                <input id="inputStokSempol" class="cust-dd-stok-input" type="tel" inputmode="numeric" pattern="[0-9]*" placeholder="${hasS ? "Jumlah tambahan sempol" : "Masukkan jumlah awal"}" autocomplete="off" oninput="handleDropdownStockPreview('sempol')" />
+                <input id="inputStokSempol" class="cust-dd-stok-input" type="tel" inputmode="numeric" pattern="[0-9]*" value="${escapeHtml(prefillS)}" placeholder="${phTxt}" autocomplete="off" oninput="handleDropdownStockPreview('sempol')" />
               </div>
               <div class="cust-dd-stok-actions">
-                ${hasS ? `<button type="button" class="cust-dd-reset-btn" onclick="resetDropdownStockForActiveTab()">Reset</button>` : ""}
-                <button type="submit" class="cust-dd-save-btn">${hasS ? "Tambah & Simpan" : "Simpan"}</button>
+                <button type="submit" class="cust-dd-save-btn">${btnTxt}</button>
               </div>
             </form>
           `;
@@ -7128,29 +7410,38 @@
           const metaBTxt = hasB
             ? `Awal ${entry.ayamBawang} • Terjual ${sold.bawang} • Sisa ${entry.ayamBawang - sold.bawang}`
             : `Terjual ${sold.bawang}`;
+          const prefillK = (isGanti && hasK) ? String(entry.ayamKrispy) : "";
+          const prefillB = (isGanti && hasB) ? String(entry.ayamBawang) : "";
+          const headTitle = isGanti ? "Ganti Total Ayam" : (hasAny ? "Tambah / Input Ayam" : "Input Ayam Awal");
+          const lblK = isGanti ? "Total Krispy Baru" : (hasK ? "Tambah Ayam Krispy" : "Ayam Krispy Awal");
+          const lblB = isGanti ? "Total Bawang Baru" : (hasB ? "Tambah Ayam Bawang" : "Ayam Bawang Awal");
+          const phK = isGanti ? "Total baru krispy" : (hasK ? "Jumlah tambahan krispy" : "Masukkan jumlah awal");
+          const phB = isGanti ? "Total baru bawang" : (hasB ? "Jumlah tambahan bawang" : "Masukkan jumlah awal");
+          const btnTxt = isGanti ? "Ganti & Simpan" : (hasAny ? "Tambah & Simpan" : "Simpan");
+
           contentEl.innerHTML = `
             <div class="cust-dd-subhead">
-              <button type="button" class="cust-dd-back-btn" onclick="setDropdownMode('menu')">← Kembali</button>
-              <span class="cust-dd-subtitle">${hasAny ? "Tambah / Input Ayam" : "Input Ayam Awal"}</span>
+              ${getDropdownBackBtnHtml()}
+              <span class="cust-dd-subtitle">${headTitle}</span>
+              ${moreMenuHtml}
             </div>
-            <form class="cust-dd-stok-form" onsubmit="submitDropdownStock(event)">
+            <form class="cust-dd-stok-form" novalidate onsubmit="submitDropdownStock(event)">
               <div class="cust-dd-stok-field">
                 <div class="cust-dd-stok-label-row">
-                  <label class="cust-dd-stok-label" for="inputStokKrispy">${hasK ? "Tambah Ayam Krispy" : "Ayam Krispy Awal"}</label>
+                  <label class="cust-dd-stok-label" for="inputStokKrispy">${lblK}</label>
                   <span class="cust-dd-stok-meta" id="stokMetaKrispy">${metaKTxt}</span>
                 </div>
-                <input id="inputStokKrispy" class="cust-dd-stok-input" type="tel" inputmode="numeric" pattern="[0-9]*" placeholder="${hasK ? "Jumlah tambahan krispy" : "Masukkan jumlah awal"}" autocomplete="off" oninput="handleDropdownStockPreview('krispy')" />
+                <input id="inputStokKrispy" class="cust-dd-stok-input" type="tel" inputmode="numeric" pattern="[0-9]*" value="${escapeHtml(prefillK)}" placeholder="${phK}" autocomplete="off" oninput="handleDropdownStockPreview('krispy')" />
               </div>
               <div class="cust-dd-stok-field">
                 <div class="cust-dd-stok-label-row">
-                  <label class="cust-dd-stok-label" for="inputStokBawang">${hasB ? "Tambah Ayam Bawang" : "Ayam Bawang Awal"}</label>
+                  <label class="cust-dd-stok-label" for="inputStokBawang">${lblB}</label>
                   <span class="cust-dd-stok-meta" id="stokMetaBawang">${metaBTxt}</span>
                 </div>
-                <input id="inputStokBawang" class="cust-dd-stok-input" type="tel" inputmode="numeric" pattern="[0-9]*" placeholder="${hasB ? "Jumlah tambahan bawang" : "Masukkan jumlah awal"}" autocomplete="off" oninput="handleDropdownStockPreview('bawang')" />
+                <input id="inputStokBawang" class="cust-dd-stok-input" type="tel" inputmode="numeric" pattern="[0-9]*" value="${escapeHtml(prefillB)}" placeholder="${phB}" autocomplete="off" oninput="handleDropdownStockPreview('bawang')" />
               </div>
               <div class="cust-dd-stok-actions">
-                ${hasAny ? `<button type="button" class="cust-dd-reset-btn" onclick="resetDropdownStockForActiveTab()">Reset</button>` : ""}
-                <button type="submit" class="cust-dd-save-btn">Simpan</button>
+                <button type="submit" class="cust-dd-save-btn">${btnTxt}</button>
               </div>
             </form>
           `;
@@ -7162,7 +7453,7 @@
       const kind = isSempol ? "sempol" : "order";
       const headerHtml = `
         <div class="cust-dd-subhead">
-          <button type="button" class="cust-dd-back-btn" onclick="setDropdownMode('menu')">← Kembali</button>
+          ${getDropdownBackBtnHtml()}
           <span class="cust-dd-subtitle">Pelanggan ${isSempol ? "Sempol" : "Ayam"} (${dayRecords.length})</span>
         </div>
       `;
@@ -7229,6 +7520,7 @@
     function closeOrderLastDropdown() {
       isOrderLastDropdownOpen = false;
       dropdownMode = "menu";
+      closeStokMoreMenu();
       const dd = document.getElementById("orderLastDropdown");
       const box = document.getElementById("headerCustomerCounter");
       if (dd) dd.classList.remove("is-open");
@@ -7275,18 +7567,31 @@
     }
 
     document.addEventListener("click", (e) => {
+      const path = typeof e.composedPath === "function" ? e.composedPath() : [];
+      if (isStokMoreMenuOpen) {
+        const moreMenu = document.getElementById("custDdMoreMenu");
+        const moreBtn = e.target && e.target.closest ? e.target.closest(".cust-dd-more-btn") : null;
+        if (!moreBtn && (!moreMenu || (!moreMenu.contains(e.target) && !path.includes(moreMenu)))) {
+          closeStokMoreMenu();
+        }
+      }
       if (!isOrderLastDropdownOpen) return;
       const dd = document.getElementById("orderLastDropdown");
       const box = document.getElementById("headerCustomerCounter");
-      const path = typeof e.composedPath === "function" ? e.composedPath() : [];
       if (dd && (dd.contains(e.target) || path.includes(dd))) return;
       if (box && (box.contains(e.target) || path.includes(box))) return;
       closeOrderLastDropdown();
     });
 
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && isOrderLastDropdownOpen) {
-        closeOrderLastDropdown();
+      if (e.key === "Escape") {
+        if (isStokMoreMenuOpen) {
+          closeStokMoreMenu();
+          return;
+        }
+        if (isOrderLastDropdownOpen) {
+          closeOrderLastDropdown();
+        }
       }
     });
 
@@ -7389,6 +7694,10 @@
       const act = pendingOrderAction;
       closeConfirmOrderAction();
       if (!act) return;
+      if (act.kind === "stok" && act.mode === "reset_stok") {
+        await resetDropdownStockForActiveTab(act.targetTab, act.date);
+        return;
+      }
       if (act.kind === "sempol") {
         if (act.mode === "delete") {
           await deleteSempolRecord(act.id, act.idx);
@@ -8385,10 +8694,21 @@
                 if (res === "UPDATED") anySentSuccessfully = true;
               }
             } else if (del.type === "daily_stok") {
-              const res = await saveDailyStockToSpreadsheet(del.item);
-              if (res === "STOK_SAVED") {
-                removeOfflinePendingDelete(del.item.id || del._key, "daily_stok");
-                anySentSuccessfully = true;
+              try {
+                const res = await saveDailyStockToSpreadsheet(del.item);
+                if (res === "STOK_SAVED") {
+                  removeOfflinePendingDelete(del.item.id || del._key, "daily_stok");
+                  const dk = normalizeDateYMD(del.item && del.item.date);
+                  if (dk && dailyStocks[dk]) {
+                    dailyStocks[dk].synced = true;
+                    saveLocalStocks();
+                  }
+                  anySentSuccessfully = true;
+                }
+              } catch (stokErr) {
+                console.warn("Gagal sinkron stok harian (tidak memblokir antrean lain):", stokErr);
+                shouldScheduleRetry = true;
+                continue;
               }
             } else if (del.type === "keuangan") {
               const res = await fetch(GAS_URL, {
@@ -8696,13 +9016,21 @@
 
     document.getElementById("btnInstallPwa").onclick = triggerPwaInstallFlow;
 
+    const MONTH_LABEL_ID = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+    function formatMonthLabelID(mk) {
+      const m = String(mk || "").match(/^(\d{4})-(\d{2})$/);
+      if (!m) return mk || "";
+      const idx = parseInt(m[2], 10) - 1;
+      return (MONTH_LABEL_ID[idx] || m[2]) + " " + m[1];
+    }
+
     datePicker.onchange = () => {
       userManuallyChangedDate = (datePicker.value !== getTodayWIB());
       closeOrderLastDropdown();
       renderUI();
       const targetMonth = datePicker.value ? datePicker.value.slice(0, 7) : "";
       if (targetMonth && !allMonthsLoaded && !loadedMonths.has(targetMonth) && navigator.onLine) {
-        showToast(`Memuat data bulan ${targetMonth}...`, 2000);
+        showToast(`Memuat data ${formatMonthLabelID(targetMonth)}...`, 2200);
         syncFromSheets(true, { month: targetMonth });
       }
     };
