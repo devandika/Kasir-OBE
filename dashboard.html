@@ -687,6 +687,67 @@
       height: 255px;
     }
 
+    .peak-controls-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .peak-scroll-layout {
+      display: flex;
+      align-items: stretch;
+      width: 100%;
+      height: 100%;
+      position: relative;
+    }
+
+    .peak-y-axis-wrap {
+      width: 38px;
+      flex-shrink: 0;
+      height: 100%;
+      position: relative;
+      background: var(--bg-card);
+      z-index: 2;
+    }
+
+    .peak-y-axis-wrap canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .peak-scroll-viewport {
+      flex: 1 1 0%;
+      min-width: 0;
+      height: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: thin;
+      scrollbar-color: #C7C1B5 transparent;
+    }
+
+    .peak-scroll-viewport::-webkit-scrollbar {
+      height: 6px;
+    }
+
+    .peak-scroll-viewport::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .peak-scroll-viewport::-webkit-scrollbar-thumb {
+      background: #C7C1B5;
+      border-radius: 999px;
+    }
+
+    .peak-scroll-inner {
+      position: relative;
+      height: 100%;
+      min-width: 100%;
+    }
+
     /* Raw Material Controls & Min/Max Strip */
     .commodity-select {
       width: 240px;
@@ -1607,9 +1668,15 @@
       <article class="panel span-4">
         <div class="panel-header">
           <h2 class="panel-title">Jam Ramai (WIB)</h2>
-          <div class="mini-switch two-col" role="tablist" aria-label="Pilih Lini Jam Ramai">
-            <button class="mini-switch-btn active" data-peak-tab="ayam">Ayam</button>
-            <button class="mini-switch-btn" data-peak-tab="sempol">Sempol</button>
+          <div class="peak-controls-wrap">
+            <div class="mini-switch two-col" role="tablist" aria-label="Pilih Lini Jam Ramai">
+              <button class="mini-switch-btn active" data-peak-tab="ayam">Ayam</button>
+              <button class="mini-switch-btn" data-peak-tab="sempol">Sempol</button>
+            </div>
+            <div class="mini-switch two-col" role="tablist" aria-label="Pilih Interval Jam Ramai">
+              <button class="mini-switch-btn active" data-peak-interval="1h">1 jam</button>
+              <button class="mini-switch-btn" data-peak-interval="30m">30 mnt</button>
+            </div>
           </div>
         </div>
         <div class="chart-box compact" id="peakChartContainer">
@@ -1958,31 +2025,24 @@
       return "";
     }
 
-    // Jam Ramai Terpisah:
-    // Ayam: 05:00 - 10:00 interval 30 menit (11 slot: 05:00, 05:30, ..., 10:00)
-    // Sempol: 05:00 - 10:00 & 15:00 - 21:00 interval 1 jam (13 slot)
-    const AYAM_PEAK_SLOTS = ["05:00", "05:30", "06:00", "06:30", "07:00", "07:30", "08:00", "08:30", "09:00", "09:30", "10:00"];
-    const SEMPOL_PEAK_HOURS = [5, 6, 7, 8, 9, 10, 15, 16, 17, 18, 19, 20, 21];
+    // Jam Ramai Full 24 Jam (00:00 - 23:59 WIB) untuk Ayam & Sempol:
+    // Disimpan dalam 48 slot (30 menit), ditampilkan 24 slot (1 jam) atau 48 slot (30 mnt) sesuai pilihan user
+    const PEAK_SLOTS_30M = Array.from({ length: 48 }, (_, i) => {
+      const h = String(Math.floor(i / 2)).padStart(2, "0");
+      const m = i % 2 === 0 ? "00" : "30";
+      return `${h}:${m}`;
+    });
+    const PEAK_SLOTS_1H = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}:00`);
+    const PEAK_SLOT_WIDTH_PX = 54;
 
-    function extractAyamPeakSlot(timeStr) {
+    function extractPeakSlot30m(timeStr) {
       const s = String(timeStr || "").replace(/^'+/, "").trim();
       const m = s.match(/(\d{1,2})[:.](\d{2})/);
       if (!m) return -1;
       const h = parseInt(m[1], 10);
       const min = parseInt(m[2], 10);
-      if (isNaN(h) || isNaN(min)) return -1;
-      if (h < 5 || h > 10) return -1;
-      if (h === 10 && min >= 30) return -1;
-      return (h - 5) * 2 + (min >= 30 ? 1 : 0);
-    }
-
-    function extractSempolPeakSlot(timeStr) {
-      const s = String(timeStr || "").replace(/^'+/, "").trim();
-      const m = s.match(/(\d{1,2})[:.](\d{2})/);
-      if (!m) return -1;
-      const h = parseInt(m[1], 10);
-      if (isNaN(h)) return -1;
-      return SEMPOL_PEAK_HOURS.indexOf(h);
+      if (isNaN(h) || isNaN(min) || h < 0 || h > 23 || min < 0 || min > 59) return -1;
+      return h * 2 + (min >= 30 ? 1 : 0);
     }
 
     function parseWeightAndUnit(weightStr, descStr) {
@@ -2132,8 +2192,8 @@
               extra_sambel: 0,
               nasi_putih: 0
             },
-            hoursAyam: Array(AYAM_PEAK_SLOTS.length).fill(0),
-            hoursSempol: Array(SEMPOL_PEAK_HOURS.length).fill(0)
+            hoursAyam: Array(PEAK_SLOTS_30M.length).fill(0),
+            hoursSempol: Array(PEAK_SLOTS_30M.length).fill(0)
           });
         }
         return dayMap.get(iso);
@@ -2182,7 +2242,7 @@
         const menuSum = mNk + mNb + mAkg + mAbg + mAku + mAbu;
         day.ayamPorsi += menuSum > 0 ? menuSum : porsi;
 
-        const hSlot = extractAyamPeakSlot(o.time);
+        const hSlot = extractPeakSlot30m(o.time);
         if (hSlot >= 0) day.hoursAyam[hSlot] += 1;
       });
 
@@ -2203,7 +2263,7 @@
         day.sempolSticks += qty;
         day.sempolRev += price;
 
-        const hSlot = extractSempolPeakSlot(s.time);
+        const hSlot = extractPeakSlot30m(s.time);
         if (hSlot >= 0) day.hoursSempol[hSlot] += 1;
       });
 
@@ -2300,6 +2360,7 @@
       endDate: "",
       trendMode: "customers",
       peakTab: "ayam",
+      peakInterval: "1h",
       selectedCommodity: "",
       lbTab: "main",
       materialQuery: "",
@@ -3231,7 +3292,38 @@
       }).join("");
     }
 
-    // Jam Ramai Terpisah: Ayam (05:00-10:00 interval 30 mnt) vs Sempol (05:00-10:00 & 15:00-21:00 interval 1 jam)
+    // Gambar sumbu Y sticky (kiri tetap) yang disinkronkan persis dengan posisi tick Chart.js kanan
+    function drawStickyPeakYAxis(chart, yCanvas) {
+      if (!chart || !yCanvas || !chart.chartArea || !chart.scales || !chart.scales.y) return;
+      const wrap = yCanvas.parentElement;
+      const w = Math.max(32, wrap ? wrap.clientWidth : 38);
+      const h = Math.max(100, wrap ? wrap.clientHeight : 255);
+      const dpr = window.devicePixelRatio || 1;
+      yCanvas.width = Math.round(w * dpr);
+      yCanvas.height = Math.round(h * dpr);
+      yCanvas.style.width = w + "px";
+      yCanvas.style.height = h + "px";
+
+      const yCtx = yCanvas.getContext("2d");
+      yCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      yCtx.clearRect(0, 0, w, h);
+      yCtx.fillStyle = "#52525B";
+      yCtx.font = "600 12.5px -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif";
+      yCtx.textAlign = "right";
+      yCtx.textBaseline = "middle";
+
+      const yScale = chart.scales.y;
+      const ticks = Array.isArray(yScale.ticks) ? yScale.ticks : [];
+      ticks.forEach((tk) => {
+        const py = yScale.getPixelForValue(tk.value);
+        if (!isFinite(py)) return;
+        const clampedY = Math.max(8, Math.min(h - 8, py));
+        const txt = fmtNum(tk.value);
+        yCtx.fillText(txt, w - 6, clampedY);
+      });
+    }
+
+    // Jam Ramai Full 24 Jam (Ayam / Sempol) • Pilihan Interval 1 jam / 30 mnt • Scroll Horizontal + Sticky Y-Axis + Auto-Fokus Jam Paling Ramai
     function renderPeakHours(sales) {
       const container = document.getElementById("peakChartContainer");
       if (charts.peakHour) {
@@ -3240,30 +3332,57 @@
       }
 
       const isAyam = state.peakTab !== "sempol";
-      const labels = isAyam ? AYAM_PEAK_SLOTS : SEMPOL_PEAK_HOURS.map((h) => `${String(h).padStart(2, "0")}:00`);
+      const is30m = state.peakInterval === "30m";
+      const labels = is30m ? PEAK_SLOTS_30M : PEAK_SLOTS_1H;
       const sums = Array(labels.length).fill(0);
 
       sales.forEach((d) => {
         const arr = isAyam ? d.hoursAyam : d.hoursSempol;
-        if (Array.isArray(arr)) {
-          arr.forEach((v, i) => {
-            if (i < sums.length) sums[i] += v;
-          });
+        if (!Array.isArray(arr)) return;
+        if (is30m) {
+          for (let i = 0; i < Math.min(48, arr.length); i++) sums[i] += arr[i] || 0;
+        } else {
+          for (let h = 0; h < 24; h++) {
+            sums[h] += (arr[h * 2] || 0) + (arr[h * 2 + 1] || 0);
+          }
         }
       });
 
-      if (Math.max(...sums, 0) === 0) {
-        container.innerHTML = `<div class="empty-state"><strong>Belum ada data jam ${isAyam ? "Ayam (05:00-10:00)" : "Sempol (05:00-10:00 & 15:00-21:00)"}</strong></div>`;
+      const maxVal = Math.max(...sums, 0);
+      if (maxVal === 0) {
+        container.innerHTML = `<div class="empty-state"><strong>Belum ada data jam ${isAyam ? "Ayam" : "Sempol"} (24 jam)</strong></div>`;
         return;
       }
 
-      if (!document.getElementById("peakHourChart")) {
-        container.innerHTML = `<canvas id="peakHourChart"></canvas>`;
-      }
+      const peakIdx = sums.indexOf(maxVal);
+      const trackWidth = labels.length * PEAK_SLOT_WIDTH_PX;
+
+      container.innerHTML = `
+        <div class="peak-scroll-layout">
+          <div class="peak-y-axis-wrap">
+            <canvas id="peakHourYAxis"></canvas>
+          </div>
+          <div class="peak-scroll-viewport" id="peakScrollViewport">
+            <div class="peak-scroll-inner" style="width:${trackWidth}px;">
+              <canvas id="peakHourChart"></canvas>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const yCanvas = document.getElementById("peakHourYAxis");
+      const viewport = document.getElementById("peakScrollViewport");
       const ctx = document.getElementById("peakHourChart").getContext("2d");
+
+      const stickyYAxisPlugin = {
+        id: "stickyYAxisSync",
+        afterLayout: (chart) => drawStickyPeakYAxis(chart, yCanvas),
+        afterDraw: (chart) => drawStickyPeakYAxis(chart, yCanvas)
+      };
+
       charts.peakHour = new Chart(ctx, {
         type: "bar",
-        plugins: [peakSegmentOutlinePlugin],
+        plugins: [peakSegmentOutlinePlugin, stickyYAxisPlugin],
         data: {
           labels,
           datasets: [
@@ -3272,14 +3391,18 @@
               data: sums,
               backgroundColor: isAyam ? "#C2410C" : "#0369A1",
               borderRadius: 6,
-              maxBarThickness: 22
+              maxBarThickness: 24
             }
           ]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          animation: false,
           interaction: { mode: "index", intersect: false },
+          layout: {
+            padding: { top: 10, right: 12, left: 4, bottom: 0 }
+          },
           plugins: {
             legend: { display: false },
             peakSegmentOutline: { enabled: true },
@@ -3292,7 +3415,7 @@
               callbacks: {
                 title: (items) => {
                   const lbl = items[0].label;
-                  if (isAyam) {
+                  if (is30m) {
                     const [hh, mm] = lbl.split(":").map(Number);
                     const endMin = mm === 0 ? "29" : "59";
                     return `${lbl} - ${String(hh).padStart(2, "0")}:${endMin} WIB`;
@@ -3309,7 +3432,7 @@
               grid: { display: false },
               ticks: {
                 color: "#52525B",
-                font: { size: isAyam ? 11.5 : 12.5, weight: "600" },
+                font: { size: 12, weight: "600" },
                 maxRotation: 0,
                 autoSkip: false
               }
@@ -3318,11 +3441,20 @@
               beginAtZero: true,
               border: { display: false },
               grid: { color: "#EAE6DF" },
-              ticks: { color: "#52525B", font: { size: 13, weight: "600" }, maxTicksLimit: 5 }
+              ticks: { color: "transparent", padding: 0, precision: 0, maxTicksLimit: 5 },
+              afterFit: (scale) => { scale.width = 0; }
             }
           }
         }
       });
+
+      // Auto-scroll ke jam paling ramai agar langsung terlihat di tengah kotak
+      if (viewport && peakIdx >= 0) {
+        requestAnimationFrame(() => {
+          const targetLeft = Math.max(0, (peakIdx + 0.5) * PEAK_SLOT_WIDTH_PX - viewport.clientWidth / 2);
+          viewport.scrollTo({ left: targetLeft, behavior: "auto" });
+        });
+      }
     }
 
     // Stacked 2-Color Bar: Rata-rata per Hari (Ayam vs Sempol)
@@ -3669,6 +3801,16 @@
         document.querySelectorAll("[data-peak-tab]").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         state.peakTab = btn.dataset.peakTab;
+        const sales = filterRange(DATASET.dailySales, state.startDate, state.endDate);
+        renderPeakHours(sales);
+      });
+    });
+
+    document.querySelectorAll("[data-peak-interval]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-peak-interval]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.peakInterval = btn.dataset.peakInterval;
         const sales = filterRange(DATASET.dailySales, state.startDate, state.endDate);
         renderPeakHours(sales);
       });

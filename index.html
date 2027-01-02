@@ -649,11 +649,6 @@
       background: var(--bg-subtle);
     }
 
-    .cust-dd-more-item.is-active {
-      background: var(--accent-soft);
-      color: var(--accent);
-    }
-
     .cust-dd-more-item.is-danger {
       color: #DC2626;
     }
@@ -7352,13 +7347,11 @@
               </svg>
             </button>
             <div id="custDdMoreMenu" class="cust-dd-more-menu ${isStokMoreMenuOpen ? "" : "hidden"}" role="menu">
-              <button type="button" class="cust-dd-more-item ${!isGanti ? "is-active" : ""}" role="menuitem" onclick="selectStokInputMode('tambah')">
+              <button type="button" class="cust-dd-more-item" role="menuitem" onclick="selectStokInputMode('tambah')">
                 <span>Tambah</span>
-                ${!isGanti ? `<span>✓</span>` : ""}
               </button>
-              <button type="button" class="cust-dd-more-item ${isGanti ? "is-active" : ""}" role="menuitem" onclick="selectStokInputMode('ganti')">
+              <button type="button" class="cust-dd-more-item" role="menuitem" onclick="selectStokInputMode('ganti')">
                 <span>Ganti</span>
-                ${isGanti ? `<span>✓</span>` : ""}
               </button>
               <div class="cust-dd-more-sep"></div>
               <button type="button" class="cust-dd-more-item is-danger" role="menuitem" onclick="openConfirmResetStock()">
